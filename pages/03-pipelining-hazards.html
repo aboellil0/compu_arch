@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instruction Pipelining &amp; Hazards | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific styles for Pipelining & Hazards Lab */
+    .stage-bars-wrap {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin: 16px 0;
+    }
+
+    .stage-bar-row {
+      display: grid;
+      grid-template-columns: 95px 1fr 110px;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      direction: ltr;
+    }
+
+    .stage-label {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      color: var(--ink-2);
+      font-weight: 700;
+    }
+
+    .stage-track {
+      position: relative;
+      height: 24px;
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .stage-logic {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .stage-logic.bottleneck {
+      background: var(--warn);
+    }
+
+    .stage-reg {
+      height: 100%;
+      background: var(--c4);
+      opacity: 0.85;
+      transition: width 0.2s ease;
+    }
+
+    .stage-slack {
+      height: 100%;
+      background: var(--elevated);
+      border-inline-start: 1px dashed var(--line-strong);
+      transition: width 0.2s ease;
+    }
+
+    .stage-clock-line {
+      border-top: 2px dashed var(--bad);
+      margin-top: 10px;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--bad);
+      direction: ltr;
+    }
+
+    /* Space-Time Diagram Grid */
+    .pipeline-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+
+    .control-group {
+      flex: 1 1 210px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--ink-2);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .toggle-switch-wrap {
+      display: flex;
+      gap: 8px;
+    }
+
+    .toggle-pill {
+      flex: 1;
+      text-align: center;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--input);
+      color: var(--ink-2);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toggle-pill.active-on {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .toggle-pill.active-off {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .grid-scroll-wrap {
+      position: relative;
+      overflow-x: auto;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      direction: ltr;
+    }
+
+    table.spacetime-table {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: separate;
+      border-spacing: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    table.spacetime-table th {
+      padding: 7px 6px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    table.spacetime-table th.instr-col {
+      text-align: left;
+      min-width: 190px;
+      padding-left: 10px;
+      color: var(--ink);
+    }
+
+    table.spacetime-table td.instr-cell {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: var(--ink);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .instr-idx {
+      color: var(--accent);
+      margin-right: 6px;
+    }
+
+    .instr-wrong {
+      text-decoration: line-through;
+      opacity: 0.7;
+    }
+
+    table.spacetime-table td.cycle-cell {
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 6px;
+      font-weight: 700;
+      min-width: 54px;
+      position: relative;
+      transition: opacity 0.2s ease;
+    }
+
+    table.spacetime-table td.cycle-cell.dimmed {
+      opacity: 0.18;
+    }
+
+    table.spacetime-table th.active-cycle-col {
+      border-color: var(--warn);
+      color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .stage-IF {
+      background: var(--accent-soft);
+      color: var(--ink);
+      border: 1px solid var(--c1);
+    }
+
+    .stage-ID {
+      background: var(--elevated);
+      color: var(--ink);
+      border: 1px solid var(--c4);
+    }
+
+    .stage-EX {
+      background: var(--good-soft);
+      color: var(--ink);
+      border: 1px solid var(--c3);
+    }
+
+    .stage-MEM {
+      background: var(--warn-soft);
+      color: var(--ink);
+      border: 1px solid var(--c5);
+    }
+
+    .stage-WB {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--c2);
+    }
+
+    .stage-STALL {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border: 1px dashed var(--bad);
+    }
+
+    .stage-FLUSH {
+      background: var(--elevated);
+      color: var(--muted);
+      border: 1px dashed var(--line-strong);
+      text-decoration: line-through;
+    }
+
+    .stage-EMPTY {
+      background: transparent;
+      border: 1px solid transparent;
+    }
+
+    .fwd-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      background: var(--card);
+      color: var(--good);
+      border: 1px solid var(--good);
+      border-radius: 4px;
+      padding: 0 4px;
+      margin-left: 4px;
+      vertical-align: middle;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .fwd-src-ring {
+      outline: 2px solid var(--good);
+      outline-offset: 1px;
+    }
+
+    .fwd-dst-ring {
+      outline: 2px solid var(--warn);
+      outline-offset: 1px;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      direction: ltr;
+      font-family: var(--font-mono);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-2);
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .hazard-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .tag-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+    }
+
+    .tag-pill.structural {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .tag-pill.data {
+      background: var(--good-soft);
+      color: var(--good);
+      border-color: var(--good);
+    }
+
+    .tag-pill.control {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border-color: var(--bad);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <!-- EDITORIAL HEADER + TOC -->
+    <header class="top">
+      <div class="kicker">MODULE 03 // PIPELINING &amp; HAZARDS</div>
+      <h1>Instruction Pipelining &amp; Hazards — إزاي الـ CPU بينفّذ كذا Instruction بالتوازي</h1>
+      <p>
+        إزاي بنقسّم تنفيذ الـ Instructions جوا الـ CPU لـ Stages بتشتغل بالتوازي عشان نضاعف الـ Throughput، وإيه المشاكل الحقيقية اللي بتطلع لنا زي الـ Structural و Data و Control Hazards وإزاي بنحلها بـ Forwarding أو Stall أو Flush.
+      </p>
+      <nav class="toc" aria-label="أقسام الدرس">
+        <a href="#big-picture">1 · Big Picture — الفكرة الكبيرة</a>
+        <a href="#equations">2 · Timing &amp; Speedup — المعادلات</a>
+        <a href="#lab-timing">3 · Stage Timing Lab — معمل الـ Stages</a>
+        <a href="#hazards">4 · Pipeline Hazards — أنواع الـ Hazards</a>
+        <a href="#lab-spacetime">5 · Space-Time Lab — محاكي الـ Pipeline</a>
+        <a href="#comparison">6 · Trade-offs &amp; Pitfalls — المقارنة والأخطاء</a>
+        <a href="#quiz">7 · Self-Check — اختبر فهمك</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1: BIG PICTURE -->
+    <section class="card" id="big-picture">
+      <h2>1 · Instruction Pipelining — فكرة الـ Pipeline والفرق بين Latency و Throughput</h2>
+      <p class="sub">Big Picture: Assembly-Line Analogy, Latency vs. Throughput &amp; 5-Stage Pipelined Datapath</p>
+
+      <p>
+        لو بصّيت على أي Single-Cycle Processor هتلاقي إن الـ Instruction الواحدة بتعدّي على 5 خطوات ورا بعض في نفس الـ Clock Cycle الطويلة، وده معناه إن أغلب الـ Hardware قاعد فاضي أغلب الوقت! عشان نحل المشكلة دي بنستخدم <code>Pipelining</code>، يعني: <b class="en-def">Overlapping the execution of multiple instructions across independent hardware stages.</b> يعني كل Stage بتشتغل على Instruction مختلفة في نفس اللحظة، زي خط التجميع بالظبط.
+      </p>
+      <p>
+        عشان تفهم المكسب صح، لازم تفرّق دايماً بين مقياسين أساسيين في أي System:
+      </p>
+      <ul>
+        <li>
+          <code>Latency</code> يعني: <b class="en-def">How long does it take to complete one task from start to finish?</b>
+        </li>
+        <li>
+          <code>Throughput</code> يعني: <b class="en-def">How many tasks are completed per unit of time (e.g., IPC or GIPS)?</b>
+        </li>
+      </ul>
+
+      <div class="card">
+        <h3>تشبيه مغسلة العربيات (Car Wash / Assembly Line Analogy)</h3>
+        <p>
+          تخيّل عندك مغسلة عربيات فيها <strong>5 محطات</strong> ورا بعض (Wash, Rinse, Soap, Dry, Polish)، وكل محطة بتاخد <strong>6 minutes</strong> بالظبط:
+        </p>
+        <ul>
+          <li>
+            <strong>بدون Pipelining (<code>Single-Cycle</code>):</strong> عربية واحدة بتدخل، تستناها تخلص الـ 5 محطات في <strong>30 minutes</strong>، وبعدين تدخل العربية التانية. هنا الـ Latency = 30 min، والـ Throughput = عربية كل 30 min (<strong>2 cars/hour</strong>).
+          </li>
+          <li>
+            <strong>مع <code>5-Stage Pipeline</code>:</strong> أول ما العربية الأولى تخلص Wash وتنقل لـ Rinse، العربية التانية تدخل Wash فوراً في نفس الوقت! العربية الأولى برضه هتاخد <strong>30 minutes</strong> عشان تخلص، بس بعد ما الـ Pipeline يتملي، هتطلع لك عربية جاهزة <strong>كل 6 minutes</strong> (Throughput = <strong>10 cars/hour</strong> — يعني <strong>5x</strong>!).
+          </li>
+        </ul>
+
+        <div class="callout tip">
+          <div class="callout-title">Important — الـ Pipelining بيحسّن الـ Throughput مش الـ Latency</div>
+          الـ <code>Pipelining</code> <strong>مابيخلّيش الـ Instruction الواحدة تخلص أسرع</strong>! بالعكس، الـ Latency بتاعة الـ Instruction الواحدة إما بتفضل ثابتة أو بتزيد حاجة بسيطة بسبب الـ <code>Pipeline Registers</code> اللي بنحطها بين الـ Stages. المكسب الحقيقي كله في الـ <strong>Throughput</strong> لأن كذا Instruction شغالين بالتوازي على Stages مختلفة في نفس الـ Clock Cycle.
+        </div>
+      </div>
+
+      <!-- Figure 1: Car Wash / Assembly Line Analogy SVG -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 265" role="img" aria-label="Car wash assembly line analogy comparing non-pipelined and 5-stage pipelined execution">
+            <defs>
+              <marker id="arr-fig1" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                <path d="M0,0 L8,3 L0,6 Z" fill="var(--good)" />
+              </marker>
+            </defs>
+
+            <!-- Panel A: Non-Pipelined -->
+            <text x="16" y="22" fill="var(--muted)" font-family="var(--font-mono)" font-size="12.5" font-weight="bold">
+              A) Non-Pipelined (Single-Cycle): 1 task finishes every 30 min (Throughput = 2 tasks/hr)
+            </text>
+            <text x="16" y="54" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Task 1</text>
+            <rect x="80" y="34" width="320" height="30" rx="5" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="240" y="53" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">
+              S1 + S2 + S3 + S4 + S5 (30 min)
+            </text>
+
+            <text x="16" y="92" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Task 2</text>
+            <rect x="400" y="72" width="320" height="30" rx="5" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="560" y="91" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">
+              Waits 30 min, then runs 30 min (Done @ 60 min)
+            </text>
+
+            <!-- Divider -->
+            <line x1="16" y1="116" x2="800" y2="116" stroke="var(--line)" stroke-dasharray="4 4" />
+
+            <!-- Panel B: 5-Stage Pipelined -->
+            <text x="16" y="138" fill="var(--accent)" font-family="var(--font-mono)" font-size="12.5" font-weight="bold">
+              B) 5-Stage Pipelined: Stages overlap (Latency = 30 min, Throughput = 1 task every 6 min = 10 tasks/hr)
+            </text>
+
+            <!-- Time ticks -->
+            <text x="112" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">0-6m</text>
+            <text x="176" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">6-12m</text>
+            <text x="240" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">12-18m</text>
+            <text x="304" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">18-24m</text>
+            <text x="368" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">24-30m</text>
+            <text x="432" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">30-36m</text>
+            <text x="496" y="156" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">36-42m</text>
+
+            <!-- Task 1 -->
+            <text x="16" y="180" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Task 1</text>
+            <rect x="80" y="162" width="60" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="110" y="178" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S1</text>
+            <rect x="144" y="162" width="60" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="174" y="178" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S2</text>
+            <rect x="208" y="162" width="60" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="238" y="178" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S3</text>
+            <rect x="272" y="162" width="60" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="302" y="178" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S4</text>
+            <rect x="336" y="162" width="60" height="24" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="366" y="178" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S5</text>
+
+            <!-- Task 2 -->
+            <text x="16" y="210" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Task 2</text>
+            <rect x="144" y="192" width="60" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="174" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S1</text>
+            <rect x="208" y="192" width="60" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="238" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S2</text>
+            <rect x="272" y="192" width="60" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="302" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S3</text>
+            <rect x="336" y="192" width="60" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="366" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S4</text>
+            <rect x="400" y="192" width="60" height="24" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="430" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S5</text>
+
+            <!-- Task 3 -->
+            <text x="16" y="240" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Task 3</text>
+            <rect x="208" y="222" width="60" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="238" y="238" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S1</text>
+            <rect x="272" y="222" width="60" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="302" y="238" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S2</text>
+            <rect x="336" y="222" width="60" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="366" y="238" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S3</text>
+            <rect x="400" y="222" width="60" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="430" y="238" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S4</text>
+            <rect x="464" y="222" width="60" height="24" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="494" y="238" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">S5</text>
+
+            <!-- Annotation box on right -->
+            <rect x="556" y="164" width="246" height="82" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.3" />
+            <text x="679" y="186" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Steady-State Output
+            </text>
+            <text x="679" y="206" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5">
+              Done @ 30m, 36m, 42m...
+            </text>
+            <text x="679" y="226" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="11">
+              1 completion every 6 min!
+            </text>
+            <line x1="556" y1="205" x2="532" y2="205" stroke="var(--good)" stroke-width="1.8" marker-end="url(#arr-fig1)" />
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 1</span> Assembly-Line Pipelining Analogy — تشبيه مغسلة العربيات: الـ Latency للعربية الواحدة (30 min) مابتقلش، لكن الـ Overlap بيطلّع عربية كل 6 min فـ الـ Throughput بيزيد 5x.
+        </figcaption>
+      </figure>
+
+      <!-- Figure 2: 5-Stage Pipelined Processor Hardware Diagram -->
+      <figure class="fig">
+        <img src="../assets/images/mips-pipelined.png" class="ext-diagram" alt="5-Stage Pipelined RISC Processor architecture with IF/ID, ID/EX, EX/MEM, and MEM/WB Pipeline Registers" />
+        <figcaption>
+          <span class="fig-num">Figure 2</span> 5-Stage Pipelined Datapath — تقسيم الـ Datapath لـ 5 Stages مع Pipeline Registers (<code>IF/ID</code>، <code>ID/EX</code>، <code>EX/MEM</code>، <code>MEM/WB</code>) بتحفظ الـ State بين كل Clock Cycle والتانية.<span class="fig-src">(Source: Wikimedia Commons)</span>
+        </figcaption>
+      </figure>
+
+      <p class="takeaway">
+        الـ <code>Pipelining</code> معناه <b class="en-def">overlapping multiple instructions across independent stages</b>؛ الـ <code>Latency</code> للـ Instruction الواحدة مابتقلش، لكن الـ <code>Throughput</code> بيزيد لحد ما نخلّص Instruction تقريباً كل Clock Cycle.
+      </p>
+    </section>
+
+    <!-- SECTION 2: EQUATIONS & IDEAL VS REAL SPEEDUP -->
+    <section class="card" id="equations">
+      <h2>2 · Pipeline Timing &amp; Speedup — معادلات الـ Clock Period والـ Speedup المثالي والواقعي</h2>
+      <p class="sub">Pipeline Registers, Stage Bottleneck &amp; Speedup vs. Pipeline Depth</p>
+
+      <p>
+        عشان نحسب قد إيه الـ Pipelining سرّع تنفيذ برنامج فيه <code>N</code> Instructions على CPU متقسّم لـ <code>k</code> Stages، لازم ندخل معانا حقيقتين من الهاردوير: أبطأ Stage هي اللي بتحدد الـ Clock Period (الـ Bottleneck)، وكمان كل Pipeline Register بنحطه بين الـ Stages بيضيف <code>T_reg</code>، يعني: <b class="en-def">Clock-to-Q propagation delay plus setup time of the inter-stage Flip-Flops.</b>
+      </p>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          T_stage = max(T_1, T_2, ..., T_k) + T_reg<br />
+          T_pipe = (k + N - 1) × T_stage<br />
+          Speedup_ideal = (N × k) / (k + N - 1) &nbsp;&nbsp;[when balanced &amp; T_reg = 0]<br />
+          Speedup_real = (N × T_single) / ((k + N - 1) × T_stage)
+        </div>
+        <ul class="var-list">
+          <li><strong>k</strong> (stages): Number of pipeline stages (e.g., 5 for classic RISC-V / MIPS).</li>
+          <li><strong>N</strong> (instructions): Total dynamic instruction count executed.</li>
+          <li><strong>T_single</strong> (ns): Total combinational delay of one unpipelined instruction.</li>
+          <li><strong>max(T_i)</strong> (ns): Latency of the <strong>slowest</strong> pipeline stage (the bottleneck).</li>
+          <li><strong>T_reg</strong> (ps or ns): <code>Pipeline Register</code> overhead (<code>t_clk-to-Q + t_setup</code>) added to every stage.</li>
+          <li><strong>(k - 1) × T_stage</strong> (ns): Pipeline fill/drain overhead — الوقت اللي بتاخده أول Instruction عشان تعدّي الـ Stages وتبدأ النتائج تخرج كل Cycle.</li>
+        </ul>
+      </div>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> افرض عندك Single-Cycle CPU زمنه <code>T_single = 2.0 ns</code>، قسّمناه لـ <code>k = 5</code> Stages غير متوازنة أزمنتها: <code>0.30, 0.40, 0.30, 0.80, 0.20 ns</code> ومعاها <code>T_reg = 0.10 ns</code>. يبقى أبطأ Stage هي الرابعة (<code>0.80 ns</code>)، فـ الـ Clock Period غصب عننا هيبقى <code>T_stage = 0.80 + 0.10 = 0.90 ns</code> (Frequency = <code>1.11 GHz</code>). لبرنامج كبير (<code>N &gt;&gt; k</code>)، أقصى Speedup هنا مش <code>5x</code>، ده <code>2.0 / 0.90 = 2.22x</code> بس!
+      </p>
+
+      <!-- Figure 3: Pipeline Registers & Stage Bottleneck timing diagram -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 250" role="img" aria-label="Pipeline registers and stage bottleneck timing diagram showing T_clk equals max(Stage) plus T_reg">
+            <defs>
+              <marker id="arr-fig3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                <path d="M0,0 L8,3 L0,6 Z" fill="var(--bad)" />
+              </marker>
+            </defs>
+
+            <!-- Header -->
+            <text x="16" y="22" fill="var(--ink)" font-family="var(--font-mono)" font-size="12.5" font-weight="bold">
+              Pipeline Clock Period: T_clk = max(Stage) + T_reg   (Slowest Stage sets the Clock for EVERYONE)
+            </text>
+
+            <!-- Clock vertical boundary lines -->
+            <line x1="120" y1="36" x2="120" y2="210" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4" />
+            <line x1="560" y1="36" x2="560" y2="210" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="120" y="226" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Clock Edge n</text>
+            <text x="560" y="226" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Clock Edge n+1</text>
+
+            <!-- T_clk span -->
+            <line x1="124" y1="44" x2="556" y2="44" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-fig3)" />
+            <text x="340" y="40" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">
+              T_clk = T_max (0.80 ns) + T_reg (0.10 ns) = 0.90 ns
+            </text>
+
+            <!-- Row 1: ID (fast) -->
+            <text x="16" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">ID (0.40 ns)</text>
+            <rect x="120" y="66" width="46" height="28" rx="3" fill="var(--elevated)" stroke="var(--c4)" stroke-width="1.3" />
+            <text x="143" y="84" text-anchor="middle" fill="var(--c4)" font-family="var(--font-mono)" font-size="10" font-weight="bold">T_reg</text>
+            <rect x="166" y="66" width="196" height="28" rx="3" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.3" />
+            <text x="264" y="84" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">ID Logic (0.40 ns)</text>
+            <rect x="362" y="66" width="198" height="28" rx="3" fill="var(--input)" stroke="var(--line-strong)" stroke-dasharray="4 3" />
+            <text x="461" y="84" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Wasted Slack (0.40 ns)</text>
+
+            <!-- Row 2: MEM (Bottleneck) -->
+            <text x="16" y="134" fill="var(--warn)" font-family="var(--font-mono)" font-size="12" font-weight="bold">MEM (0.80 ns)</text>
+            <rect x="120" y="116" width="46" height="28" rx="3" fill="var(--elevated)" stroke="var(--c4)" stroke-width="1.3" />
+            <text x="143" y="134" text-anchor="middle" fill="var(--c4)" font-family="var(--font-mono)" font-size="10" font-weight="bold">T_reg</text>
+            <rect x="166" y="116" width="394" height="28" rx="3" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6" />
+            <text x="363" y="134" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">
+              MEM D-Cache Bottleneck (0.80 ns) — 0 Slack!
+            </text>
+
+            <!-- Row 3: WB (very fast) -->
+            <text x="16" y="184" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">WB (0.20 ns)</text>
+            <rect x="120" y="166" width="46" height="28" rx="3" fill="var(--elevated)" stroke="var(--c4)" stroke-width="1.3" />
+            <text x="143" y="184" text-anchor="middle" fill="var(--c4)" font-family="var(--font-mono)" font-size="10" font-weight="bold">T_reg</text>
+            <rect x="166" y="166" width="98" height="28" rx="3" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.3" />
+            <text x="215" y="184" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">WB (0.20)</text>
+            <rect x="264" y="166" width="296" height="28" rx="3" fill="var(--input)" stroke="var(--line-strong)" stroke-dasharray="4 3" />
+            <text x="412" y="184" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Wasted Slack (0.60 ns)</text>
+
+            <!-- Side note -->
+            <rect x="580" y="66" width="224" height="128" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <text x="692" y="92" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">Key Timing Rule</text>
+            <text x="692" y="116" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">1. T_reg is paid EVERY cycle</text>
+            <text x="692" y="136" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">   (t_clk-to-Q + t_setup)</text>
+            <text x="692" y="160" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="11">2. Fast stages wait idly</text>
+            <text x="692" y="180" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="11">   for the Bottleneck stage</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 3</span> Pipeline Registers &amp; Stage Bottleneck Timing — كل Stage بتدفع T_reg في أول الـ Cycle، وأبطأ Stage بتفرض على باقي الـ Stages إنها تقعد فاضية (Wasted Slack).
+        </figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <div class="callout tip">
+          <div class="callout-title">إمتى الـ Speedup بيقرّب من k؟</div>
+          لو بصيت على معادلة <code>Speedup_ideal = (N × k) / (k + N - 1)</code>، عشان نوصل لـ <code>Speedup ≈ k</code> لازم يتحقق شرطين في المعادلة + شرطين في الهاردوير:
+          <br />1) <strong><code>N &gt;&gt; k</code></strong> (عدد الـ Instructions كبير جداً مقارنة بـ <code>k</code>، فـ <code>k - 1</code> بتبقى مهملة).
+          <br />2) <strong>Zero Hazards</strong> (مفيش <code>Stalls</code> ولا <code>Flushes</code>).
+          <br />3) <strong>Balanced Stages</strong> (كل الـ Stages قد بعض في الزمن).
+          <br />4) <strong>Negligible <code>T_reg</code></strong> (زمن الـ Flip-Flops صغير جداً مقارنة بزمن الـ Stage).
+        </div>
+        <div class="callout warning">
+          <div class="callout-title">طيب لو زودنا k لـ 50 Stage، الـ Speedup يبقى 50x؟</div>
+          <strong>لأ طبعاً!</strong> كل ما بتقسّم الـ Logic لـ Stages أصغر (زيادة <code>k</code>)، زمن الـ Stage الواحدة بيصغر لكن <code>T_reg</code> بيفضل ثابت في كل Stage! عند عمق كبير، نص الـ Clock Cycle بيضيع في الـ Flip-Flops نفسها، ده غير إن تكلفة الـ <code>Branch Misprediction Penalty</code> بتكبر والـ Forwarding wires بتتعقد (عشان كده Pentium 4 وصلت لـ 31 Stages وبعدها الأجيال الجديدة رجعت لـ 14–18 Stages!).
+        </div>
+      </div>
+
+      <!-- Figure 4: Trade-offs / Speedup vs Pipeline Depth (k) -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 250" role="img" aria-label="Speedup versus pipeline depth k showing ideal linear scaling versus real curve flattening and dropping due to T_reg and hazard penalties">
+            <!-- Axes -->
+            <line x1="70" y1="205" x2="540" y2="205" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="70" y1="25" x2="70" y2="205" stroke="var(--ink)" stroke-width="1.5" />
+
+            <!-- Grid lines -->
+            <line x1="70" y1="160" x2="540" y2="160" stroke="var(--line)" stroke-dasharray="3 3" />
+            <line x1="70" y1="115" x2="540" y2="115" stroke="var(--line)" stroke-dasharray="3 3" />
+            <line x1="70" y1="70" x2="540" y2="70" stroke="var(--line)" stroke-dasharray="3 3" />
+
+            <!-- Axis labels -->
+            <text x="305" y="236" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Pipeline Depth (k stages)</text>
+            <text x="24" y="115" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12" font-weight="bold" transform="rotate(-90 24 115)">Speedup</text>
+
+            <!-- Ticks X -->
+            <text x="70" y="220" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">1</text>
+            <text x="150" y="220" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">5</text>
+            <text x="250" y="220" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">12</text>
+            <text x="350" y="220" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">20</text>
+            <text x="490" y="220" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">32+</text>
+
+            <!-- Ideal dashed line -->
+            <line x1="70" y1="200" x2="490" y2="30" stroke="var(--c1)" stroke-width="2" stroke-dasharray="6 4" />
+            <text x="415" y="42" fill="var(--c1)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">Ideal: Speedup = k</text>
+
+            <!-- T_reg only curve (saturates) -->
+            <path d="M 70 200 Q 170 130 280 98 T 510 78" fill="none" stroke="var(--c5)" stroke-width="2.2" />
+            <text x="405" y="96" fill="var(--c5)" font-family="var(--font-mono)" font-size="11" font-weight="bold">With T_reg overhead only</text>
+
+            <!-- Real curve (T_reg + Hazard/Branch Penalty -> peaks then drops) -->
+            <path d="M 70 200 Q 170 138 265 114 Q 345 112 510 148" fill="none" stroke="var(--c2)" stroke-width="2.6" />
+            <circle cx="285" cy="112" r="5" fill="var(--good)" stroke="var(--card)" stroke-width="1.5" />
+            <text x="285" y="134" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Sweet Spot (12–18)</text>
+            <text x="425" y="168" fill="var(--c2)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Real: T_reg + Hazards</text>
+
+            <!-- Right Explanation Card -->
+            <rect x="566" y="34" width="238" height="172" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <text x="685" y="58" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="12" font-weight="bold">Why Deep Pipelines Hurt</text>
+            <text x="580" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">1. T_reg does NOT scale down</text>
+            <text x="580" y="102" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">   eats % of shorter T_clk</text>
+            <text x="580" y="128" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">2. Deeper Branch Penalty</text>
+            <text x="580" y="146" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">   more stages to Flush</text>
+            <text x="580" y="172" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">3. Power &amp; Clock Skew grow</text>
+            <text x="580" y="190" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">   more Flip-Flops toggling</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 4</span> Speedup vs. Pipeline Depth (k) — زيادة <code>k</code> بترفع الـ Speedup لحد Sweet Spot معينة، وبعدها الـ <code>T_reg</code> والـ Hazard Penalty والـ Power بيخلّوا المكسب ينزل.
+        </figcaption>
+      </figure>
+
+      <p class="takeaway">
+        الـ Clock Period محكوم بمعادلة <b class="en-def">T_stage = max(T_i) + T_reg</b>؛ أبطأ Stage والـ Flip-Flop overhead هما اللي بيحددوا أقصى Frequency و Speedup واقعي، مش مجرد عدد الـ Stages <code>k</code>.
+      </p>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE LAB 1 -->
+    <section class="card" id="lab-timing">
+      <h2>3 · Stage Balance &amp; Bottleneck Lab — المعمل التفاعلي الأول: محاكي الـ Stages والـ Bottleneck</h2>
+      <p class="sub">Interactive Lab 1: Pipeline Stage Balance, Bottleneck &amp; Register Overhead Simulator</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 155" role="img" aria-label="Comparison between balanced pipeline stages and unbalanced bottleneck stage with wasted slack">
+            <!-- Left: Balanced -->
+            <rect x="14" y="14" width="385" height="126" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <text x="206" y="36" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Balanced Stages (T_clk = 0.45 ns)
+            </text>
+            <rect x="34" y="50" width="140" height="18" rx="3" fill="var(--accent)" /><rect x="174" y="50" width="18" height="18" rx="2" fill="var(--c4)" />
+            <text x="204" y="63" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10.5">S1: 0.40 + 0.05</text>
+            <rect x="34" y="76" width="140" height="18" rx="3" fill="var(--accent)" /><rect x="174" y="76" width="18" height="18" rx="2" fill="var(--c4)" />
+            <text x="204" y="89" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10.5">S2: 0.40 + 0.05</text>
+            <rect x="34" y="102" width="140" height="18" rx="3" fill="var(--accent)" /><rect x="174" y="102" width="18" height="18" rx="2" fill="var(--c4)" />
+            <text x="204" y="115" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10.5">S3: 0.40 + 0.05 (0 Slack)</text>
+
+            <!-- Right: Unbalanced -->
+            <rect x="420" y="14" width="386" height="126" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <text x="613" y="36" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Unbalanced Bottleneck (T_clk = 1.25 ns)
+            </text>
+            <rect x="438" y="50" width="90" height="18" rx="3" fill="var(--accent)" /><rect x="528" y="50" width="14" height="18" rx="2" fill="var(--c4)" /><rect x="542" y="50" width="160" height="18" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-dasharray="3 2" />
+            <text x="710" y="63" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Slack!</text>
+
+            <rect x="438" y="76" width="250" height="18" rx="3" fill="var(--warn)" /><rect x="688" y="76" width="14" height="18" rx="2" fill="var(--c4)" />
+            <text x="710" y="89" fill="var(--warn)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">MAX</text>
+
+            <rect x="438" y="102" width="90" height="18" rx="3" fill="var(--accent)" /><rect x="528" y="102" width="14" height="18" rx="2" fill="var(--c4)" /><rect x="542" y="102" width="160" height="18" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-dasharray="3 2" />
+            <text x="710" y="115" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Slack!</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 5</span> Balanced vs. Unbalanced Pipeline Stages — أول ما Stage واحدة تبطأ، بتجر الخط كله وراها وتسيب Wasted Slack في باقي الـ Stages.
+        </figcaption>
+      </figure>
+
+      <div class="lab-panel">
+        <div class="lab-header">
+          <h3>جرّب بنفسك تأثير عدد الـ Stages (k)، عدم توازنها (T_max)، وعبء الـ Registers</h3>
+          <span class="lab-badge">LIVE TIMING &amp; THROUGHPUT LAB</span>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>عدد الـ Stages (<code>k</code>)</span>
+              <span class="slider-value" id="val-k">5 stages</span>
+            </div>
+            <input type="range" id="slider-k" min="2" max="10" step="1" value="5" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>عدد الـ Instructions (<code>N</code>)</span>
+              <span class="slider-value" id="val-n">50 inst</span>
+            </div>
+            <input type="range" id="slider-n" min="1" max="100" step="1" value="50" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>أبطأ Stage <code>T_max</code> (مقابل <code>0.40 ns</code>)</span>
+              <span class="slider-value" id="val-tmax">0.40 ns</span>
+            </div>
+            <input type="range" id="slider-tmax" min="0.40" max="2.40" step="0.05" value="0.40" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>عبء الـ <code>Pipeline Register</code> (<code>T_reg</code>)</span>
+              <span class="slider-value" id="val-treg">50 ps</span>
+            </div>
+            <input type="range" id="slider-treg" min="0" max="250" step="10" value="50" />
+          </div>
+        </div>
+
+        <!-- Stage Balance Visualizer -->
+        <div class="stage-bars-wrap">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="color:var(--ink); font-size:0.95rem;">
+              توزيع زمن الـ Stages (Stage Timing Breakdown) مقارنة بعرض الـ Clock Cycle:
+            </strong>
+            <span dir="ltr" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--muted);">
+              [Logic] + [T_reg] + [Wasted Slack]
+            </span>
+          </div>
+          <div id="stage-bars-container"></div>
+          <div class="stage-clock-line">
+            <span>Clock Period T_stage = max(T_i) + T_reg</span>
+            <span id="clock-line-val">0.450 ns (2.22 GHz)</span>
+          </div>
+        </div>
+
+        <!-- Readout Metrics -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Single-Cycle Time (<code>T_nonpipe</code>)</div>
+            <div class="metric-val" id="m-nonpipe">100.0 ns</div>
+            <div class="metric-sub" id="m-single-inst">1 inst = 2.00 ns</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Pipelined Time (<code>T_pipe</code>)</div>
+            <div class="metric-val" id="m-pipe">24.3 ns</div>
+            <div class="metric-sub" id="m-pipe-latency">1 inst latency = 2.25 ns</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Throughput (<code>GIPS</code>)</div>
+            <div class="metric-val" id="m-throughput" style="color:var(--good);">2.06 GIPS</div>
+            <div class="metric-sub" id="m-freq">Clock = 2.22 GHz</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Effective Speedup</div>
+            <div class="metric-val" id="m-speedup" style="color:var(--warn);">4.12x</div>
+            <div class="metric-sub" id="m-ideal-speedup">Ideal (N→∞): 5.00x</div>
+          </div>
+        </div>
+
+        <div id="lab1-feedback" class="callout warning" style="margin-bottom:0;"></div>
+      </div>
+
+      <p class="takeaway">
+        كل ما قللت الـ Bottleneck ووازنت الـ Stages، قلّلت الـ <b class="en-def">wasted slack</b> وقرّبت الـ <code>Speedup</code> من قيمته المثالية.
+      </p>
+    </section>
+
+    <!-- SECTION 4: THE 3 PIPELINE HAZARDS & SOLUTIONS -->
+    <section class="card" id="hazards">
+      <h2>4 · Pipeline Hazards — أنواع الـ Hazards الثلاثة وطرق حلها</h2>
+      <p class="sub">Structural, Data (RAW / WAR / WAW) &amp; Control Hazards + Forwarding vs. Stall &amp; Flush</p>
+
+      <p>
+        الـ <code>Pipeline Hazard</code> يعني: <b class="en-def">A condition that prevents the next instruction from executing its next stage in its scheduled clock cycle.</b> يعني فيه ظرف يمنع الـ Instruction الجاية تدخل الـ Stage بتاعتها في نفس الـ Cycle المفترضة، وده إما يطلع نتيجة غلط أو يخلينا نوقف الـ Pipeline ونخسر Cycles. بنقسم الـ Hazards لـ 3 عائلات رئيسية:
+      </p>
+
+      <div class="hazard-cards-grid">
+        <!-- 1. Structural Hazard -->
+        <div class="card">
+          <span class="tag-pill structural">1. STRUCTURAL HAZARD</span>
+          <h3><code>Structural Hazard</code> — خناقة على الـ Hardware</h3>
+          <p>
+            يعني: <b class="en-def">Two instructions need the exact same hardware resource in the same clock cycle.</b>
+          </p>
+          <p>
+            <strong>مثال كلاسيكي:</strong> لو عندك <code>Unified Memory</code> واحدة بتشيل الكود والـ Data، فـ Instruction في <code>MEM</code> بتعمل Read لـ Data بينما Instruction تانية في <code>IF</code> عايزة تعمل Fetch للكود في نفس الـ Cycle — الاتنين بيتخانقوا على نفس الـ Port!
+          </p>
+          <div class="callout tip" style="margin:10px 0 0; padding:10px 12px;">
+            <strong>الحل:</strong> فصل الـ Cache لـ <code>I-Cache</code> (للـ Instructions) و <code>D-Cache</code> (للـ Data) — معمارية Modified Harvard، وكمان تصميم الـ <code>Register File</code> يكتب في النص الأول من الـ Cycle ويقرأ في النص التاني.
+          </div>
+        </div>
+
+        <!-- 2. Data Hazard -->
+        <div class="card">
+          <span class="tag-pill data">2. DATA HAZARD</span>
+          <h3><code>Data Hazard</code> — انتظار قيمة لسه ما اتكتبتش</h3>
+          <p>
+            يعني: <b class="en-def">An instruction depends on a register value produced by an earlier instruction still in the pipeline.</b>
+          </p>
+          <ul style="padding-right:18px; margin:8px 0;">
+            <li><strong><code>RAW</code> (Read After Write):</strong> True Dependency — Instruction عايزة تقرأ <code>x1</code> قبل ما اللي قبلها تكتبه في <code>WB</code>.</li>
+            <li><strong><code>WAR</code> (Write After Read):</strong> Anti-Dependency — Instruction تانية تكتب في <code>x1</code> قبل ما الأولى تقراه.</li>
+            <li><strong><code>WAW</code> (Write After Write):</strong> Output Dependency — Instruction تانية تسبق الأولى في الكتابة على <code>x1</code>.</li>
+          </ul>
+          <div class="callout" style="margin:10px 0 0; padding:10px 12px;">
+            <strong>Important:</strong> في الـ 5-Stage In-Order Pipeline، <strong>الـ <code>RAW</code> بس هو اللي بيحصل</strong> (لأن الـ Read دايماً في <code>ID</code> والـ Write في <code>WB</code>). أما <code>WAR</code> و <code>WAW</code> فبيظهروا في الـ <code>Out-of-Order Execution</code> ويتحلوا بـ <code>Register Renaming</code>.
+          </div>
+        </div>
+
+        <!-- 3. Control Hazard -->
+        <div class="card">
+          <span class="tag-pill control">3. CONTROL HAZARD</span>
+          <h3><code>Control Hazard</code> — مش عارفين الـ PC الجاي</h3>
+          <p>
+            يعني: <b class="en-def">Fetch needs the next PC immediately, before a branch condition and target are resolved.</b>
+          </p>
+          <p>
+            بيحصل مع الـ <code>Branch</code> والـ <code>Jump</code> زي <code>beq</code> و <code>bne</code>. الـ <code>IF</code> Stage محتاجة تعرف الـ PC الجاي (<code>PC+4</code> ولا <code>Target</code>؟) فوراً، لكن الشرط لسه بيتحسب قدام في <code>EX</code> أو <code>ID</code>! لو سحبنا Instructions من مسار غلط، لازم نعملها <code>Flush</code> (نحوّلها لـ <code>NOP</code>)، وده بيضيّع Cycles بنسميها <code>Branch Penalty</code>.
+          </p>
+          <div class="callout tip" style="margin:10px 0 0; padding:10px 12px;">
+            <strong>الحلول:</strong> نقل الـ Branch Comparator لـ <code>ID</code> (<code>Early Resolution</code>)، أو استخدام <code>Branch Prediction</code> عبر <code>BHT</code> و <code>BTB</code>.
+          </div>
+        </div>
+      </div>
+
+      <!-- Figure 6: Structural Hazard -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 185" role="img" aria-label="Structural hazard with unified memory port conflict versus split I-Cache and D-Cache solution">
+            <!-- Left: Problem -->
+            <rect x="14" y="14" width="384" height="156" rx="8" fill="var(--card)" stroke="var(--bad)" stroke-width="1.3" />
+            <text x="206" y="36" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Problem: Unified Memory (1 Port) in C4
+            </text>
+            <rect x="34" y="54" width="110" height="32" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="89" y="74" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">I1 in MEM</text>
+            <rect x="34" y="114" width="110" height="32" rx="5" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="89" y="134" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">I4 in IF</text>
+
+            <line x1="144" y1="70" x2="215" y2="96" stroke="var(--bad)" stroke-width="2" />
+            <line x1="144" y1="130" x2="215" y2="104" stroke="var(--bad)" stroke-width="2" />
+            <rect x="216" y="76" width="160" height="48" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="296" y="97" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">Unified Memory</text>
+            <text x="296" y="114" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">CONFLICT! 1 Stall</text>
+
+            <!-- Right: Solution -->
+            <rect x="422" y="14" width="384" height="156" rx="8" fill="var(--card)" stroke="var(--good)" stroke-width="1.3" />
+            <text x="614" y="36" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Solution: Split I-Cache &amp; D-Cache (0 Stalls)
+            </text>
+            <rect x="442" y="54" width="110" height="32" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="497" y="74" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">I1 in MEM</text>
+            <line x1="552" y1="70" x2="622" y2="70" stroke="var(--good)" stroke-width="2" />
+            <rect x="624" y="52" width="160" height="36" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="704" y="74" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">D-Cache (Data)</text>
+
+            <rect x="442" y="114" width="110" height="32" rx="5" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="497" y="134" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">I4 in IF</text>
+            <line x1="552" y1="130" x2="622" y2="130" stroke="var(--good)" stroke-width="2" />
+            <rect x="624" y="112" width="160" height="36" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="704" y="134" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">I-Cache (Code)</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 6</span> Structural Hazard Mitigation — فصل الـ <code>I-Cache</code> عن الـ <code>D-Cache</code> بيسمح لـ <code>IF</code> و <code>MEM</code> يشتغلوا في نفس الـ Cycle من غير أي Stall.
+        </figcaption>
+      </figure>
+
+      <!-- Data Hazard Solutions Deep Dive -->
+      <div class="card">
+        <h3>إزاي بنحل الـ Data Hazards عملياً؟ (<code>Forwarding</code> مقابل <code>Stall / Bubble</code>)</h3>
+        <div class="grid-2">
+          <div>
+            <p>
+              <strong>1. <code>Forwarding</code> (أو <code>Bypassing</code>):</strong><br />
+              بدل ما <code>sub x4, x1, x5</code> تستنى لحد ما <code>add x1, x2, x3</code> توصل لـ <code>WB</code> عشان تقرأ <code>x1</code> من الـ Register File، الـ <code>Forwarding Unit</code> بتلقط النتيجة الجاهزة من الـ Pipeline Register (زي <code>EX/MEM</code> أو <code>MEM/WB</code>) وتبعتها فوراً بـ MUX لمدخل الـ <code>ALU</code> في <code>EX</code>! النتيجة: <strong>0 Stalls</strong> في حالة <code>ALU-to-ALU</code>.
+            </p>
+          </div>
+          <div>
+            <p>
+              <strong>2. حالة <code>Load-Use</code> (<code>Stall + Forwarding</code>):</strong><br />
+              لو الأولى كانت <code>lw x1, 0(x2)</code>، الـ Data بتيجي من الـ <code>D-Cache</code> في نهاية <code>MEM</code> مش <code>EX</code>! يعني القيمة بتجهز متأخر Cycle كاملة عن وقت بداية <code>EX</code> للي بعدها. هنا الـ <code>Hazard Detection Unit</code> غصب عنها بتحط <strong><code>1 Stall</code> (<code>Bubble</code>)</strong>، وبعدين تعمل Forwarding من <code>MEM/WB</code> لـ <code>EX</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Figure 7: Data Hazard (RAW) Forwarding vs Load-Use Stall -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 840 300" role="img" aria-label="RAW data hazard with EX/MEM to EX forwarding versus Load-Use 1-cycle stall bubble">
+            <defs>
+              <marker id="arr-fig7-good" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                <path d="M0,0 L8,3 L0,6 Z" fill="var(--good)" />
+              </marker>
+              <marker id="arr-fig7-warn" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                <path d="M0,0 L8,3 L0,6 Z" fill="var(--warn)" />
+              </marker>
+            </defs>
+
+            <!-- Cycle headers -->
+            <text x="200" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C1</text>
+            <text x="295" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C2</text>
+            <text x="390" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C3</text>
+            <text x="485" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C4</text>
+            <text x="580" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C5</text>
+            <text x="675" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C6</text>
+            <text x="770" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C7</text>
+
+            <!-- PART A: ALU-to-ALU Forwarding -->
+            <text x="16" y="44" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              A) ALU-to-ALU RAW: Forwarding EX/MEM -&gt; EX (0 Stalls)
+            </text>
+
+            <!-- I1: ADD -->
+            <text x="16" y="76" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">ADD x1, x2, x3</text>
+            <rect x="160" y="56" width="80" height="28" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="200" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">IF</text>
+            <rect x="255" y="56" width="80" height="28" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="295" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">ID</text>
+            <rect x="350" y="56" width="80" height="28" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="2" /><text x="390" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">EX (x1 ready)</text>
+            <rect x="445" y="56" width="80" height="28" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="485" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">MEM</text>
+            <rect x="540" y="56" width="80" height="28" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="580" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">WB</text>
+
+            <!-- I2: SUB -->
+            <text x="16" y="122" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">SUB x4, x1, x5</text>
+            <rect x="255" y="102" width="80" height="28" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="295" y="120" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">IF</text>
+            <rect x="350" y="102" width="80" height="28" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="390" y="120" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">ID</text>
+            <rect x="445" y="102" width="80" height="28" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="2" /><text x="485" y="120" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">EX [FWD]</text>
+            <rect x="540" y="102" width="80" height="28" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="580" y="120" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">MEM</text>
+            <rect x="635" y="102" width="80" height="28" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="675" y="120" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">WB</text>
+
+            <!-- Forwarding arrow EX/MEM (end C3) -> EX (start C4) -->
+            <path d="M 430 70 C 440 70, 440 116, 444 116" fill="none" stroke="var(--good)" stroke-width="2.4" marker-end="url(#arr-fig7-good)" />
+            <text x="550" y="96" fill="var(--good)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">Bypass: EX/MEM -&gt; EX</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="150" x2="820" y2="150" stroke="var(--line)" stroke-dasharray="4 4" />
+
+            <!-- PART B: Load-Use Hazard -->
+            <text x="16" y="174" fill="var(--warn)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              B) Load-Use RAW: 1 Stall Bubble + Forwarding MEM/WB -&gt; EX
+            </text>
+
+            <!-- I1: LW -->
+            <text x="16" y="206" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">LW  x1, 0(x2)</text>
+            <rect x="160" y="186" width="80" height="28" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="200" y="204" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">IF</text>
+            <rect x="255" y="186" width="80" height="28" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="295" y="204" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">ID</text>
+            <rect x="350" y="186" width="80" height="28" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="390" y="204" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">EX</text>
+            <rect x="445" y="186" width="80" height="28" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" /><text x="485" y="204" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">MEM (D-Cache)</text>
+            <rect x="540" y="186" width="80" height="28" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="580" y="204" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">WB</text>
+
+            <!-- I2: ADD after LW -->
+            <text x="16" y="254" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">ADD x3, x1, x4</text>
+            <rect x="255" y="234" width="80" height="28" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="295" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">IF</text>
+            <rect x="350" y="234" width="80" height="28" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="390" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">ID</text>
+            <rect x="445" y="234" width="80" height="28" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="4 2" stroke-width="1.6" /><text x="485" y="252" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">STALL</text>
+            <rect x="540" y="234" width="80" height="28" rx="4" fill="var(--good-soft)" stroke="var(--warn)" stroke-width="2" /><text x="580" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">EX [FWD]</text>
+            <rect x="635" y="234" width="80" height="28" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="675" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">MEM</text>
+            <rect x="730" y="234" width="80" height="28" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="770" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="bold">WB</text>
+
+            <!-- Forwarding arrow MEM/WB (end C4) -> EX (start C5) -->
+            <path d="M 525 200 C 535 200, 535 248, 539 248" fill="none" stroke="var(--warn)" stroke-width="2.4" marker-end="url(#arr-fig7-warn)" />
+            <text x="655" y="226" fill="var(--warn)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">Bypass: MEM/WB -&gt; EX (after 1 Bubble)</text>
+
+            <text x="420" y="288" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">
+              Cannot forward backward in time! Load data arrives at end of C4 (MEM), so ADD must stall in C4 and forward into C5 (EX).
+            </text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 7</span> Data Hazard (<code>RAW</code>): <code>Forwarding</code> vs. <code>Load-Use Stall</code> — الـ <code>Forwarding</code> بيبعت من <code>EX/MEM</code> لـ <code>EX</code> بصفر Stalls، لكن مع <code>lw</code> الـ Data بتجهز بعد <code>MEM</code> فبنحتاج <code>1 Stall Bubble</code>.
+        </figcaption>
+      </figure>
+
+      <!-- Figure 8: Control Hazard (Branch) Flush / Stall Timeline -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 840 285" role="img" aria-label="Control hazard branch flush timeline comparing branch resolved in EX with 2 flushes versus early branch in ID with 1 flush">
+            <!-- Cycle headers -->
+            <text x="230" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C1</text>
+            <text x="315" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C2</text>
+            <text x="400" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C3</text>
+            <text x="485" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C4</text>
+            <text x="570" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C5</text>
+            <text x="655" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C6</text>
+            <text x="740" y="20" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" font-weight="bold">C7</text>
+
+            <!-- PART A: Resolved in EX -->
+            <text x="16" y="42" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              A) Predict Not Taken (Branch Resolved in EX): 2 Cycles Flushed
+            </text>
+
+            <text x="16" y="72" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">BEQ (Taken!)</text>
+            <rect x="195" y="54" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="230" y="70" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">IF</text>
+            <rect x="280" y="54" width="70" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="315" y="70" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">ID</text>
+            <rect x="365" y="54" width="70" height="24" rx="4" fill="var(--good-soft)" stroke="var(--bad)" stroke-width="1.8" /><text x="400" y="70" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">EX (Taken)</text>
+            <rect x="450" y="54" width="70" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="485" y="70" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">MEM</text>
+            <rect x="535" y="54" width="70" height="24" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="570" y="70" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">WB</text>
+
+            <text x="16" y="102" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">I2 (Wrong Path)</text>
+            <rect x="280" y="84" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="315" y="100" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">IF</text>
+            <rect x="365" y="84" width="70" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="400" y="100" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">ID</text>
+            <rect x="450" y="84" width="70" height="24" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" /><text x="485" y="100" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">FLUSH</text>
+
+            <text x="16" y="132" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">I3 (Wrong Path)</text>
+            <rect x="365" y="114" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="400" y="130" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">IF</text>
+            <rect x="450" y="114" width="70" height="24" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" /><text x="485" y="130" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">FLUSH</text>
+
+            <text x="16" y="162" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Target: OR</text>
+            <rect x="450" y="144" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--good)" stroke-width="1.6" /><text x="485" y="160" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">IF</text>
+            <rect x="535" y="144" width="70" height="24" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="570" y="160" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">ID</text>
+            <rect x="620" y="144" width="70" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="655" y="160" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">EX</text>
+            <rect x="705" y="144" width="70" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="740" y="160" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">MEM</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="180" x2="820" y2="180" stroke="var(--line)" stroke-dasharray="4 4" />
+
+            <!-- PART B: Early ID Resolution -->
+            <text x="16" y="200" fill="var(--accent)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              B) Early Branch Resolution in ID: Only 1 Cycle Flushed
+            </text>
+
+            <text x="16" y="226" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="bold">BEQ (Taken!)</text>
+            <rect x="195" y="208" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="230" y="224" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">IF</text>
+            <rect x="280" y="208" width="70" height="24" rx="4" fill="var(--elevated)" stroke="var(--accent)" stroke-width="1.8" /><text x="315" y="224" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">ID (Taken)</text>
+            <rect x="365" y="208" width="70" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="400" y="224" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">EX</text>
+
+            <text x="16" y="254" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">I2 (Wrong Path)</text>
+            <rect x="280" y="236" width="70" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="315" y="252" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">IF</text>
+            <rect x="365" y="236" width="70" height="24" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" /><text x="400" y="252" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">FLUSH</text>
+
+            <text x="16" y="280" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Target: OR</text>
+            <rect x="365" y="264" width="70" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--good)" stroke-width="1.6" /><text x="400" y="278" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="bold">IF</text>
+            <rect x="450" y="264" width="70" height="20" rx="4" fill="var(--elevated)" stroke="var(--c4)" /><text x="485" y="278" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">ID</text>
+            <rect x="535" y="264" width="70" height="20" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="570" y="278" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">EX</text>
+            <rect x="620" y="264" width="70" height="20" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" /><text x="655" y="278" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">MEM</text>
+            <rect x="705" y="264" width="70" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="740" y="278" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5">WB</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 8</span> Control Hazard (<code>Branch</code>) Flush Timeline — لو حسبنا الـ Branch في <code>EX</code> واتنفذ غلط بنمسح 2 Instructions (2 Flushes)، لكن مع <code>Early ID</code> بنمسح 1 بس.
+        </figcaption>
+      </figure>
+
+      <p class="takeaway">
+        الـ Hazards 3 أنواع: <b class="en-def">Structural</b> (تتحل بفصل <code>I-Cache/D-Cache</code>)، و <b class="en-def">Data RAW</b> (تتحل بـ <code>Forwarding</code> مع <code>1 Stall</code> في الـ <code>Load-Use</code>)، و <b class="en-def">Control</b> (تتحل بـ <code>Early ID</code> و <code>Branch Prediction</code> لتقليل الـ <code>Flush Penalty</code>).
+      </p>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE LAB 2 -->
+    <section class="card" id="lab-spacetime">
+      <h2>5 · Space-Time Diagram Lab — المعمل التفاعلي الثاني: محاكي الـ Space-Time والـ Hazards</h2>
+      <p class="sub">Interactive Lab 2: Cycle-by-Cycle Space-Time Execution, Forwarding &amp; Branch Handling</p>
+
+      <figure class="fig">
+        <img src="../assets/images/five-stage-pipeline.png" class="ext-diagram" alt="5-Stage Pipeline Space-Time Diagram showing 5 instructions running concurrently across IF, ID, EX, MEM, WB stages" />
+        <figcaption>
+          <span class="fig-num">Figure 9</span> Reading a Space-Time Diagram — الصف الأفقي (<code>t</code>) بيتابع Instruction واحدة، والعمود الرأسي الأخضر بيوريك الـ 5 Stages شغالين مع بعض في نفس الـ Cycle.<span class="fig-src">(Source: Wikimedia Commons)</span>
+        </figcaption>
+      </figure>
+
+      <div class="lab-panel">
+        <div class="lab-header">
+          <h3>تتبّع الـ Instructions Cycle بـ Cycle وشوف تأثير الـ Forwarding والـ Branch Handling</h3>
+          <span class="lab-badge">5-STAGE RISC-V PIPELINE</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="pipeline-controls-bar">
+          <div class="control-group" style="flex: 1.5 1 280px;">
+            <label for="scenario-select">اختار الـ Scenario (Scenario Selector):</label>
+            <select id="scenario-select">
+              <option value="ideal">1) Ideal (ADD, SUB, OR)</option>
+              <option value="raw">2) RAW: ADD x1 → SUB x4</option>
+              <option value="loaduse">3) Load-Use: LW x1 → ADD x3</option>
+              <option value="branch">4) Control: BEQ Taken</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label>تشغيل الـ <code>Forwarding / Bypassing</code>:</label>
+            <div class="toggle-switch-wrap">
+              <button type="button" class="toggle-pill active-on" id="btn-fwd-on" onclick="setForwarding(true)">ON</button>
+              <button type="button" class="toggle-pill" id="btn-fwd-off" onclick="setForwarding(false)">OFF</button>
+            </div>
+          </div>
+
+          <div class="control-group" style="flex: 1.4 1 260px;">
+            <label for="branch-mode-select">طريقة الـ <code>Branch Handling</code>:</label>
+            <select id="branch-mode-select">
+              <option value="stall">Stall until Resolved (in EX)</option>
+              <option value="predict_nt" selected>Predict Not Taken (flush EX)</option>
+              <option value="early_id">Early Branch in ID (1 flush)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step Controls -->
+        <div class="btn-row" style="justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="stepCycle(1)">تقديم Cycle (+1)</button>
+            <button type="button" class="btn" onclick="stepCycle(-1)">رجوع Cycle (-1)</button>
+            <button type="button" class="btn btn-emerald" onclick="showAllCycles()">عرض كل الـ Cycles (All)</button>
+            <button type="button" class="btn" onclick="resetCycles()">رجوع من C1</button>
+          </div>
+          <span dir="ltr" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--muted);">
+            Assumption: Half-cycle RegFile write-then-read (WB &amp; ID in same cycle allowed)
+          </span>
+        </div>
+
+        <!-- Space-Time Grid -->
+        <div class="grid-scroll-wrap">
+          <table class="spacetime-table" id="spacetime-table"></table>
+          <div class="legend-row">
+            <span class="legend-item"><span class="legend-swatch stage-IF"></span>IF</span>
+            <span class="legend-item"><span class="legend-swatch stage-ID"></span>ID</span>
+            <span class="legend-item"><span class="legend-swatch stage-EX"></span>EX</span>
+            <span class="legend-item"><span class="legend-swatch stage-MEM"></span>MEM</span>
+            <span class="legend-item"><span class="legend-swatch stage-WB"></span>WB</span>
+            <span class="legend-item"><span class="legend-swatch stage-STALL"></span>STALL (Bubble)</span>
+            <span class="legend-item"><span class="legend-swatch stage-FLUSH"></span>FLUSH (Squashed)</span>
+            <span class="legend-item"><span class="fwd-badge">FWD</span>Forwarding Active</span>
+          </div>
+        </div>
+
+        <!-- Metrics -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Total Execution Cycles</div>
+            <div class="metric-val" id="l2-cycles">8</div>
+            <div class="metric-sub">Clock Cycles (C1..CN)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Hazard Penalty Cycles</div>
+            <div class="metric-val" id="l2-penalty" style="color:var(--bad);">0</div>
+            <div class="metric-sub" id="l2-penalty-sub">0 Stalls / 0 Flushes</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Snippet Effective CPI</div>
+            <div class="metric-val" id="l2-cpi" style="color:var(--warn);">2.00</div>
+            <div class="metric-sub" id="l2-cpi-sub">Includes 4-cycle fill/drain</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Forwarding Events</div>
+            <div class="metric-val" id="l2-fwd-count" style="color:var(--good);">0</div>
+            <div class="metric-sub" id="l2-fwd-path">None needed</div>
+          </div>
+        </div>
+
+        <!-- Explanation -->
+        <div id="lab2-explanation" class="callout tip" style="margin-bottom:0;"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ <b class="en-def">Space-Time Diagram</b> بيوريك بالظبط إزاي الـ <code>Forwarding</code> بيمنع الـ <code>Stall</code>، وإزاي أي <code>Bubble</code> أو <code>Flush</code> بتأخر باقي الـ Instructions وتزود الـ <code>CPI</code>.
+      </p>
+    </section>
+
+    <!-- SECTION 6: COMPARISON TABLE & PITFALLS -->
+    <section class="card" id="comparison">
+      <h2>6 · Hazard Mitigation Trade-offs — مقارنة الحلول والأخطاء الشائعة</h2>
+      <p class="sub">Hardware Cost vs. Remaining Cycle Penalty &amp; Common Engineering Pitfalls</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 215" role="img" aria-label="Bar chart comparing remaining penalty cycles per hazard event across different hardware mitigations">
+            <text x="16" y="22" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="bold">
+              Remaining Penalty Cycles per Hazard Event (Lower is Better)
+            </text>
+
+            <!-- Bar 1 -->
+            <text x="16" y="54" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">RAW ALU (No Forwarding)</text>
+            <rect x="270" y="38" width="320" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="602" y="54" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">2 Stalls</text>
+
+            <!-- Bar 2 -->
+            <text x="16" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">RAW ALU (With Forwarding)</text>
+            <rect x="270" y="68" width="10" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="292" y="84" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">0 Stalls</text>
+
+            <!-- Bar 3 -->
+            <text x="16" y="114" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">Load-Use (With Forwarding)</text>
+            <rect x="270" y="98" width="160" height="22" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" />
+            <text x="442" y="114" fill="var(--warn)" font-family="var(--font-mono)" font-size="11" font-weight="bold">1 Stall (Mandatory Bubble)</text>
+
+            <!-- Bar 4 -->
+            <text x="16" y="144" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">Branch (Resolved in EX, Miss)</text>
+            <rect x="270" y="128" width="320" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="602" y="144" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">2 Flushes</text>
+
+            <!-- Bar 5 -->
+            <text x="16" y="174" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">Branch (Early in ID, Miss)</text>
+            <rect x="270" y="158" width="160" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="442" y="174" fill="var(--accent)" font-family="var(--font-mono)" font-size="11" font-weight="bold">1 Flush</text>
+
+            <!-- Bar 6 -->
+            <text x="16" y="204" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">Branch (Correct Prediction)</text>
+            <rect x="270" y="188" width="10" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="292" y="204" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">0 Flushes</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 10</span> Hazard Mitigation Penalty Comparison — مقارنة عدد الـ Cycles اللي بتضيع في كل سيناريو بعد تطبيق الحل المناسب.
+        </figcaption>
+      </figure>
+
+      <div class="card">
+        <h3>مقارنة آليات التعامل مع الـ Hazards</h3>
+        <div class="table-wrap">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Hazard Type</th>
+                <th>Engineering Mitigation</th>
+                <th>Hardware Cost</th>
+                <th>Remaining Penalty</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Structural Hazard</code></td>
+                <td>فصل <code>I-Cache</code> عن <code>D-Cache</code><br />مع Write-then-Read <code>Register File</code></td>
+                <td>Split Caches / Dual-port</td>
+                <td><strong>0 Cycles</strong></td>
+              </tr>
+              <tr>
+                <td><code>Data Hazard</code><br /><code>ALU → ALU</code></td>
+                <td><code>Forwarding / Bypassing</code><br />من <code>EX/MEM</code> لـ <code>EX</code></td>
+                <td>Forwarding MUXs + Comparator</td>
+                <td><strong>0 Cycles</strong></td>
+              </tr>
+              <tr>
+                <td><code>Data Hazard</code><br /><code>Load → Use</code></td>
+                <td><code>Hazard Detection Stall</code><br />مع <code>MEM/WB Forwarding</code><br />أو Compiler Scheduling</td>
+                <td><code>Stall logic</code><br />PC/IF-ID hold + NOP mux</td>
+                <td><strong>1 Cycle</strong><br />أو 0 بـ Compiler Scheduling</td>
+              </tr>
+              <tr>
+                <td><code>Control Hazard</code><br /><code>Branch</code></td>
+                <td><code>Early Branch in ID</code><br />مع Dynamic <code>Branch Prediction</code><br />زي <code>BHT / BTB</code></td>
+                <td>ID Comparator + Predictor Table</td>
+                <td><strong>0 Cycles</strong> لو الـ Prediction صح،<br /><strong>1+ Cycle</strong> لو غلط</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="callout pitfall" style="margin-bottom:0;">
+        <div class="callout-title">Common Pitfalls — أخطاء شائعة لازم تتجنبها</div>
+        <ul style="margin:6px 0 0; padding-right:20px;">
+          <li><strong>الاعتقاد إن الـ Pipelining بيقلل الـ Latency للـ Instruction الواحدة:</strong> غلط؛ الـ <code>Latency</code> للـ Instruction الواحدة بتزيد بسبب الـ <code>Pipeline Registers</code>، واللي بيتحسن هو الـ <code>Throughput</code> فقط.</li>
+          <li><strong>الاعتقاد إن الـ Forwarding بيلغي كل الـ Stalls:</strong> غلط؛ في الـ <code>Load-Use Hazard</code> (<code>lw</code> بعدها استخدام مباشر في <code>EX</code>)، مفيش حاجة تجيب الـ Data من الـ <code>D-Cache</code> قبل نهاية <code>MEM</code>، فبنحتاج <code>1 Stall</code> إجباري.</li>
+          <li><strong>نسيان تأثير أبطأ Stage:</strong> لو عندك 4 Stages بتاخد <code>0.4 ns</code> و Stage واحدة بتاخد <code>1.6 ns</code>، الـ Clock بتاع الـ CPU كله هيمشي على <code>1.6 ns + T_reg</code>!</li>
+        </ul>
+      </div>
+
+      <p class="takeaway">
+        كل حل لأي Hazard عبارة عن <b class="en-def">Hardware Cost vs. CPI Penalty Trade-off</b>؛ وعشان كده الـ Modern CPUs بتجمع بين <code>Split Caches</code>، و <code>Forwarding</code>، و <code>Branch Prediction</code>.
+      </p>
+    </section>
+
+    <!-- SECTION 7: INTERACTIVE SELF-CHECK -->
+    <section class="card" id="quiz">
+      <h2>7 · Quick Self-Check — اختبر فهمك السريع</h2>
+      <p class="sub">Apply Stage Timing, Bottleneck &amp; Hazard Rules</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 145" role="img" aria-label="Quick decision cheat sheet for classifying pipeline hazards and their cycle penalties">
+            <rect x="14" y="16" width="186" height="112" rx="8" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="107" y="40" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">1. Resource Clash?</text>
+            <text x="107" y="64" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">Structural Hazard</text>
+            <text x="107" y="88" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Fix: Split I$/D$</text>
+            <text x="107" y="110" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Penalty: 0 Cycles</text>
+
+            <rect x="216" y="16" width="186" height="112" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="309" y="40" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">2. RAW (ALU-&gt;ALU)?</text>
+            <text x="309" y="64" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">Data Hazard</text>
+            <text x="309" y="88" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Fix: EX/MEM -&gt; EX</text>
+            <text x="309" y="110" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Penalty: 0 Cycles</text>
+
+            <rect x="418" y="16" width="186" height="112" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="511" y="40" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">3. RAW (LW-&gt;Use)?</text>
+            <text x="511" y="64" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">Load-Use Hazard</text>
+            <text x="511" y="88" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Fix: Stall + MEM/WB</text>
+            <text x="511" y="110" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Penalty: 1 Stall</text>
+
+            <rect x="620" y="16" width="186" height="112" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="713" y="40" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11.5" font-weight="bold">4. Branch / Jump?</text>
+            <text x="713" y="64" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">Control Hazard</text>
+            <text x="713" y="88" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Fix: Predict / Early ID</text>
+            <text x="713" y="110" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="bold">Miss: 1–2 Flushes</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 11</span> Pipeline Hazard Quick Cheat-Sheet — راجع القواعد دي في دماغك قبل ما تحل أسئلة الـ Self-Check.
+        </figcaption>
+      </figure>
+
+      <div class="quiz-box">
+        <p style="font-weight:700; margin-top:0;">
+          سؤال 1: عندنا <code>Single-Cycle</code> CPU بيحتاج <code>2.0 ns</code> لكل Instruction. قسّمناه لـ 5 Stages غير متوازنة أزمنتها: <code>0.3 ns, 0.4 ns, 0.3 ns, 0.8 ns, 0.2 ns</code>، وعندنا <code>Pipeline Register Overhead = 0.1 ns</code>. إيه أقل Clock Period ممكن يشتغل بيه الـ CPU بعد الـ Pipelining؟
+        </p>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، 0.4 + 0.1 ده مجرد متوسط مش أبطأ Stage! الـ CPU لازم يستنى أبطأ Stage عشان يضمن إن كل الـ Signals تستقر قبل الـ Clock Edge.')">
+          أ) <code>0.5 ns</code> (المتوسط 0.4 ns + 0.1 ns overhead)
+        </button>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'صح 100%! أبطأ Stage هي 0.8 ns (الرابعة)، وبنضيف عليها زمن الـ Pipeline Register (0.1 ns)، يبقى Clock Period = 0.8 + 0.1 = 0.9 ns. لاحظ إن الـ Speedup هنا بقى ~2.22x بس بدل 5x بسبب عدم توازن الـ Stages!')">
+          ب) <code>0.9 ns</code> (أبطأ Stage 0.8 ns + 0.1 ns overhead)
+        </button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، 0.8 ns ده زمن أبطأ Stage لوحدها، بس نسيت تضيف عبء الـ Pipeline Register (T_reg = 0.1 ns).')">
+          ج) <code>0.8 ns</code> (أبطأ Stage فقط بدون حساب الـ Register)
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box" style="margin-bottom:0;">
+        <p style="font-weight:700; margin-top:0;">
+          سؤال 2: في الـ 5-Stage Pipeline مع تفعيل الـ <code>Forwarding</code> بالكامل، عندنا الكود ده:<br />
+          <code dir="ltr">lw x5, 8(x2)</code> متبوعة مباشرة بـ <code dir="ltr">sub x6, x5, x3</code><br />
+          كم عدد الـ <code>Stall Cycles</code> المطلوبة، ومنين بتيجي قيمة <code>x5</code> لـ <code>EX</code> Stage بتاعة <code>sub</code>؟
+        </p>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ! ده بيحصل في ALU-to-ALU فقط. في الـ Load-Use، القيمة لسه بتتقرأ من D-Cache في MEM، فمش بتكون جاهزة في EX/MEM.')">
+          أ) 0 Stalls — ويحصل Forwarding من <code>EX/MEM</code> إلى <code>EX</code>
+        </button>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! الـ lw بتطلّع القيمة في نهاية MEM، عشان كده الـ Hazard Detection Unit بتعمل 1 Stall (Bubble) لـ sub، وبعدها في الـ Cycle اللي بعدها بتعمل Forwarding من MEM/WB لمدخل الـ ALU في EX.')">
+          ب) 1 Stall Cycle — وبعدها Forwarding من <code>MEM/WB</code> إلى <code>EX</code>
+        </button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، 2 Stalls ده بيحصل بس لو مفيش Forwarding خالص واضطرينا نستنى WB.')">
+          ج) 2 Stall Cycles — حتى مع وجود Forwarding
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    /* =====================================================================
+       LAB 1: Pipeline Stage & Bottleneck Simulator
+       ===================================================================== */
+    const T_FAST = 0.40; // Fastest stages baseline in ns
+    const sliderK = document.getElementById("slider-k");
+    const sliderN = document.getElementById("slider-n");
+    const sliderTmax = document.getElementById("slider-tmax");
+    const sliderTreg = document.getElementById("slider-treg");
+
+    function updateLab1() {
+      const k = parseInt(sliderK.value, 10);
+      const n = parseInt(sliderN.value, 10);
+      const tMax = parseFloat(sliderTmax.value);
+      const tRegPs = parseInt(sliderTreg.value, 10);
+      const tRegNs = tRegPs / 1000.0;
+
+      document.getElementById("val-k").textContent = k + " stages";
+      document.getElementById("val-n").textContent = n + " inst";
+      document.getElementById("val-tmax").textContent = tMax.toFixed(2) + " ns";
+      document.getElementById("val-treg").textContent = tRegPs + " ps";
+
+      // Stage delays: make middle/mem stage the bottleneck T_max, others T_FAST
+      const bottleneckIdx = Math.min(k - 1, Math.floor(k * 0.6));
+      const stages = [];
+      let tSingle = 0;
+      for (let i = 0; i < k; i++) {
+        const d = i === bottleneckIdx ? tMax : T_FAST;
+        stages.push(d);
+        tSingle += d;
+      }
+
+      const tStage = tMax + tRegNs;
+      const tNonPipe = n * tSingle;
+      const tPipe = (k + n - 1) * tStage;
+      const singleInstPipeLatency = k * tStage;
+      const speedupReal = tNonPipe / tPipe;
+      const speedupIdeal = (n * k) / (k + n - 1);
+      const freqGHz = 1.0 / tStage;
+      const throughputGIPS = n / tPipe; // instructions per ns = GIPS
+
+      // Update Metric Boxes
+      document.getElementById("m-nonpipe").textContent = tNonPipe.toFixed(1) + " ns";
+      document.getElementById("m-single-inst").textContent = "1 inst = " + tSingle.toFixed(2) + " ns";
+      document.getElementById("m-pipe").textContent = tPipe.toFixed(1) + " ns";
+      document.getElementById("m-pipe-latency").textContent = "1 inst latency = " + singleInstPipeLatency.toFixed(2) + " ns";
+      document.getElementById("m-throughput").textContent = throughputGIPS.toFixed(2) + " GIPS";
+      document.getElementById("m-freq").textContent = "Clock = " + freqGHz.toFixed(2) + " GHz";
+      document.getElementById("m-speedup").textContent = speedupReal.toFixed(2) + "x";
+      document.getElementById("m-ideal-speedup").textContent = "Ideal (N=" + n + ", no overhead): " + speedupIdeal.toFixed(2) + "x";
+      document.getElementById("clock-line-val").textContent = tStage.toFixed(3) + " ns (" + freqGHz.toFixed(2) + " GHz)";
+
+      // Render Stage Bars
+      const container = document.getElementById("stage-bars-container");
+      let barsHtml = "";
+      for (let i = 0; i < k; i++) {
+        const logicPct = (stages[i] / tStage) * 100;
+        const regPct = (tRegNs / tStage) * 100;
+        const slackPct = Math.max(0, 100 - logicPct - regPct);
+        const isBottleneck = i === bottleneckIdx && tMax > T_FAST + 0.001;
+        barsHtml += `
+          <div class="stage-bar-row">
+            <span class="stage-label">Stage ${i + 1}${isBottleneck ? " (MAX)" : ""}</span>
+            <div class="stage-track">
+              <div class="stage-logic ${isBottleneck ? "bottleneck" : ""}" style="width:${logicPct.toFixed(2)}%"></div>
+              <div class="stage-reg" style="width:${regPct.toFixed(2)}%"></div>
+              <div class="stage-slack" style="width:${slackPct.toFixed(2)}%"></div>
+            </div>
+            <span class="stage-label" style="text-align:right;">${stages[i].toFixed(2)}+${tRegNs.toFixed(2)} ns</span>
+          </div>
+        `;
+      }
+      container.innerHTML = barsHtml;
+
+      // Dynamic Engineering Feedback in Engineer's Voice
+      const fb = document.getElementById("lab1-feedback");
+      const imbalanceRatio = tMax / T_FAST;
+      const regSharePct = (tRegNs / tStage) * 100;
+      let msgs = [];
+
+      if (imbalanceRatio > 1.25) {
+        msgs.push(
+          `⚠️ <strong>تأثير الـ Bottleneck:</strong> Stage ${bottleneckIdx + 1} بتاخد <code>${tMax.toFixed(2)} ns</code> بينما باقي الـ Stages بتخلص في <code>${T_FAST.toFixed(2)} ns</code>. لكن الـ <code>Clock Cycle</code> غصب عنه بيمشي على أبطأ Stage (<code>${tStage.toFixed(3)} ns</code>)! ده بيخلي باقي الـ Stages تقعد فاضية (Slack) والـ <code>Speedup</code> ينزل لـ <code>${speedupReal.toFixed(2)}x</code>.`
+        );
+      } else {
+        msgs.push(
+          `✅ <strong>الـ Stages متوازنة تماماً:</strong> كل الـ Stages تقريباً في نفس الزمن (<code>${tMax.toFixed(2)} ns</code>)، فمفيش Slack ضايع جوا الـ Stages.`
+        );
+      }
+
+      if (regSharePct >= 18) {
+        msgs.push(
+          `📌 <strong>عبء الـ Pipeline Register عالي:</strong> الـ <code>T_reg</code> واخد <code>${regSharePct.toFixed(0)}%</code> من زمن كل Clock Cycle! عشان كده تقسيم الـ Pipeline لـ <code>k</code> كبير جداً بيفقد قيمته لما عبء الـ Flip-Flops ياكل المكسب.`
+        );
+      }
+
+      if (n <= k * 2) {
+        msgs.push(
+          `⏱️ <strong>عدد الـ Instructions قليل (<code>N=${n}</code>):</strong> زمن ملء الـ Pipeline في البداية (<code>${k - 1}</code> Cycles) لسه بيمثل نسبة كبيرة من الوقت الكلي، عشان كده الـ Speedup بعيد عن <code>${k}x</code>.`
+        );
+      }
+
+      msgs.push(
+        `🔎 <strong>لاحظ الـ Latency:</strong> الـ Instruction الواحدة بدون Pipelining كانت بتخلص في <code>${tSingle.toFixed(2)} ns</code>، ومع الـ Pipelining زمنها بقى <code>${singleInstPipeLatency.toFixed(2)} ns</code> — الـ Pipelining حسّن الـ <strong>Throughput</strong> (<code>${throughputGIPS.toFixed(2)} GIPS</code>) مش الـ Latency!`
+      );
+
+      fb.className = imbalanceRatio > 1.25 ? "callout warning" : "callout tip";
+      fb.innerHTML = `<div class="callout-title">تحليل الـ Simulation الفوري</div>` + msgs.join("<br />");
+    }
+
+    [sliderK, sliderN, sliderTmax, sliderTreg].forEach((el) => {
+      el.addEventListener("input", updateLab1);
+    });
+
+    /* =====================================================================
+       LAB 2: Live Pipeline Space-Time Diagram & Hazard Lab
+       ===================================================================== */
+    let forwardingEnabled = true;
+    let visibleMaxCycle = 99; // 99 = show all
+
+    const scenarioSelect = document.getElementById("scenario-select");
+    const branchModeSelect = document.getElementById("branch-mode-select");
+
+    function setForwarding(enabled) {
+      forwardingEnabled = enabled;
+      const btnOn = document.getElementById("btn-fwd-on");
+      const btnOff = document.getElementById("btn-fwd-off");
+      btnOn.className = "toggle-pill" + (enabled ? " active-on" : "");
+      btnOff.className = "toggle-pill" + (!enabled ? " active-off" : "");
+      visibleMaxCycle = 99;
+      renderLab2();
+    }
+
+    function buildSchedule(scenario, fwd, branchMode) {
+      const rows = [];
+      let totalCycles = 8;
+      let stalls = 0;
+      let flushes = 0;
+      let usefulInst = 4;
+      let fwdCount = 0;
+      let fwdPath = "None needed";
+      let explanation = "";
+
+      function placeLinear(startCycle, stages) {
+        const map = {};
+        stages.forEach((st, idx) => {
+          map[startCycle + idx] = typeof st === "string" ? { type: st } : st;
+        });
+        return map;
+      }
+
+      if (scenario === "ideal") {
+        rows.push({ label: "ADD x1, x2, x3", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+        rows.push({ label: "SUB x4, x5, x6", cells: placeLinear(2, ["IF", "ID", "EX", "MEM", "WB"]) });
+        rows.push({ label: "OR  x7, x8, x9", cells: placeLinear(3, ["IF", "ID", "EX", "MEM", "WB"]) });
+        rows.push({ label: "AND x10, x11, x12", cells: placeLinear(4, ["IF", "ID", "EX", "MEM", "WB"]) });
+        totalCycles = 8;
+        explanation = `<strong>Ideal Pipeline Scenario:</strong> كل Instruction مستقلة تماماً عن اللي قبلها (مفيش Registers مشتركة للـ Write والـ Read). كل Cycle بتدخل Instruction جديدة في <code>IF</code> بسلاسة، والبرنامج بيخلص في <code>k + N - 1 = 5 + 4 - 1 = 8</code> Cycles بدون أي <code>Stalls</code>.`;
+      } else if (scenario === "raw") {
+        if (fwd) {
+          rows.push({
+            label: "ADD x1, x2, x3",
+            cells: {
+              1: { type: "IF" },
+              2: { type: "ID" },
+              3: { type: "EX", ring: "src" },
+              4: { type: "MEM" },
+              5: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "SUB x4, x1, x5",
+            cells: {
+              2: { type: "IF" },
+              3: { type: "ID" },
+              4: { type: "EX", fwdBadge: "FWD", ring: "dst" },
+              5: { type: "MEM" },
+              6: { type: "WB" }
+            }
+          });
+          rows.push({ label: "OR  x6, x7, x8", cells: placeLinear(3, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({ label: "AND x9, x10, x11", cells: placeLinear(4, ["IF", "ID", "EX", "MEM", "WB"]) });
+          totalCycles = 8;
+          fwdCount = 1;
+          fwdPath = "EX/MEM (C3) → EX (C4)";
+          explanation = `<strong>RAW Hazard مع Forwarding (ON):</strong> الـ <code>SUB</code> محتاجة قيمة <code>x1</code> اللي بتحسبها <code>ADD</code>. بدل ما نستنى لحد <code>WB</code> في C5، الـ <code>Forwarding Unit</code> بتاخد نتيجة <code>x1</code> الجاهزة في <code>EX/MEM</code> في نهاية C3 وتبعتها فوراً لمدخل الـ <code>ALU</code> بتاع <code>SUB</code> في بداية C4! النتيجة: <strong>0 Stalls</strong> وخلصنا في 8 Cycles.`;
+        } else {
+          rows.push({ label: "ADD x1, x2, x3", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({
+            label: "SUB x4, x1, x5",
+            cells: {
+              2: { type: "IF" },
+              3: { type: "STALL" },
+              4: { type: "STALL" },
+              5: { type: "ID" },
+              6: { type: "EX" },
+              7: { type: "MEM" },
+              8: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "OR  x6, x7, x8",
+            cells: {
+              3: { type: "IF" },
+              4: { type: "STALL" },
+              5: { type: "STALL" },
+              6: { type: "ID" },
+              7: { type: "EX" },
+              8: { type: "MEM" },
+              9: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "AND x9, x10, x11",
+            cells: {
+              4: { type: "STALL" },
+              5: { type: "STALL" },
+              6: { type: "IF" },
+              7: { type: "ID" },
+              8: { type: "EX" },
+              9: { type: "MEM" },
+              10: { type: "WB" }
+            }
+          });
+          totalCycles = 10;
+          stalls = 2;
+          explanation = `<strong>RAW Hazard بدون Forwarding (OFF):</strong> مفيش Bypass path! فـ <code>SUB</code> لازم تقف تستنى في <code>ID</code> لمدة 2 Cycles (<code>C3, C4</code> — بنحقن فيهم 2 <code>STALL / Bubbles</code>) لحد ما <code>ADD</code> توصل لـ <code>WB</code> في C5 وتكتب <code>x1</code> في النص الأول من الـ Cycle عشان <code>SUB</code> تقرأه في النص التاني من C5. التأخير زحّف كل اللي وراها 2 Cycles (إجمالي 10 Cycles).`;
+        }
+      } else if (scenario === "loaduse") {
+        if (fwd) {
+          rows.push({
+            label: "LW  x1, 0(x2)",
+            cells: {
+              1: { type: "IF" },
+              2: { type: "ID" },
+              3: { type: "EX" },
+              4: { type: "MEM", ring: "src" },
+              5: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "ADD x3, x1, x4",
+            cells: {
+              2: { type: "IF" },
+              3: { type: "ID" },
+              4: { type: "STALL" },
+              5: { type: "EX", fwdBadge: "FWD", ring: "dst" },
+              6: { type: "MEM" },
+              7: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "SUB x5, x6, x7",
+            cells: {
+              3: { type: "IF" },
+              4: { type: "STALL" },
+              5: { type: "ID" },
+              6: { type: "EX" },
+              7: { type: "MEM" },
+              8: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "OR  x8, x9, x10",
+            cells: {
+              4: { type: "STALL" },
+              5: { type: "IF" },
+              6: { type: "ID" },
+              7: { type: "EX" },
+              8: { type: "MEM" },
+              9: { type: "WB" }
+            }
+          });
+          totalCycles = 9;
+          stalls = 1;
+          fwdCount = 1;
+          fwdPath = "MEM/WB (C4) → EX (C5)";
+          explanation = `<strong>Load-Use مع Forwarding (ON):</strong> حتى مع وجود Forwarding، الـ <code>LW</code> مش بتجيب الـ Data من الـ <code>D-Cache</code> غير في نهاية <code>MEM</code> (نهاية C4)! مستحيل ترجع بالزمن لبداية C4 عشان تدخل <code>EX</code> بتاعة <code>ADD</code>. فـ <code>Hazard Detection Unit</code> بتجمد الخط <strong>1 Cycle بس (<code>1 STALL</code> في C4)</strong>، وبعدين تعمل Forwarding من <code>MEM/WB</code> لـ <code>EX</code> في C5!`;
+        } else {
+          rows.push({ label: "LW  x1, 0(x2)", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({
+            label: "ADD x3, x1, x4",
+            cells: {
+              2: { type: "IF" },
+              3: { type: "STALL" },
+              4: { type: "STALL" },
+              5: { type: "ID" },
+              6: { type: "EX" },
+              7: { type: "MEM" },
+              8: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "SUB x5, x6, x7",
+            cells: {
+              3: { type: "IF" },
+              4: { type: "STALL" },
+              5: { type: "STALL" },
+              6: { type: "ID" },
+              7: { type: "EX" },
+              8: { type: "MEM" },
+              9: { type: "WB" }
+            }
+          });
+          rows.push({
+            label: "OR  x8, x9, x10",
+            cells: {
+              4: { type: "STALL" },
+              5: { type: "STALL" },
+              6: { type: "IF" },
+              7: { type: "ID" },
+              8: { type: "EX" },
+              9: { type: "MEM" },
+              10: { type: "WB" }
+            }
+          });
+          totalCycles = 10;
+          stalls = 2;
+          explanation = `<strong>Load-Use بدون Forwarding (OFF):</strong> طالما مفيش Forwarding، الـ <code>ADD</code> بتضطر تقف <strong>2 Cycles (<code>2 STALLs</code> في C3 و C4)</strong> مستنية <code>LW</code> توصل لـ <code>WB</code> في C5 وتكتب <code>x1</code> في الـ Register File.`;
+        }
+      } else if (scenario === "branch") {
+        usefulInst = 2; // BEQ + Target OR actually commit
+        if (branchMode === "stall") {
+          rows.push({ label: "BEQ x1, x2, Target (Taken!)", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({ label: "ADD x3, x4, x5 (Held)", wrongPath: true, cells: {} });
+          rows.push({ label: "SUB x6, x7, x8 (Held)", wrongPath: true, cells: {} });
+          rows.push({
+            label: "Target: OR x9, x10, x11",
+            cells: {
+              2: { type: "STALL" },
+              3: { type: "STALL" },
+              4: { type: "IF" },
+              5: { type: "ID" },
+              6: { type: "EX" },
+              7: { type: "MEM" },
+              8: { type: "WB" }
+            }
+          });
+          totalCycles = 8;
+          stalls = 2;
+          explanation = `<strong>Branch Handling بـ Stall until Resolved (في EX):</strong> أول ما الـ CPU شاف <code>BEQ</code> في C1، وقّف الـ Fetch تماماً في <code>C2</code> و <code>C3</code> (2 <code>STALL</code> Cycles) لحد ما <code>BEQ</code> حسبت الشرط في <code>EX</code> عند نهاية C3، وبعدها سحب <code>Target: OR</code> في C4. آمن ومفيش Flushes، لكنه بيضيع 2 Cycles مع كل Branch سواء طلع Taken أو Not Taken!`;
+        } else if (branchMode === "predict_nt") {
+          rows.push({ label: "BEQ x1, x2, Target (Taken!)", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({
+            label: "ADD x3, x4, x5 (Wrong Path)",
+            wrongPath: true,
+            cells: { 2: { type: "IF" }, 3: { type: "ID" }, 4: { type: "FLUSH" } }
+          });
+          rows.push({
+            label: "SUB x6, x7, x8 (Wrong Path)",
+            wrongPath: true,
+            cells: { 3: { type: "IF" }, 4: { type: "FLUSH" } }
+          });
+          rows.push({ label: "Target: OR x9, x10, x11", cells: placeLinear(4, ["IF", "ID", "EX", "MEM", "WB"]) });
+          totalCycles = 8;
+          flushes = 2;
+          explanation = `<strong>Predict Not Taken (Flush on Taken in EX):</strong> الـ CPU افترض إن الـ Branch مش هيتحقق وكمل Fetch لـ <code>ADD</code> في C2 و <code>SUB</code> في C3. لما <code>BEQ</code> اتحسبت في نهاية <code>EX</code> (نهاية C3) وطلعت <strong>Taken</strong>، الـ Control Unit عملت <code>FLUSH</code> للاتنين الغلط في C4 وسحبت <code>Target: OR</code> فوراً! الـ Penalty هنا 2 <code>FLUSH</code> لما الـ Prediction يغلط، و<strong>0 Penalty</strong> لو طلع فعلاً Not Taken.`;
+        } else {
+          // early_id
+          rows.push({ label: "BEQ x1, x2, Target (Taken!)", cells: placeLinear(1, ["IF", "ID", "EX", "MEM", "WB"]) });
+          rows.push({
+            label: "ADD x3, x4, x5 (Wrong Path)",
+            wrongPath: true,
+            cells: { 2: { type: "IF" }, 3: { type: "FLUSH" } }
+          });
+          rows.push({ label: "SUB x6, x7, x8 (Not Fetched)", wrongPath: true, cells: {} });
+          rows.push({ label: "Target: OR x9, x10, x11", cells: placeLinear(3, ["IF", "ID", "EX", "MEM", "WB"]) });
+          totalCycles = 7;
+          flushes = 1;
+          explanation = `<strong>Early Branch Resolution in ID:</strong> نقلنا الـ Comparator وحساب الـ Target Address لـ <code>ID</code> بدل <code>EX</code>! فقرار الـ Branch اتعرف بدري عند نهاية C2. Instruction واحدة بس دخلت غلط (<code>ADD</code>) واتعمل لها <code>FLUSH</code>، و <code>Target: OR</code> بدأت بدري في C3! الإجمالي نزل من 8 لـ <strong>7 Cycles</strong> (1 Cycle Penalty بس).`;
+        }
+      }
+
+      return { rows, totalCycles, stalls, flushes, usefulInst, fwdCount, fwdPath, explanation };
+    }
+
+    function renderLab2() {
+      const scenario = scenarioSelect.value;
+      const branchMode = branchModeSelect.value;
+
+      branchModeSelect.disabled = scenario !== "branch";
+      branchModeSelect.style.opacity = scenario === "branch" ? "1" : "0.5";
+
+      const sim = buildSchedule(scenario, forwardingEnabled, branchMode);
+      const maxCycle = Math.max(sim.totalCycles, 8);
+      const activeLimit = Math.min(visibleMaxCycle, maxCycle);
+
+      const table = document.getElementById("spacetime-table");
+      let html = "<thead><tr><th class='instr-col'>Instruction</th>";
+      for (let c = 1; c <= maxCycle; c++) {
+        const isCurrent = visibleMaxCycle < 99 && c === activeLimit;
+        html += `<th class="${isCurrent ? "active-cycle-col" : ""}">C${c}</th>`;
+      }
+      html += "</tr></thead><tbody>";
+
+      sim.rows.forEach((row, idx) => {
+        html += `<tr><td class="instr-cell ${row.wrongPath ? "instr-wrong" : ""}"><span class="instr-idx">I${idx + 1}:</span>${row.label}</td>`;
+        for (let c = 1; c <= maxCycle; c++) {
+          const cell = row.cells[c];
+          const dimmed = c > activeLimit ? " dimmed" : "";
+          if (!cell) {
+            html += `<td class="cycle-cell stage-EMPTY${dimmed}"></td>`;
+          } else {
+            const ringCls = cell.ring === "src" ? " fwd-src-ring" : cell.ring === "dst" ? " fwd-dst-ring" : "";
+            const badge = cell.fwdBadge ? `<span class="fwd-badge">${cell.fwdBadge}</span>` : "";
+            html += `<td class="cycle-cell stage-${cell.type}${ringCls}${dimmed}">${cell.type}${badge}</td>`;
+          }
+        }
+        html += "</tr>";
+      });
+      html += "</tbody>";
+      table.innerHTML = html;
+
+      // Update Metrics
+      document.getElementById("l2-cycles").textContent = sim.totalCycles;
+      const totalPenalty = sim.stalls + sim.flushes;
+      document.getElementById("l2-penalty").textContent = totalPenalty;
+      document.getElementById("l2-penalty-sub").textContent = `${sim.stalls} Stalls / ${sim.flushes} Flushes`;
+
+      const effCpi = sim.totalCycles / sim.usefulInst;
+      document.getElementById("l2-cpi").textContent = effCpi.toFixed(2);
+      document.getElementById("l2-cpi-sub").textContent = `${sim.totalCycles} cycles / ${sim.usefulInst} committed inst`;
+
+      document.getElementById("l2-fwd-count").textContent = sim.fwdCount;
+      document.getElementById("l2-fwd-path").textContent = sim.fwdPath;
+
+      const expBox = document.getElementById("lab2-explanation");
+      expBox.className = totalPenalty === 0 ? "callout tip" : "callout warning";
+      expBox.innerHTML = `<div class="callout-title">تفسير التنفيذ Cycle بـ Cycle</div>` + sim.explanation;
+    }
+
+    function stepCycle(delta) {
+      const scenario = scenarioSelect.value;
+      const sim = buildSchedule(scenario, forwardingEnabled, branchModeSelect.value);
+      const maxCycle = Math.max(sim.totalCycles, 8);
+      if (visibleMaxCycle >= 99) {
+        visibleMaxCycle = delta > 0 ? 1 : maxCycle - 1;
+      } else {
+        visibleMaxCycle = Math.max(1, Math.min(maxCycle, visibleMaxCycle + delta));
+      }
+      renderLab2();
+    }
+
+    function showAllCycles() {
+      visibleMaxCycle = 99;
+      renderLab2();
+    }
+
+    function resetCycles() {
+      visibleMaxCycle = 1;
+      renderLab2();
+    }
+
+    scenarioSelect.addEventListener("change", () => {
+      visibleMaxCycle = 99;
+      renderLab2();
+    });
+    branchModeSelect.addEventListener("change", () => {
+      visibleMaxCycle = 99;
+      renderLab2();
+    });
+
+    // Initial render
+    updateLab1();
+    renderLab2();
+  </script>
+</body>
+</html>

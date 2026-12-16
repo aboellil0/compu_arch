@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory Hierarchy &amp; Cache | Module 04</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Scoped styles for Cache Memory Interactive Labs */
+    .bit-bar-wrap {
+      direction: ltr;
+      margin: 14px 0;
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+
+    .bit-bar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--ink);
+    }
+
+    .bit-bar-head .geom-summary {
+      color: var(--muted);
+    }
+
+    .bit-bar {
+      display: flex;
+      width: 100%;
+      min-height: 48px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .bit-seg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      text-align: center;
+      transition: width 0.25s ease;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .bit-seg-tag {
+      background: var(--card);
+      color: var(--c4);
+      border-bottom: 3px solid var(--c4);
+      border-right: 1px solid var(--line);
+    }
+
+    .bit-seg-idx {
+      background: var(--accent-soft);
+      color: var(--c1);
+      border-bottom: 3px solid var(--c1);
+      border-right: 1px solid var(--line);
+    }
+
+    .bit-seg-off {
+      background: var(--good-soft);
+      color: var(--c3);
+      border-bottom: 3px solid var(--c3);
+    }
+
+    .bit-seg small {
+      font-size: 0.72rem;
+      opacity: 0.88;
+      font-weight: 400;
+    }
+
+    .field-card-tag {
+      border-top: 3px solid var(--c4);
+    }
+
+    .field-card-tag h3 {
+      color: var(--c4);
+    }
+
+    .field-card-idx {
+      border-top: 3px solid var(--c1);
+    }
+
+    .field-card-idx h3 {
+      color: var(--c1);
+    }
+
+    .field-card-off {
+      border-top: 3px solid var(--c3);
+    }
+
+    .field-card-off h3 {
+      color: var(--c3);
+    }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .sim-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sim-pane {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .sim-pane h4 {
+      margin: 0 0 10px;
+      font-size: 0.98rem;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scroll-table {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--card);
+    }
+
+    table.cache-table {
+      width: 100%;
+      border-collapse: collapse;
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    table.cache-table th,
+    table.cache-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      text-align: center;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    table.cache-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    tr.row-hit td {
+      background: var(--good-soft) !important;
+    }
+
+    tr.row-miss td {
+      background: var(--warn-soft) !important;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-hit {
+      background: var(--good-soft);
+      color: var(--good);
+      border: 1px solid var(--good);
+    }
+
+    .badge-miss {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border: 1px solid var(--bad);
+    }
+
+    .badge-evict {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border: 1px solid var(--warn);
+    }
+
+    .badge-empty {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+
+    .address-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      direction: ltr;
+      margin: 10px 0;
+    }
+
+    .addr-chip {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--input);
+      color: var(--ink-2);
+    }
+
+    .addr-chip.done-hit {
+      border-color: var(--good);
+      background: var(--good-soft);
+      color: var(--good);
+    }
+
+    .addr-chip.done-miss {
+      border-color: var(--bad);
+      background: var(--bad-soft);
+      color: var(--bad);
+    }
+
+    .addr-chip.current {
+      border-color: var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+      outline: 2px solid var(--warn);
+      font-weight: 700;
+    }
+
+    /* AMAT Stacked Breakdown Bar */
+    .amat-bar-track {
+      direction: ltr;
+      display: flex;
+      width: 100%;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: var(--input);
+      margin: 12px 0 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .amat-seg-hit {
+      background: var(--good-soft);
+      color: var(--good);
+      border-right: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: width 0.2s ease;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .amat-seg-l2 {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-right: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: width 0.2s ease;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .amat-seg-ram {
+      background: var(--bad-soft);
+      color: var(--bad);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: width 0.2s ease;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .toggle-pill input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: var(--ink-2);
+      margin-top: 6px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+
+    .lab-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .addr-input-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .addr-input-row input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <div class="kicker">MODULE 04 • MEMORY HIERARCHY &amp; CACHE</div>
+      <h1><code>Memory Hierarchy</code> &amp; <code>Cache</code> — نظام الـ Memory متعدد الطبقات</h1>
+      <p>
+        إزاي مهندسين الـ Architecture حلّوا أكبر أزمة في سرعة الـ CPU (<code>The Memory Wall</code>)، وبنوا Memory Hierarchy بيخلي الـ CPU يحس إن عنده Memory ضخمة وسريعة جداً في نفس الوقت؟
+      </p>
+      <nav class="toc" aria-label="Module Navigation">
+        <a href="#sec-1">1 · Memory Wall &amp; Locality</a>
+        <a href="#sec-2">2 · Address Split (Tag/Index/Offset)</a>
+        <a href="#sec-3">3 · Mapping, 3 C's &amp; Write Policies</a>
+        <a href="#lab1">4 · Cache Simulator Lab</a>
+        <a href="#lab2">5 · AMAT Calculator Lab</a>
+        <a href="#quiz">6 · Pitfalls &amp; Quick Quiz</a>
+      </nav>
+    </header>
+
+    <!-- Section 1: Big Picture -->
+    <section class="card" id="sec-1">
+      <h2>1 · Memory Wall &amp; Locality — أزمة الـ Memory وفكرة الـ Cache</h2>
+      <p class="sub">Memory Hierarchy &amp; Principle of Locality — ليه بنبني طبقات Memory وإزاي بنوازن بين الـ Latency والـ Capacity والـ Cost</p>
+
+      <div class="card">
+        <h3>المشكلة: الـ CPU صاروخ والـ DRAM سلحفاة!</h3>
+        <p>
+          على مدار العقود اللي فاتت، سرعة الـ CPU اتطورت بشكل جنوني (ترددات بالجيجاهرتز، <code>Superscalar</code>، و<code>Pipelining</code>)، لكن الـ Main Memory (اللي مبنية بـ DRAM) اتطورت أبطأ بكتير. الفجوة المتزايدة دي بنسميها <code>Memory Wall</code>.
+          يعني: <b class="en-def">Building a multi-level Memory Hierarchy where small fast SRAM serves most requests so the CPU rarely waits for huge slow DRAM.</b>
+        </p>
+        <p>
+          <strong>مثال بالأرقام:</strong> الـ CPU بياخد حوالي <code>0.3 ns</code> عشان ينفذ <code>add</code> Instruction، بس لو احتاج يجيب رقم من الـ DRAM بياخد حوالي <code>60 ns</code> — يعني الـ CPU هيقف عاطل حوالي <strong>150 إلى 200 Clock Cycles</strong> مستني الـ Data توصل!
+        </p>
+        <p>
+          <strong>التشبيه العملي:</strong> تخيل مهندس قاعد على مكتب؛ الورق اللي شغال عليه حالياً قدامه على المكتب (<code>Registers</code> و<code>L1 Cache</code> — مساحة صغيرة بس بتاخده في ثانية)، الكتب المهمة في الرف جنبه (<code>L2 / L3 Cache</code>)، والأرشيف الكامل في المخزن تحت (<code>DRAM</code> و<code>SSD</code> — يشيل أطنان بس ياخد وقت على ما تنزل وتطلع).
+        </p>
+        <div class="callout tip">
+          <div class="callout-title">سؤال مهم: طب ما نعمل الـ Main Memory كلها SRAM سريعة ونخلص؟</div>
+          <div>
+            مينفعش لسببين هندسيين: أولاً <strong>الـ Cost والـ Area</strong> (الخلية في SRAM بتحتاج <code>6 Transistors</code>، بينما في DRAM بتحتاج <code>1 Transistor + 1 Capacitor</code> بس)، وثانياً <strong>الـ Power والحرارة</strong>. لو عملنا <code>16 GB</code> من الـ SRAM، سعر الـ Processor هيبقى خيالي وحجمه قد الترابيزة! عشان كده الحل الذكي هو الـ <code>Memory Hierarchy</code>.
+          </div>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <img src="../assets/images/memory-hierarchy.png" class="ext-diagram" alt="Computer Memory Hierarchy Pyramid showing Registers, Cache, RAM, Flash, Hard Drives, and Tape Backup" />
+        <figcaption><span class="fig-num">Figure 1</span> Memory Hierarchy Pyramid — كل ما نطلع لفوق الـ Latency بتقل والـ Cost بيزيد، وكل ما ننزل لتحت الـ Capacity بتكبر.<span class="fig-src">(Source: Wikimedia Commons)</span></figcaption>
+      </figure>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div class="card" style="margin: 0; background: var(--bg);">
+          <h3>1) <code>Temporal Locality</code> — التكرار في الوقت</h3>
+          <p>
+            يعني: <b class="en-def">If a memory location is accessed now, it will likely be accessed again soon.</b>
+          </p>
+          <p>
+            لو البرنامج عمل Access لـ Address معين دلوقتي، غالباً هيرجع يطلب <strong>نفس المكان</strong> تاني بعد شوية صغيرين.
+          </p>
+          <p style="margin-bottom: 0;">
+            <strong>مثال:</strong> متغير العداد <code>i</code> أو المجموع <code>sum</code> جوه <code>for</code> Loop، أو الـ Instructions نفسها اللي بتتكرر في الـ Loop. عشان كده بنسيب الحاجات المستخدمة مؤخراً جوه أسرع مستوى (<code>L1</code> Cache).
+          </p>
+        </div>
+
+        <div class="card" style="margin: 0; background: var(--bg);">
+          <h3>2) <code>Spatial Locality</code> — القرب في المكان</h3>
+          <p>
+            يعني: <b class="en-def">If address X is accessed now, nearby addresses (X+4, X+8, ...) will likely be accessed soon.</b>
+          </p>
+          <p>
+            لو البرنامج طلب Address <code>X</code> دلوقتي، غالباً هيطلب الـ Addresses <strong>اللي جنبه</strong> (<code>X+4</code>, <code>X+8</code>...) بعدها علطول.
+          </p>
+          <p style="margin-bottom: 0;">
+            <strong>مثال:</strong> لما بتلف على عناصر Array بالترتيب أو بتقرأ Instructions متتالية. عشان كده لما يحصل Miss، الـ Cache Controller مبيجيبش <code>1 Byte</code> بس من الـ DRAM — لأ بينقل Block كامل على بعضه اسمه <code>Cache Block</code> (أو <code>Cache Line</code>)!
+          </p>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 250" role="img" aria-label="Temporal vs Spatial Locality Diagram">
+            <defs>
+              <marker id="arrLoc" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--accent)" />
+              </marker>
+              <marker id="arrGood" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--good)" />
+              </marker>
+            </defs>
+
+            <!-- Left Panel: Temporal Locality -->
+            <rect x="14" y="14" width="352" height="222" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="190" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Temporal Locality (Reuse in Time)</text>
+
+            <rect x="34" y="54" width="312" height="40" rx="6" fill="var(--bg)" stroke="var(--line-strong)" stroke-width="1.2" />
+            <text x="190" y="79" fill="var(--c4)" font-family="var(--font-mono)" font-size="12" font-weight="700" text-anchor="middle">for (i=0; i&lt;100; i++) sum += A[i];</text>
+
+            <rect x="34" y="114" width="66" height="32" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.2" />
+            <text x="67" y="134" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">t=1 Miss</text>
+
+            <rect x="116" y="114" width="66" height="32" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.2" />
+            <text x="149" y="134" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">t=2 Hit</text>
+
+            <rect x="198" y="114" width="66" height="32" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.2" />
+            <text x="231" y="134" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">t=3 Hit</text>
+
+            <rect x="280" y="114" width="66" height="32" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.2" />
+            <text x="313" y="134" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">t=4 Hit</text>
+
+            <line x1="67" y1="146" x2="135" y2="176" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrLoc)" />
+            <line x1="149" y1="146" x2="170" y2="176" stroke="var(--good)" stroke-width="1.5" marker-end="url(#arrGood)" />
+            <line x1="231" y1="146" x2="210" y2="176" stroke="var(--good)" stroke-width="1.5" marker-end="url(#arrGood)" />
+            <line x1="313" y1="146" x2="245" y2="176" stroke="var(--good)" stroke-width="1.5" marker-end="url(#arrGood)" />
+
+            <rect x="70" y="178" width="240" height="42" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="190" y="203" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700" text-anchor="middle">L1 Cache Line: sum &amp; i</text>
+
+            <!-- Right Panel: Spatial Locality -->
+            <rect x="394" y="14" width="352" height="222" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="570" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Spatial Locality (Fetch Whole Block)</text>
+
+            <text x="570" y="59" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" text-anchor="middle">DRAM 16 B Block [0x00 .. 0x0F]</text>
+            <rect x="414" y="66" width="78" height="36" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="453" y="88" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">0x00</text>
+            <rect x="492" y="66" width="78" height="36" fill="var(--warn-soft)" stroke="var(--warn)" />
+            <text x="531" y="88" fill="var(--warn)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">0x04</text>
+            <rect x="570" y="66" width="78" height="36" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="609" y="88" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">0x08</text>
+            <rect x="648" y="66" width="78" height="36" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="687" y="88" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">0x0C</text>
+
+            <line x1="570" y1="104" x2="570" y2="136" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrLoc)" />
+            <text x="570" y="124" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle" dx="82">1 Miss pulls all 16 B</text>
+
+            <text x="570" y="152" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" text-anchor="middle">L1 Cache Line (After Miss on 0x04)</text>
+            <rect x="414" y="160" width="78" height="42" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="453" y="178" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x00</text>
+            <text x="453" y="194" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Loaded</text>
+
+            <rect x="492" y="160" width="78" height="42" fill="var(--warn-soft)" stroke="var(--warn)" />
+            <text x="531" y="178" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x04</text>
+            <text x="531" y="194" fill="var(--warn)" font-family="var(--font-mono)" font-size="9.5" font-weight="700" text-anchor="middle">Miss</text>
+
+            <rect x="570" y="160" width="78" height="42" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="609" y="178" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x08</text>
+            <text x="609" y="194" fill="var(--good)" font-family="var(--font-mono)" font-size="9.5" font-weight="700" text-anchor="middle">Hit!</text>
+
+            <rect x="648" y="160" width="78" height="42" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="687" y="178" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x0C</text>
+            <text x="687" y="194" fill="var(--good)" font-family="var(--font-mono)" font-size="9.5" font-weight="700" text-anchor="middle">Hit!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 2</span> Temporal vs Spatial Locality — في الـ Temporal نفس الـ Address بيتكرر في الـ Loop، وفي الـ Spatial بننقل Block كامل فنكسب الـ Addresses اللي جنبه كـ Hits.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>Technology</th>
+              <th>Typical Size</th>
+              <th>Latency</th>
+              <th>Managed By</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Registers</code></td>
+              <td><code>Flip-Flops / SRAM</code></td>
+              <td class="en">~1 KB (32–64 regs)</td>
+              <td class="en">&lt; 1 ns (1 cycle)</td>
+              <td><code>Compiler</code> (في الـ Assembly)</td>
+            </tr>
+            <tr>
+              <td><code>L1 Cache (I$ &amp; D$)</code></td>
+              <td><code>On-Chip SRAM</code></td>
+              <td class="en">32 KB – 64 KB / core</td>
+              <td class="en">~1 ns (1–4 cycles)</td>
+              <td><code>Hardware Cache Controller</code></td>
+            </tr>
+            <tr>
+              <td><code>L2 Cache</code></td>
+              <td><code>On-Chip SRAM</code></td>
+              <td class="en">256 KB – 2 MB / core</td>
+              <td class="en">~3–5 ns (10–15 cycles)</td>
+              <td><code>Hardware Cache Controller</code></td>
+            </tr>
+            <tr>
+              <td><code>L3 Cache</code></td>
+              <td><code>Shared On-Chip SRAM</code></td>
+              <td class="en">8 MB – 64 MB</td>
+              <td class="en">~15 ns (35–50 cycles)</td>
+              <td><code>Hardware Cache Controller</code></td>
+            </tr>
+            <tr>
+              <td><code>Main Memory</code></td>
+              <td><code>Off-Chip DRAM</code></td>
+              <td class="en">8 GB – 128 GB</td>
+              <td class="en">~60–100 ns (150–300 cycles)</td>
+              <td><code>OS + MMU (Virtual Memory)</code></td>
+            </tr>
+            <tr>
+              <td><code>Storage (SSD)</code></td>
+              <td><code>NAND Flash</code></td>
+              <td class="en">512 GB – 4 TB</td>
+              <td class="en">~20–100 µs (100k+ cycles)</td>
+              <td><code>OS File System &amp; Driver</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>Memory Hierarchy</code> بيحل مشكلة الـ <code>Memory Wall</code> عن طريق استغلال <code>Temporal Locality</code> (تكرار نفس الـ Address) و<code>Spatial Locality</code> (قرب الـ Addresses من بعض في نفس الـ Block)، فـ <code>L1/L2/L3</code> SRAM Caches بتخدم معظم طلبات الـ CPU بسرعة عالية قبل ما نضطر ننزل للـ DRAM.
+      </p>
+    </section>
+
+    <!-- Section 2: Address Anatomy -->
+    <section class="card" id="sec-2">
+      <h2>2 · Address Anatomy (<code>Tag</code> / <code>Index</code> / <code>Block Offset</code>) — تقسيمة الـ Address</h2>
+      <p class="sub">Hardware Address Breakdown — إزاي الـ Cache Controller بيقسم الـ Address عشان يلاقي الـ Block ويتأكد منه</p>
+
+      <p>
+        لما الـ CPU يطلب Address من الـ Memory (مثلاً <code>32-bit</code>)، الـ Cache Controller بيقسم الـ Bits بتاعة الـ Address من اليمين للشمال لـ <strong>3 أجزاء</strong>.
+        يعني: <b class="en-def">Splitting the CPU address from MSB to LSB into Tag, Index, and Block Offset so hardware locates the Set and verifies ownership.</b>
+      </p>
+
+      <p>
+        <strong>التشبيه العملي:</strong> تخيل إنك رايح عمارة تدور على أوضة: الـ <code>Index</code> هو رقم الدور (بتطلع للدور علطول من غير ما تدور في العمارة كلها)، الـ <code>Tag</code> هو اليافطة اللي على باب الشقة (بتتأكد بيها إن دي الشقة الصح لأن كل عمارة في الشارع فيها نفس أرقام الأدوار)، والـ <code>Block Offset</code> هو رقم الأوضة جوه الشقة نفسها!
+      </p>
+
+      <div class="grid-3">
+        <div class="slider-control field-card-off">
+          <h3 style="margin-top: 0;">3. <code>Block Offset</code> (اليمين LSB)</h3>
+          <p style="margin: 0; font-size: 0.92rem;">
+            بيحدد مكان الـ Byte المطلوب <strong>جوه الـ Block الواحد</strong>. لو حجم الـ Block هو <code>16 Bytes</code>، يبقى محتاجين <code>4 bits</code> عشان نختار Byte من <code>0</code> لـ <code>15</code>.
+          </p>
+        </div>
+        <div class="slider-control field-card-idx">
+          <h3 style="margin-top: 0;">2. <code>Index</code> (الوسط)</h3>
+          <p style="margin: 0; font-size: 0.92rem;">
+            رقم الـ Set اللي هنبص فيها جوه الـ Cache. في الـ <code>Direct-Mapped</code>، كل Set فيها مكان واحد بس. في الـ <code>Fully Associative</code>، الـ Index بيكون <code>0 bits</code>!
+          </p>
+        </div>
+        <div class="slider-control field-card-tag">
+          <h3 style="margin-top: 0;">1. <code>Tag</code> (الشمال MSB)</h3>
+          <p style="margin: 0; font-size: 0.92rem;">
+            "بطاقة الهوية"! لأن الـ DRAM أكبر بكتير من الـ Cache، فيه Blocks كتير في الـ DRAM ليهم نفس الـ Index. الـ <code>Tag</code> هو اللي بيقولنا الـ Block اللي قاعد هنا بتاع مين بالضبط.
+          </p>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 315" role="img" aria-label="32-bit Address Split and Cache Lookup Hardware">
+            <defs>
+              <marker id="arrLook" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <!-- Top 32-bit Address Split -->
+            <text x="380" y="18" fill="var(--muted)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">Example 32-bit CPU Address (256 B Cache, 16 B Block, Direct-Mapped or 2-Way)</text>
+
+            <rect x="40" y="28" width="350" height="42" fill="var(--card)" stroke="var(--c4)" stroke-width="1.8" />
+            <text x="215" y="47" fill="var(--c4)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Tag (25 bits)</text>
+            <text x="215" y="63" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Bits [31:7]</text>
+
+            <rect x="390" y="28" width="150" height="42" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.8" />
+            <text x="465" y="47" fill="var(--c1)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Index (3 bits)</text>
+            <text x="465" y="63" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Bits [6:4]</text>
+
+            <rect x="540" y="28" width="180" height="42" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.8" />
+            <text x="630" y="47" fill="var(--c3)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Block Offset (4 bits)</text>
+            <text x="630" y="63" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Bits [3:0]</text>
+
+            <!-- Cache Table -->
+            <rect x="210" y="102" width="360" height="114" rx="6" fill="var(--card)" stroke="var(--line-strong)" stroke-width="1.5" />
+            <line x1="260" y1="102" x2="260" y2="216" stroke="var(--line)" />
+            <line x1="305" y1="102" x2="305" y2="216" stroke="var(--line)" />
+            <line x1="405" y1="102" x2="405" y2="216" stroke="var(--line)" />
+            <line x1="210" y1="126" x2="570" y2="126" stroke="var(--line)" />
+            <text x="235" y="118" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Set</text>
+            <text x="282" y="118" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">V</text>
+            <text x="355" y="118" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Tag (25b)</text>
+            <text x="487" y="118" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Data Block (16 Bytes)</text>
+
+            <!-- Selected Set row -->
+            <rect x="211" y="152" width="358" height="28" fill="var(--accent-soft)" />
+            <line x1="210" y1="152" x2="570" y2="152" stroke="var(--accent)" />
+            <line x1="210" y1="180" x2="570" y2="180" stroke="var(--accent)" />
+            <text x="235" y="143" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">...</text>
+            <text x="235" y="170" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">3</text>
+            <text x="282" y="170" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">1</text>
+            <text x="355" y="170" fill="var(--c4)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x01A4F...</text>
+            <text x="487" y="170" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" text-anchor="middle">[ B0 | B1 | ... | B15 ]</text>
+            <text x="235" y="201" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">...</text>
+
+            <!-- Index routing -->
+            <polyline points="465,70 465,86 170,86 170,166 208,166" fill="none" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#arrLook)" />
+            <text x="150" y="162" fill="var(--c1)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="end">Select Set</text>
+
+            <!-- Tag routing to Comparator -->
+            <polyline points="110,70 110,256 146,256" fill="none" stroke="var(--c4)" stroke-width="1.8" marker-end="url(#arrLook)" />
+            <polyline points="355,180 355,232 172,232 172,240" fill="none" stroke="var(--c4)" stroke-width="1.6" marker-end="url(#arrLook)" />
+
+            <circle cx="172" cy="258" r="17" fill="var(--card)" stroke="var(--c4)" stroke-width="1.8" />
+            <text x="172" y="263" fill="var(--ink)" font-family="var(--font-mono)" font-size="15" font-weight="700" text-anchor="middle">=</text>
+            <text x="172" y="290" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Comparator</text>
+
+            <!-- Valid routing to AND gate -->
+            <polyline points="282,180 282,242" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arrLook)" />
+            <line x1="189" y1="258" x2="254" y2="258" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arrLook)" />
+            <rect x="256" y="242" width="52" height="32" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="282" y="262" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">AND</text>
+            <line x1="308" y1="258" x2="352" y2="258" stroke="var(--good)" stroke-width="1.8" marker-end="url(#arrLook)" />
+            <text x="392" y="262" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700" text-anchor="middle">Hit / Miss</text>
+
+            <!-- Offset routing to MUX -->
+            <polyline points="630,70 630,258 586,258" fill="none" stroke="var(--c3)" stroke-width="1.8" marker-end="url(#arrLook)" />
+            <line x1="487" y1="180" x2="487" y2="242" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arrLook)" />
+            <polygon points="452,244 584,244 568,274 468,274" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.6" />
+            <text x="518" y="263" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Byte / Word MUX</text>
+            <line x1="518" y1="274" x2="518" y2="300" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#arrLook)" />
+            <text x="580" y="303" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="start">Data to CPU</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> Address Bit-Split &amp; Lookup Hardware — الـ <code>Index</code> بيختار الـ Set، والـ <code>Tag</code> بيتقارن مع الـ <code>Valid</code> bit، والـ <code>Offset</code> بيطلع الـ Byte المطلوب من الـ MUX.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          Offset_bits = log2(Block_Size_Bytes)<br />
+          Num_Sets = Cache_Size_Bytes / (Block_Size_Bytes &times; Associativity)<br />
+          Index_bits = log2(Num_Sets)<br />
+          Tag_bits = Address_Width - Index_bits - Offset_bits
+        </div>
+        <ul class="var-list">
+          <li><strong>Block_Size_Bytes</strong>: Size of one Cache Line/Block in Bytes (e.g., <code>16 B</code> &rarr; <code>Offset = 4 bits</code>).</li>
+          <li><strong>Associativity (Ways)</strong>: Number of blocks per Set (<code>1</code> for Direct-Mapped, <code>N</code> for N-way, <code>Total_Blocks</code> for Fully Associative).</li>
+          <li><strong>Valid Bit (<code>V</code>)</strong>: 1 bit per line indicating whether the line holds valid data (<code>1</code>) or garbage after reset (<code>0</code>).</li>
+          <li><strong>Dirty Bit (<code>D</code>)</strong>: Used in <code>Write-Back</code> caches to mark modified data that must be written back to DRAM on eviction.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">مثال رقمي سريع قبل ما تدخل الـ Lab:</div>
+        <div>
+          افترض Processor <code>32-bit</code>، وعندنا <code>Cache Size = 256 B</code>، و<code>Block Size = 16 B</code>، والتصميم <code>2-way Set-Associative</code>:
+          <br />
+          • <code>Offset_bits = log2(16) = 4 bits</code> (الـ Bits من <code>[3:0]</code>).
+          <br />
+          • إجمالي عدد الـ Blocks = <code>256 / 16 = 16 Blocks</code>، متقسمين 2-way يعني <code>Num_Sets = 16 / 2 = 8 Sets</code>.
+          <br />
+          • <code>Index_bits = log2(8) = 3 bits</code> (الـ Bits من <code>[6:4]</code>).
+          <br />
+          • <code>Tag_bits = 32 - 3 - 4 = 25 bits</code> (الـ Bits من <code>[31:7]</code>).
+        </div>
+      </div>
+
+      <p class="takeaway">
+        الـ Hardware بيقسم كل Address لـ <code>Offset</code> (مكان الـ Byte جوه الـ Block)، و<code>Index</code> (رقم الـ Set)، و<code>Tag</code> (الهوية اللي بتتأكد إن الـ Block ده هو المطلوب ومعاه <code>V=1</code>).
+      </p>
+    </section>
+
+    <!-- Section 3: Mapping Policies, 3Cs & Write Policies -->
+    <section class="card" id="sec-3">
+      <h2>3 · Mapping, 3 C's &amp; Write Policies — توزيع الـ Blocks وأنواع الـ Misses</h2>
+      <p class="sub">Associativity, Miss Classification &amp; Write Handling — قرارات الـ Cache Design وتأثيرها على الـ Hardware</p>
+
+      <p>
+        أول قرار تصميم هو: الـ Block اللي جاي من الـ DRAM مسموح له يقعد فين جوه الـ Cache؟
+        يعني: <b class="en-def">The placement rule determining how many Candidate Ways inside a Set a Memory Block can occupy.</b>
+      </p>
+      <p>
+        <strong>التشبيه العملي:</strong> تخيل جراج عربيات: في <code>Direct-Mapped</code>، كل عربية ليها باكية واحدة محددة بالرقم (تلاقيها بسرعة، بس لو عربيتين جالهم نفس الرقم هيتخانقوا عليها حتى لو الجراج فاضي!). في <code>N-Way Set-Associative</code>، الجراج متقسم قطاعات وكل قطاع فيه 2 أو 4 باكيات فاضية. في <code>Fully Associative</code>، تقدر تركن في أي باكية فاضية، بس هتحتاج تدور في الجراج كله مرة واحدة (<code>All Comparators</code>)!
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Mapping Policy</th>
+              <th>Allowed Placement</th>
+              <th>Comparators</th>
+              <th>Hardware Trade-offs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Direct-Mapped (1-way)</code></td>
+              <td>مكان واحد محدد فقط:<br /><code class="en">(Block_Addr) mod Num_Sets</code></td>
+              <td class="en">1 comparator</td>
+              <td>أسرع Hit Time وأبسط Hardware، بس بيعاني من <code>Conflict Thrashing</code> لو عنوانين اتزاحموا على نفس الـ Index.</td>
+            </tr>
+            <tr>
+              <td><code>N-Way Set-Associative</code></td>
+              <td>في أي Way جوه الـ Set المحددة بالـ Index (مثلاً 2 أو 4 أو 8 Ways)</td>
+              <td class="en">N comparators (parallel)</td>
+              <td>أفضل توازن هندسي! بيقلل الـ <code>Conflict Misses</code> بشكل ضخم. بيحتاج سياسة استبدال زي <code>LRU</code> لما الـ Set تتملي.</td>
+            </tr>
+            <tr>
+              <td><code>Fully Associative</code></td>
+              <td>في أي مكان فاضي في الـ Cache كلها (<code>Index = 0 bits</code>)</td>
+              <td class="en">All Blocks comparators</td>
+              <td>صفر <code>Conflict Misses</code>، بس مكلف جداً في الـ Hardware والـ Power؛ بنستخدمه في Caches صغيرة جداً زي الـ <code>TLB</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 275" role="img" aria-label="Direct-Mapped vs 2-Way Set-Associative Lookup">
+            <defs>
+              <marker id="arrMap" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--accent)" />
+              </marker>
+            </defs>
+
+            <!-- Left Panel: Direct-Mapped -->
+            <rect x="14" y="14" width="352" height="247" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="190" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Direct-Mapped (1-Way)</text>
+
+            <rect x="34" y="54" width="126" height="32" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="97" y="74" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x0000 &amp; 0x0200</text>
+            <line x1="160" y1="70" x2="202" y2="70" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrMap)" />
+
+            <rect x="206" y="50" width="142" height="132" rx="6" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="277" y="68" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Set 0 (Only 1 Way)</text>
+            <rect x="218" y="76" width="118" height="28" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="277" y="94" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Ping-Pong Evict!</text>
+            <text x="277" y="128" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Set 1: Empty</text>
+            <text x="277" y="150" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Set 2: Empty</text>
+            <text x="277" y="172" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Set 3: Empty</text>
+
+            <circle cx="115" cy="216" r="16" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.6" />
+            <text x="115" y="221" fill="var(--ink)" font-family="var(--font-mono)" font-size="14" font-weight="700" text-anchor="middle">=</text>
+            <text x="235" y="220" fill="var(--muted)" font-family="var(--font-mono)" font-size="11" text-anchor="middle">1 Comparator (Fast, High Conflict)</text>
+
+            <!-- Right Panel: 2-Way Set-Associative -->
+            <rect x="394" y="14" width="352" height="247" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="570" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">2-Way Set-Associative</text>
+
+            <rect x="410" y="54" width="116" height="32" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="468" y="74" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">0x0000 &amp; 0x0200</text>
+            <line x1="526" y1="70" x2="554" y2="70" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrMap)" />
+
+            <rect x="558" y="50" width="172" height="132" rx="6" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="644" y="68" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Set 0 (2 Ways + LRU)</text>
+            <rect x="566" y="76" width="74" height="32" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="603" y="96" fill="var(--good)" font-family="var(--font-mono)" font-size="10" font-weight="700" text-anchor="middle">W0: 0x0000</text>
+            <rect x="648" y="76" width="74" height="32" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="685" y="96" fill="var(--good)" font-family="var(--font-mono)" font-size="10" font-weight="700" text-anchor="middle">W1: 0x0200</text>
+            <text x="644" y="138" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Set 1: Way 0 | Way 1</text>
+            <text x="644" y="162" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Set 2: Way 0 | Way 1</text>
+
+            <circle cx="458" cy="216" r="15" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.6" />
+            <text x="458" y="221" fill="var(--ink)" font-family="var(--font-mono)" font-size="14" font-weight="700" text-anchor="middle">=</text>
+            <circle cx="502" cy="216" r="15" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.6" />
+            <text x="502" y="221" fill="var(--ink)" font-family="var(--font-mono)" font-size="14" font-weight="700" text-anchor="middle">=</text>
+            <rect x="530" y="202" width="44" height="28" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="552" y="220" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">OR</text>
+            <text x="655" y="220" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Both Hit!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 4</span> Direct-Mapped vs 2-Way Set-Associative — في الـ 1-Way الـ Blockين بيتخانقوا على Set 0، لكن في الـ 2-Way الاتنين بيقعدوا سوا مع بعض.</figcaption>
+      </figure>
+
+      <p>
+        عشان نعالج الـ Misses صح، لازم نفرق بين أسبابها.
+        يعني: <b class="en-def">Classifying every Cache Miss by root cause into Compulsory (cold), Capacity (too small), or Conflict (set collision).</b>
+      </p>
+
+      <div class="grid-3" style="margin-top: 14px;">
+        <div class="card" style="margin: 0; background: var(--bg);">
+          <h3>1. <code>Compulsory Miss</code></h3>
+          <p style="margin-bottom: 0;">
+            اسمها برضو <strong>Cold Miss</strong>. بتحصل في <strong>أول مرة</strong> يطلب فيها الـ CPU الـ Block ده خالص. مفيش مفر منها غير بـ <code>Prefetching</code> أو تظبيط الـ Block Size.
+          </p>
+        </div>
+        <div class="card" style="margin: 0; background: var(--bg);">
+          <h3>2. <code>Capacity Miss</code></h3>
+          <p style="margin-bottom: 0;">
+            البرنامج شغال على Data حجمها (<code>Working Set</code>) أكبر من إجمالي سعة الـ Cache، فالـ Cache بتتملي وتضطر تعمل Eviction لـ Blocks قديمة وبعدين ترجع تطلبها تاني. حلها: <strong>تكبير الـ Cache Size</strong>.
+          </p>
+        </div>
+        <div class="card" style="margin: 0; background: var(--bg);">
+          <h3>3. <code>Conflict Miss</code></h3>
+          <p style="margin-bottom: 0;">
+            الـ Cache لسه فيها أماكن فاضية كتير، بس عشان Addressين وقعوا في نفس الـ Set، بيطردوا بعض رايح جاي (Ping-Pong)! حلها: <strong>زيادة الـ Associativity</strong>.
+          </p>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 230" role="img" aria-label="3C Cache Misses Decision Tree">
+            <defs>
+              <marker id="arr3c" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <rect x="22" y="92" width="114" height="48" rx="8" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6" />
+            <text x="79" y="120" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700" text-anchor="middle">Cache Miss</text>
+
+            <line x1="136" y1="116" x2="176" y2="116" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arr3c)" />
+
+            <rect x="180" y="84" width="174" height="64" rx="8" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="267" y="112" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">First-ever access</text>
+            <text x="267" y="129" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">to this Block?</text>
+
+            <!-- Yes -> Compulsory -->
+            <line x1="267" y1="84" x2="267" y2="56" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr3c)" />
+            <text x="282" y="74" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">Yes</text>
+            <rect x="176" y="10" width="182" height="42" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="267" y="29" fill="var(--accent)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">Compulsory (Cold) Miss</text>
+            <text x="267" y="44" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Fix: Prefetching</text>
+
+            <!-- No -> Shadow FA check -->
+            <line x1="354" y1="116" x2="394" y2="116" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arr3c)" />
+            <text x="374" y="108" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">No</text>
+
+            <rect x="398" y="80" width="182" height="72" rx="8" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.6" />
+            <text x="489" y="105" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Fully-Assoc. Cache</text>
+            <text x="489" y="121" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">of same Size</text>
+            <text x="489" y="137" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">also Misses?</text>
+
+            <!-- Yes -> Capacity -->
+            <polyline points="580,100 604,100 604,58 614,58" fill="none" stroke="var(--warn)" stroke-width="1.6" marker-end="url(#arr3c)" />
+            <text x="598" y="75" fill="var(--warn)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="end">Yes</text>
+            <rect x="618" y="28" width="128" height="56" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6" />
+            <text x="682" y="52" fill="var(--warn)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">Capacity Miss</text>
+            <text x="682" y="70" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Fix: Larger Size</text>
+
+            <!-- No -> Conflict -->
+            <polyline points="580,132 604,132 604,174 614,174" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr3c)" />
+            <text x="598" y="164" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="end">No</text>
+            <rect x="618" y="146" width="128" height="56" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="682" y="170" fill="var(--bad)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">Conflict Miss</text>
+            <text x="682" y="188" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Fix: Higher Assoc.</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 5</span> 3C Misses Decision Tree — بنحدد نوع الـ Miss بالسؤالين دول: هل دي أول مرة للـ Block؟ ولو لأ، هل كان هيضيع برضو في <code>Fully Associative</code> Cache؟</figcaption>
+      </figure>
+
+      <div class="card">
+        <h3><code>Write Policies</code> — لما الـ CPU ينفذ <code>Store (sw)</code></h3>
+        <p>
+          يعني: <b class="en-def">Rules deciding when a Store instruction updates lower-level Memory on a Write Hit or Write Miss.</b>
+          تخيل إنك بتعدل ملف شغل: يا إما ترفع كل حرف تكتبه على السيرفر فوراً (<code>Write-Through</code> — دايماً متطابق بس بيزحم الشبكة)، يا إما تعدل نسختك وتحط عليها علامة <code>Dirty (D=1)</code> وترفعها مرة واحدة لما تقفل الملف (<code>Write-Back</code>).
+        </p>
+        <div class="grid-2">
+          <div>
+            <h4 style="margin: 0 0 6px;">في حالة <code>Write Hit</code> (الـ Block موجود في الـ Cache):</h4>
+            <ul style="margin: 0; padding-right: 18px;">
+              <li><strong><code>Write-Through</code></strong>: بيكتب في الـ Cache وفي الـ DRAM (أو L2) فوراً. ميزة: الـ Data دايماً متطابقة. عيب: بيستهلك <code>Memory Bandwidth</code> كتير (بنخففها بـ <code>Write Buffer</code>).</li>
+              <li><strong><code>Write-Back</code></strong>: بيكتب في الـ Cache بس ويعلم على الـ Line إنه <code>Dirty (D=1)</code>. مش هينزل الـ DRAM غير لما يحصل <code>Eviction</code>. ده الأشهر في الـ Processors الحديثة!</li>
+            </ul>
+          </div>
+          <div>
+            <h4 style="margin: 0 0 6px;">في حالة <code>Write Miss</code> (الـ Block مش في الـ Cache):</h4>
+            <ul style="margin: 0; padding-right: 18px;">
+              <li><strong><code>Write-Allocate</code> (Fetch-on-Write)</strong>: بيجيب الـ Block من الـ DRAM للـ Cache الأول وبعدين يعدل فيه (دايماً بتيجي مع <code>Write-Back</code>).</li>
+              <li><strong><code>No-Write-Allocate</code> (Write-Around)</strong>: بيكتب في الـ DRAM مباشرة ومبيحملش الـ Block في الـ Cache (غالباً بتيجي مع <code>Write-Through</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 225" role="img" aria-label="Write-Through vs Write-Back Data Flow">
+            <defs>
+              <marker id="arrWr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--accent)" />
+              </marker>
+            </defs>
+
+            <!-- Left: Write-Through -->
+            <rect x="14" y="14" width="352" height="197" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="190" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Write-Through (+ Write Buffer)</text>
+
+            <rect x="30" y="64" width="76" height="44" rx="6" fill="var(--bg)" stroke="var(--ink)" />
+            <text x="68" y="90" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">CPU sw</text>
+
+            <line x1="106" y1="86" x2="140" y2="86" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrWr)" />
+
+            <rect x="144" y="60" width="84" height="52" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="186" y="83" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">L1 Cache</text>
+            <text x="186" y="100" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Updated</text>
+
+            <polyline points="122,86 122,140 140,140" fill="none" stroke="var(--warn)" stroke-width="1.6" marker-end="url(#arrWr)" />
+            <rect x="144" y="122" width="102" height="36" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" />
+            <text x="195" y="144" fill="var(--warn)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Write Buffer</text>
+
+            <line x1="246" y1="140" x2="274" y2="140" stroke="var(--warn)" stroke-width="1.6" marker-end="url(#arrWr)" />
+            <rect x="278" y="114" width="72" height="52" rx="6" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="314" y="144" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">L2/DRAM</text>
+
+            <text x="190" y="192" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Consistent always • Higher write traffic</text>
+
+            <!-- Right: Write-Back -->
+            <rect x="394" y="14" width="352" height="197" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="570" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">Write-Back (+ Dirty Bit D=1)</text>
+
+            <rect x="410" y="74" width="76" height="44" rx="6" fill="var(--bg)" stroke="var(--ink)" />
+            <text x="448" y="100" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">CPU sw</text>
+
+            <line x1="486" y1="96" x2="522" y2="96" stroke="var(--good)" stroke-width="1.8" marker-end="url(#arrWr)" />
+
+            <rect x="526" y="68" width="96" height="58" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="574" y="90" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">L1 Cache</text>
+            <text x="574" y="110" fill="var(--good)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Set D = 1</text>
+
+            <line x1="622" y1="96" x2="656" y2="96" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrWr)" />
+            <text x="639" y="84" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">On Evict</text>
+
+            <rect x="660" y="70" width="72" height="52" rx="6" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="696" y="100" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">L2/DRAM</text>
+
+            <text x="570" y="192" fill="var(--good)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Fast writes • Absorbs repeated updates</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 6</span> Write-Through vs Write-Back — الـ <code>Write-Through</code> بيبعت للـ DRAM فوراً، لكن الـ <code>Write-Back</code> بيعلم <code>D=1</code> وبيأجل الكتابة للـ DRAM لحد الـ <code>Eviction</code>.</figcaption>
+      </figure>
+
+      <p class="takeaway">
+        الـ <code>N-Way Set-Associative</code> بيدي أفضل توازن ضد الـ <code>Conflict Misses</code>؛ وكل Miss بنصنفها لـ <code>Compulsory</code> أو <code>Capacity</code> أو <code>Conflict</code>؛ والـ <code>Write-Back + Write-Allocate</code> هو الاختيار الأشهر في الـ Processors الحديثة لتقليل الـ Memory Traffic.
+      </p>
+    </section>
+
+    <!-- Section 4: Interactive Lab 1 — Cache Simulator -->
+    <section class="card" id="lab1">
+      <div class="lab-header">
+        <div>
+          <h2>4 · Cache Simulator Lab — جرب الـ Cache بنفسك Step-by-Step</h2>
+          <p class="sub" style="margin-bottom: 0;">Live LRU Cache Simulator — غيّر مواصفات الـ Cache وشوف تقسيمة الـ <code>Tag | Index | Offset</code> والـ <code>3 C's</code> لحظياً</p>
+        </div>
+        <span class="lab-badge">LIVE CACHE SIMULATOR • LRU</span>
+      </div>
+
+      <p>
+        غيّر مواصفات الـ Cache وشوف تقسيمة الـ <code>Tag | Index | Offset</code> بتتحدث لحظياً، وبعدين جرّب الـ Presets عشان تشوف بعينك إزاي الـ <code>Conflict Thrashing</code> بيتحول لـ Hits لما تزود الـ Associativity!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 135" role="img" aria-label="Cache Simulator Execution Flow">
+            <defs>
+              <marker id="arrSim" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--accent)" />
+              </marker>
+            </defs>
+
+            <rect x="16" y="34" width="154" height="66" rx="8" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="93" y="60" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">1. Split Address</text>
+            <text x="93" y="80" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Tag | Index | Offset</text>
+
+            <line x1="170" y1="67" x2="198" y2="67" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrSim)" />
+
+            <rect x="202" y="34" width="166" height="66" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="285" y="60" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">2. Lookup Set</text>
+            <text x="285" y="80" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Check V=1 &amp; Tag Match</text>
+
+            <line x1="368" y1="67" x2="396" y2="67" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrSim)" />
+
+            <rect x="400" y="16" width="164" height="44" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="482" y="36" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">3a. Hit → Update LRU</text>
+            <text x="482" y="51" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Mark MRU (Age 0)</text>
+
+            <rect x="400" y="74" width="164" height="44" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="482" y="94" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">3b. Miss → Shadow FA</text>
+            <text x="482" y="109" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Classify 3C Root Cause</text>
+
+            <line x1="564" y1="96" x2="592" y2="96" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrSim)" />
+
+            <rect x="596" y="34" width="148" height="66" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="670" y="60" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700" text-anchor="middle">4. Fill / Evict</text>
+            <text x="670" y="80" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="middle">Empty Way or LRU</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 7</span> Simulator Step Flow — كل ضغطة على <code>Step Next</code> بتنفذ الـ 4 خطوات دول وتحدث جدول الـ Cache والـ <code>3C</code> Counters.</figcaption>
+      </figure>
+
+      <!-- Architecture Controls -->
+      <div class="controls-grid">
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Address Width</code></span>
+            <span class="slider-value" id="lbl-addr-width">32-bit</span>
+          </div>
+          <select id="ctrl-addr-width">
+            <option value="16">16-bit (64 KB)</option>
+            <option value="32" selected>32-bit (4 GB)</option>
+          </select>
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Cache Size</code></span>
+            <span class="slider-value" id="lbl-cache-size">128 B</span>
+          </div>
+          <select id="ctrl-cache-size">
+            <option value="64">64 Bytes</option>
+            <option value="128" selected>128 Bytes</option>
+            <option value="256">256 Bytes</option>
+            <option value="512">512 Bytes</option>
+          </select>
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Block Size</code></span>
+            <span class="slider-value" id="lbl-block-size">16 B</span>
+          </div>
+          <select id="ctrl-block-size">
+            <option value="8">8 Bytes</option>
+            <option value="16" selected>16 Bytes</option>
+            <option value="32">32 Bytes</option>
+          </select>
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Associativity</code></span>
+            <span class="slider-value" id="lbl-assoc">1-way</span>
+          </div>
+          <select id="ctrl-assoc">
+            <option value="1" selected>1-way (Direct-Mapped)</option>
+            <option value="2">2-way (Set-Assoc.)</option>
+            <option value="4">4-way (Set-Assoc.)</option>
+            <option value="full">Fully Associative</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="assoc-note" class="callout warning" style="display: none; margin: 10px 0;"></div>
+
+      <!-- Live Bit-Field Breakdown -->
+      <div class="bit-bar-wrap">
+        <div class="bit-bar-head">
+          <span><strong>Address Bit-Field Split</strong> (<span id="bit-summary-text"></span>)</span>
+          <span class="geom-summary" id="geom-summary-text"></span>
+        </div>
+        <div class="bit-bar" id="bit-bar"></div>
+      </div>
+
+      <!-- Access Stream Presets & Input -->
+      <div class="card" style="margin-bottom: 14px;">
+        <div class="lab-toolbar">
+          <strong><code>Access Stream Presets</code> أو اكتب الـ Addresses بنفسك:</strong>
+          <div class="btn-row" style="margin: 0;">
+            <button type="button" class="btn active" id="preset-spatial">1. Spatial Locality (Sequential)</button>
+            <button type="button" class="btn" id="preset-conflict">2. Conflict Thrashing (Ping-Pong!)</button>
+            <button type="button" class="btn" id="preset-temporal">3. Temporal Loop</button>
+          </div>
+        </div>
+
+        <div class="addr-input-row">
+          <input type="text" id="custom-addr-input" dir="ltr"
+            value="0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C"
+            placeholder="e.g. 0x00, 0x04, 0x200, 0x00" />
+          <button type="button" class="btn" id="btn-apply-seq">Apply Stream</button>
+        </div>
+
+        <div class="address-chips" id="addr-chips"></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-step">Step Next</button>
+          <button type="button" class="btn btn-emerald" id="btn-run-all">Run All</button>
+          <button type="button" class="btn" id="btn-reset-sim">Reset</button>
+        </div>
+      </div>
+
+      <!-- Live Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-title"><code>Total Accesses</code></div>
+          <div class="metric-val" id="m-total">0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title"><code>Hits</code></div>
+          <div class="metric-val" id="m-hits" style="color: var(--good);">0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title"><code>Misses</code></div>
+          <div class="metric-val" id="m-misses" style="color: var(--bad);">0</div>
+          <div class="metric-sub" id="m-miss-types">Comp: 0 | Conf: 0 | Cap: 0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title"><code>Hit Rate %</code></div>
+          <div class="metric-val" id="m-hit-rate">0.0%</div>
+        </div>
+      </div>
+
+      <!-- Dual Panes: Cache Sets Table & Access Log -->
+      <div class="sim-layout">
+        <div class="sim-pane">
+          <h4>
+            <span><code>Cache Sets &amp; Ways</code></span>
+            <span class="badge badge-empty" id="cache-fill-badge">0 / 8 Filled</span>
+          </h4>
+          <div class="scroll-table">
+            <table class="cache-table">
+              <thead>
+                <tr>
+                  <th>Set</th>
+                  <th>Way</th>
+                  <th>Valid</th>
+                  <th>Tag (Hex)</th>
+                  <th>Block Range</th>
+                  <th>LRU Age</th>
+                </tr>
+              </thead>
+              <tbody id="cache-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sim-pane">
+          <h4>
+            <span><code>Access Trace Log</code></span>
+            <span class="badge badge-empty" id="last-event-badge">Ready</span>
+          </h4>
+          <div class="scroll-table">
+            <table class="cache-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Address</th>
+                  <th>Tag | Idx | Off</th>
+                  <th>Set</th>
+                  <th>Result</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="access-log-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Interactive Lab 2 — AMAT Calculator -->
+    <section class="card" id="lab2">
+      <div class="lab-header">
+        <div>
+          <h2>5 · AMAT Calculator Lab — حساب تأثير الـ Miss Rate على الـ Performance</h2>
+          <p class="sub" style="margin-bottom: 0;">Average Memory Access Time — شوف إزاي نسبة Miss صغيرة بتسرق وقت الـ CPU وإزاي الـ <code>L2</code> Cache بينقذ الموقف</p>
+        </div>
+        <span class="lab-badge">PERFORMANCE &amp; MEMORY STALLS</span>
+      </div>
+
+      <p>
+        إزاي نقيّم الـ Cache Performance برقم واحد؟ بنحسب الـ <code>AMAT</code> (Average Memory Access Time).
+        يعني: <b class="en-def">Average Memory Access Time (AMAT) — the expected Clock Cycles per Memory Access combining Hit Time and weighted Miss Penalty.</b>
+        لاحظ إن مجرد <code>Miss Rate = 5%</code> ممكن ياكل أكتر من <code>80%</code> من وقت الـ Memory لو الـ Miss Penalty كبيرة!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 220" role="img" aria-label="AMAT Multi-Level Flow CPU to L1 to L2 to DRAM">
+            <defs>
+              <marker id="arrAmat" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <!-- CPU -->
+            <rect x="20" y="64" width="90" height="54" rx="8" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6" />
+            <text x="65" y="95" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">CPU</text>
+
+            <line x1="110" y1="91" x2="154" y2="91" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#arrAmat)" />
+
+            <!-- L1 Cache -->
+            <rect x="158" y="56" width="136" height="70" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6" />
+            <text x="226" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">L1 Cache</text>
+            <text x="226" y="106" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Hit_Time_L1</text>
+
+            <!-- L1 Hit return -->
+            <polyline points="226,126 226,174 65,174 65,122" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arrAmat)" />
+            <text x="145" y="166" fill="var(--good)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">L1 Hit: 1 - MR_L1</text>
+
+            <!-- L1 Miss -> L2 -->
+            <line x1="294" y1="91" x2="366" y2="91" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrAmat)" />
+            <text x="330" y="81" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">MR_L1</text>
+
+            <!-- L2 Cache -->
+            <rect x="370" y="56" width="144" height="70" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="442" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">L2 Cache</text>
+            <text x="442" y="106" fill="var(--accent)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Hit_Time_L2</text>
+
+            <!-- L2 Hit return -->
+            <polyline points="442,126 442,194 46,194 46,122" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrAmat)" />
+            <text x="335" y="187" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">L2 Hit: MR_L1 × (1 - Local_MR_L2)</text>
+
+            <!-- L2 Miss -> DRAM -->
+            <line x1="514" y1="91" x2="594" y2="91" stroke="var(--bad)" stroke-width="1.8" marker-end="url(#arrAmat)" />
+            <text x="554" y="81" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Local_MR_L2</text>
+
+            <!-- DRAM -->
+            <rect x="598" y="56" width="142" height="70" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="669" y="84" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="700" text-anchor="middle">DRAM</text>
+            <text x="669" y="106" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">RAM_Penalty</text>
+
+            <text x="669" y="154" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Global MR = MR_L1 × MR_L2</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 8</span> Multi-Level AMAT Flow (<code>CPU → L1 → L2 → DRAM</code>) — كل مستوى بيقلل احتمال إننا ندفع الـ <code>RAM_Penalty</code> الكبيرة.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main" id="amat-formula-display">
+          AMAT = Hit_Time_L1 + (Miss_Rate_L1 &times; Miss_Penalty_L1)
+        </div>
+        <ul class="var-list">
+          <li><strong>Hit_Time_L1</strong>: Cycles needed to probe and read from <code>L1</code> Cache (<code>cycles</code>).</li>
+          <li><strong>Miss_Rate_L1</strong>: Fraction of <code>L1</code> accesses that miss (e.g., <code>5% = 0.05</code>, dimensionless).</li>
+          <li><strong>Miss_Penalty</strong>: Extra cycles needed to fetch the Block from the next level (<code>DRAM</code>, or <code>L2 + DRAM</code>).</li>
+        </ul>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <label class="toggle-pill">
+          <input type="checkbox" id="toggle-l2" />
+          <span>تفعيل <code>Enable L2 Cache</code> لتقليل الـ <code>DRAM</code> Miss Penalty</span>
+        </label>
+      </div>
+
+      <div class="controls-grid">
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Hit_Time_L1</code></span>
+            <span class="slider-value" id="val-l1-hit">1 cycle</span>
+          </div>
+          <input type="range" id="rng-l1-hit" min="1" max="5" step="1" value="1" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>Miss_Rate_L1</code></span>
+            <span class="slider-value" id="val-l1-mr">5%</span>
+          </div>
+          <input type="range" id="rng-l1-mr" min="1" max="30" step="1" value="5" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <span><code>RAM Miss Penalty</code></span>
+            <span class="slider-value" id="val-ram-pen">100 cycles</span>
+          </div>
+          <input type="range" id="rng-ram-pen" min="10" max="200" step="5" value="100" />
+        </div>
+
+        <div class="slider-control l2-ctrl" style="display: none;">
+          <div class="slider-label-row">
+            <span><code>Hit_Time_L2</code></span>
+            <span class="slider-value" id="val-l2-hit">10 cycles</span>
+          </div>
+          <input type="range" id="rng-l2-hit" min="4" max="20" step="1" value="10" />
+        </div>
+
+        <div class="slider-control l2-ctrl" style="display: none;">
+          <div class="slider-label-row">
+            <span><code>Local MR_L2</code></span>
+            <span class="slider-value" id="val-l2-mr">20%</span>
+          </div>
+          <input type="range" id="rng-l2-mr" min="5" max="50" step="1" value="20" />
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-title"><code>AMAT</code></div>
+          <div class="metric-val" id="amat-total-val" style="color: var(--warn);">6.00 cycles</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">الوقت الضائع في الـ Misses</div>
+          <div class="metric-val" id="amat-miss-pct" style="color: var(--bad);">83.3%</div>
+          <div class="metric-sub" id="amat-miss-cyc">5.00 cycles penalty</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title"><code>Speedup</code> مقارنة بعدم وجود Cache</div>
+          <div class="metric-val" id="amat-speedup" style="color: var(--good);">16.7x</div>
+          <div class="metric-sub" id="amat-nocache-ref">vs 100 cycles DRAM</div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size: 0.9rem; font-weight: 600; margin-bottom: 4px;">توزيع وقت الـ <code>AMAT</code> (Hits vs Miss Penalties):</div>
+        <div class="amat-bar-track" id="amat-bar-track">
+          <div class="amat-seg-hit" id="amat-seg-hit" style="width: 17%;">Hit</div>
+          <div class="amat-seg-l2" id="amat-seg-l2" style="width: 0%; display: none;">L2</div>
+          <div class="amat-seg-ram" id="amat-seg-ram" style="width: 83%;">Miss</div>
+        </div>
+        <div class="legend-row">
+          <span><span class="legend-dot" style="background: var(--good);"></span>L1 Hit Time</span>
+          <span id="legend-l2" style="display: none;"><span class="legend-dot" style="background: var(--accent);"></span>L2 Hit Overhead</span>
+          <span><span class="legend-dot" style="background: var(--bad);"></span>RAM Miss Penalty Overhead</span>
+        </div>
+        <div class="callout tip" id="amat-insight" style="margin-top: 12px;"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>AMAT</code> بيثبت إن تحسين الـ <code>Hit Time</code> بس مش كفاية؛ وجود <code>L2</code> أو <code>L3</code> Cache بيخفض الـ effective Miss Penalty للـ DRAM بشكل ضخم.
+      </p>
+    </section>
+
+    <!-- Section 6: Pitfalls & Self-Check -->
+    <section class="card" id="quiz">
+      <h2>6 · Engineering Pitfalls &amp; Quick Quiz — أخطاء شائعة واختبار سريع</h2>
+      <p class="sub">Design Pitfalls &amp; Self-Check — اتأكد إنك فاهم الفخاخ الهندسية وتقدر تحسب الـ <code>Index</code> والـ <code>AMAT</code></p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 225" role="img" aria-label="Block Size U-Curve and Hardware Cache Line Overhead">
+            <!-- Left Panel: Block Size U-Curve -->
+            <rect x="14" y="14" width="352" height="197" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="190" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="12.5" font-weight="700" text-anchor="middle">Block Size vs Miss Rate (U-Curve)</text>
+
+            <line x1="56" y1="176" x2="338" y2="176" stroke="var(--muted)" stroke-width="1.4" />
+            <line x1="56" y1="176" x2="56" y2="56" stroke="var(--muted)" stroke-width="1.4" />
+            <text x="197" y="196" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle">Block Size (Bytes) →</text>
+            <text x="36" y="116" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5" text-anchor="middle" transform="rotate(-90 36 116)">Miss Rate</text>
+
+            <polyline points="72,72 108,116 148,144 188,154 232,146 276,120 320,84" fill="none" stroke="var(--accent)" stroke-width="2.4" />
+            <circle cx="188" cy="154" r="5" fill="var(--good)" />
+            <text x="188" y="141" fill="var(--good)" font-family="var(--font-mono)" font-size="10" font-weight="700" text-anchor="middle">Sweet Spot</text>
+            <text x="98" y="70" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Spatial helps</text>
+            <text x="292" y="72" fill="var(--bad)" font-family="var(--font-mono)" font-size="9.5" text-anchor="middle">Pollution &amp; Conflict</text>
+
+            <!-- Right Panel: Cache Line Overhead Bits -->
+            <rect x="394" y="14" width="352" height="197" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.4" />
+            <text x="570" y="38" fill="var(--ink)" font-family="var(--font-mono)" font-size="12.5" font-weight="700" text-anchor="middle">Actual Hardware Cache Line Bits</text>
+
+            <rect x="412" y="72" width="34" height="48" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="429" y="95" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">V</text>
+            <text x="429" y="111" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">1b</text>
+
+            <rect x="446" y="72" width="34" height="48" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="463" y="95" fill="var(--warn)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">D</text>
+            <text x="463" y="111" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">1b</text>
+
+            <rect x="480" y="72" width="44" height="48" fill="var(--bg)" stroke="var(--line-strong)" stroke-width="1.5" />
+            <text x="502" y="95" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">LRU</text>
+            <text x="502" y="111" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">bits</text>
+
+            <rect x="524" y="72" width="84" height="48" fill="var(--accent-soft)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="566" y="95" fill="var(--c4)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Tag</text>
+            <text x="566" y="111" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">~20-25b</text>
+
+            <rect x="608" y="72" width="120" height="48" fill="var(--elevated)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="668" y="95" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">Data Block</text>
+            <text x="668" y="111" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" text-anchor="middle">e.g. 64 Bytes</text>
+
+            <!-- Brackets -->
+            <polyline points="412,132 412,144 606,144 606,132" fill="none" stroke="var(--c4)" stroke-width="1.4" />
+            <text x="509" y="162" fill="var(--c4)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Tag &amp; Control Overhead</text>
+
+            <polyline points="610,132 610,144 728,144 728,132" fill="none" stroke="var(--accent)" stroke-width="1.4" />
+            <text x="669" y="162" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700" text-anchor="middle">Advertised Size</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 9</span> Cache Design Trade-offs — تكبير الـ <code>Block Size</code> بزيادة بيرفع الـ Miss Rate تاني، وحجم الـ Cache المعلن بيشمل الـ <code>Data Array</code> بس من غير الـ Tag/Control Overhead.</figcaption>
+      </figure>
+
+      <div class="callout pitfall">
+        <div class="callout-title">3 فخاخ بيقع فيها المهندسين والطلبة في الـ Cache Design:</div>
+        <ul style="margin: 6px 0 0; padding-right: 18px;">
+          <li><strong>1. تكبير الـ Block Size أكتر من اللازم:</strong> صح إنه بيستفيد من الـ <code>Spatial Locality</code>، بس لو كبر أوي على Cache صغيرة: (أ) عدد الـ Blocks هيقل فـ <code>Conflict Misses</code> هتزيد، و(ب) الـ Miss Penalty هيزيد لأنك بتنقل Data كتير مش محتاجها (<code>Cache Pollution</code>).</li>
+          <li><strong>2. الخلط بين <code>Local Miss Rate</code> و<code>Global Miss Rate</code>:</strong> في الـ <code>L2</code> Cache، الـ <code>Local MR = L2_Misses / L2_Accesses</code>، أما الـ <code>Global MR = L2_Misses / Total_CPU_Accesses = MR_L1 × MR_L2</code>!</li>
+          <li><strong>3. نسيان مساحة الـ Overhead Bits:</strong> لما نقول <code>32 KB Cache</code> ده حجم الـ Data بس (<code>Data Array</code>). في الـ Hardware الفعلي فيه مساحة إضافية للـ <code>Tag Array</code> و<code>V</code> و<code>D</code> و<code>LRU</code> bits.</li>
+        </ul>
+      </div>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <h3 style="margin-top: 0;">Question 1: تشخيص الـ <code>Conflict Thrashing</code></h3>
+        <p>
+          عندك كود بيعمل Loop بيجمع قيمتين من اتنين Arrays: <code>sum += A[i] + B[i]</code>، ولاحظت إن <code>A[i]</code> و<code>B[i]</code> دايماً بيقعوا في نفس الـ <code>Index</code> جوه <code>L1</code> Direct-Mapped Cache رغم إن الـ Cache شبه فاضية! إيه نوع الـ Miss ده وإيه أبسط حل Hardware؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، مش <code>Capacity Miss</code> لأن الـ Cache نفسها فاضية وفيها أماكن كتير مش مستغلة! المشكلة إن القيمتين بيتخانقوا على نفس الـ <code>Index</code>.')">
+          أ) <code>Capacity Miss</code> — والحل نزود الـ Block Size للضعف.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! ده بالضبط <strong><code>Conflict Miss (Ping-Pong Thrashing)</code></strong>. لما نخلي الـ Cache <code>2-way Set-Associative</code>، كل Set هتشيل الـ Lines بتاعة <code>A[i]</code> و<code>B[i]</code> مع بعض ومحدش هيطرد التاني!')">
+          ب) <code>Conflict Miss</code> — والحل نحول الـ Cache لـ <code>2-way Set-Associative</code> (على الأقل).
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غير صحيح. الـ <code>Compulsory Miss</code> بتحصل مرة واحدة بس في أول قراءة، لكن هنا الـ Eviction بيتكرر في كل لفة من الـ Loop، وتغيير الـ Write Policy ملوش علاقة.')">
+          ج) <code>Compulsory Miss</code> — والحل نحول لسياسة <code>Write-Through</code>.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <h3 style="margin-top: 0;">Question 2: حساب الـ <code>Index</code> والـ <code>AMAT</code></h3>
+        <p>
+          Processor <code>32-bit</code> بيستخدم <code>L1</code> Cache حجمها <code>512 B</code>، والـ Block Size هو <code>32 B</code>، ونوعها <code>4-way Set-Associative</code>. كم عدد الـ <code>Index</code> bits، وإذا كان <code>Hit_Time = 1 cycle</code>، و<code>Miss_Rate = 4%</code>، و<code>Miss_Penalty = 50 cycles</code>، كام قيمة الـ <code>AMAT</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'راجع عدد الـ Sets! إجمالي الـ Blocks = <code>512 / 32 = 16 Blocks</code>. وبما إنها <code>4-way</code>، يبقى عدد الـ Sets = <code>16 / 4 = 4 Sets</code>، يعني <code>Index = log2(4) = 2 bits</code> مش <code>4 bits</code>.')">
+          أ) <span class="en">Index = 4 bits, AMAT = 3.00 cycles</span>
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة هندسية دقيقة 100%! <br />• الـ Blocks = <code>512 / 32 = 16 Blocks</code>، والـ Sets = <code>16 / 4 = 4 Sets</code> &rarr; <code>Index = log2(4) = 2 bits</code>.<br />• والـ <code>AMAT = 1 + (0.04 × 50) = 1 + 2 = 3.00 cycles</code>!')">
+          ب) <span class="en">Index = 2 bits, AMAT = 3.00 cycles</span>
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، خلي بالك إن <code>4% = 0.04</code> مش <code>0.4</code>! يعني الـ Miss overhead هو <code>0.04 × 50 = 2 cycles</code>، بالإضافة لـ <code>1 cycle</code> بتاع الـ Hit.')">
+          ج) <span class="en">Index = 2 bits, AMAT = 21.00 cycles</span>
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <p class="takeaway">
+        تصميم الـ Cache الناجح بيوازن بين <code>Block Size</code> مناسب (من غير <code>Cache Pollution</code>)، و<code>Associativity</code> كافية لتجنب الـ <code>Conflict Thrashing</code>، مع حساب الـ <code>AMAT</code> والـ <code>Tag Array</code> Overhead بدقة.
+      </p>
+    </section>
+
+    <footer class="page-footer">
+      Module 04 • Memory Hierarchy &amp; Cache Memory — Computer Architecture Interactive Lab
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    (function () {
+      /* =====================================================================
+         LAB 1: LIVE CACHE ARCHITECTURE SIMULATOR (LRU + 3C's Shadow FA)
+         ===================================================================== */
+      const PRESETS = {
+        spatial: "0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C",
+        conflict: "0x0000, 0x0200, 0x0000, 0x0200, 0x0000, 0x0200, 0x0000, 0x0200",
+        temporal: "0x00, 0x10, 0x20, 0x00, 0x10, 0x20, 0x00, 0x10, 0x20"
+      };
+
+      const elAddrWidth = document.getElementById("ctrl-addr-width");
+      const elCacheSize = document.getElementById("ctrl-cache-size");
+      const elBlockSize = document.getElementById("ctrl-block-size");
+      const elAssoc = document.getElementById("ctrl-assoc");
+
+      const lblAddrWidth = document.getElementById("lbl-addr-width");
+      const lblCacheSize = document.getElementById("lbl-cache-size");
+      const lblBlockSize = document.getElementById("lbl-block-size");
+      const lblAssoc = document.getElementById("lbl-assoc");
+      const elAssocNote = document.getElementById("assoc-note");
+
+      const elBitBar = document.getElementById("bit-bar");
+      const elBitSummary = document.getElementById("bit-summary-text");
+      const elGeomSummary = document.getElementById("geom-summary-text");
+
+      const elCustomInput = document.getElementById("custom-addr-input");
+      const elChips = document.getElementById("addr-chips");
+      const elCacheBody = document.getElementById("cache-table-body");
+      const elLogBody = document.getElementById("access-log-body");
+      const elCacheFillBadge = document.getElementById("cache-fill-badge");
+      const elLastEventBadge = document.getElementById("last-event-badge");
+
+      const mTotal = document.getElementById("m-total");
+      const mHits = document.getElementById("m-hits");
+      const mMisses = document.getElementById("m-misses");
+      const mMissTypes = document.getElementById("m-miss-types");
+      const mHitRate = document.getElementById("m-hit-rate");
+
+      let sim = {
+        addrWidth: 32,
+        cacheSize: 128,
+        blockSize: 16,
+        totalBlocks: 8,
+        ways: 1,
+        numSets: 8,
+        offsetBits: 4,
+        indexBits: 3,
+        tagBits: 25,
+        sets: [],
+        faShadow: [], // Fully-Associative LRU shadow cache of same capacity for exact 3C's
+        seenBlocks: new Set(),
+        addresses: [],
+        cursor: 0,
+        stepCount: 0,
+        hits: 0,
+        misses: 0,
+        compMisses: 0,
+        confMisses: 0,
+        capMisses: 0,
+        lastTouch: null, // { setIdx, wayIdx, isHit }
+        logs: []
+      };
+
+      function getConfig() {
+        const addrWidth = parseInt(elAddrWidth.value, 10);
+        const cacheSize = parseInt(elCacheSize.value, 10);
+        const blockSize = parseInt(elBlockSize.value, 10);
+        const totalBlocks = cacheSize / blockSize;
+
+        let rawAssoc = elAssoc.value;
+        let requestedWays = rawAssoc === "full" ? totalBlocks : parseInt(rawAssoc, 10);
+        let effectiveWays = Math.min(requestedWays, totalBlocks);
+        const numSets = totalBlocks / effectiveWays;
+
+        const offsetBits = Math.log2(blockSize);
+        const indexBits = Math.log2(numSets);
+        const tagBits = addrWidth - indexBits - offsetBits;
+
+        return {
+          addrWidth,
+          cacheSize,
+          blockSize,
+          totalBlocks,
+          requestedWays,
+          effectiveWays,
+          isFull: rawAssoc === "full" || effectiveWays === totalBlocks,
+          wasClamped: rawAssoc !== "full" && requestedWays > totalBlocks,
+          numSets,
+          offsetBits,
+          indexBits,
+          tagBits
+        };
+      }
+
+      function parseAddressStream(raw) {
+        const tokens = raw.split(/[\s,;]+/).filter(Boolean);
+        const parsed = [];
+        for (const tok of tokens) {
+          let val;
+          if (/^0x[0-9a-f]+$/i.test(tok)) {
+            val = parseInt(tok, 16);
+          } else if (/^[0-9]+$/.test(tok)) {
+            val = parseInt(tok, 10);
+          } else {
+            continue;
+          }
+          if (!Number.isNaN(val) && val >= 0) {
+            parsed.push(val >>> 0);
+          }
+        }
+        return parsed.length ? parsed : [0x00, 0x04, 0x08, 0x0c];
+      }
+
+      function formatHex(val, minDigits) {
+        return "0x" + (val >>> 0).toString(16).toUpperCase().padStart(minDigits, "0");
+      }
+
+      function toBinSplit(addr, tagBits, indexBits, offsetBits, addrWidth) {
+        const mask = addrWidth === 16 ? 0xffff : 0xffffffff;
+        const masked = (addr & mask) >>> 0;
+        const fullBin = masked.toString(2).padStart(addrWidth, "0");
+        const tagStr = fullBin.slice(0, tagBits);
+        const idxStr = indexBits > 0 ? fullBin.slice(tagBits, tagBits + indexBits) : "-";
+        const offStr = fullBin.slice(tagBits + indexBits);
+        const compactTag = tagStr.length > 8 ? ".." + tagStr.slice(-6) : tagStr;
+        return `${compactTag} | ${idxStr} | ${offStr}`;
+      }
+
+      function updateConfigAndReset() {
+        const cfg = getConfig();
+        sim.addrWidth = cfg.addrWidth;
+        sim.cacheSize = cfg.cacheSize;
+        sim.blockSize = cfg.blockSize;
+        sim.totalBlocks = cfg.totalBlocks;
+        sim.ways = cfg.effectiveWays;
+        sim.numSets = cfg.numSets;
+        sim.offsetBits = cfg.offsetBits;
+        sim.indexBits = cfg.indexBits;
+        sim.tagBits = cfg.tagBits;
+
+        lblAddrWidth.textContent = cfg.addrWidth + "-bit";
+        lblCacheSize.textContent = cfg.cacheSize + " B";
+        lblBlockSize.textContent = cfg.blockSize + " B";
+        lblAssoc.textContent = cfg.isFull
+          ? `Full (${cfg.effectiveWays}-way)`
+          : `${cfg.effectiveWays}-way`;
+
+        if (cfg.wasClamped) {
+          elAssocNote.style.display = "block";
+          elAssocNote.innerHTML = `<div class="callout-title">Engineering Note:</div>إجمالي عدد الـ Blocks هنا <code>${cfg.totalBlocks}</code> بس (<code>${cfg.cacheSize} B / ${cfg.blockSize} B</code>)، فتم ضبط الـ Associativity تلقائياً لـ <code>${cfg.effectiveWays}-way (Fully Associative)</code>.`;
+        } else {
+          elAssocNote.style.display = "none";
+        }
+
+        const tagPct = (cfg.tagBits / cfg.addrWidth) * 100;
+        const idxPct = (cfg.indexBits / cfg.addrWidth) * 100;
+        const offPct = (cfg.offsetBits / cfg.addrWidth) * 100;
+
+        const tagHi = cfg.addrWidth - 1;
+        const tagLo = cfg.indexBits + cfg.offsetBits;
+        const idxHi = cfg.indexBits + cfg.offsetBits - 1;
+        const idxLo = cfg.offsetBits;
+        const offHi = cfg.offsetBits - 1;
+
+        elBitBar.innerHTML = `
+          <div class="bit-seg bit-seg-tag" style="width: ${Math.max(tagPct, 28)}%;">
+            <span>Tag: ${cfg.tagBits}b</span>
+            <small>[${tagHi}:${tagLo}]</small>
+          </div>
+          ${
+            cfg.indexBits > 0
+              ? `<div class="bit-seg bit-seg-idx" style="width: ${Math.max(idxPct, 16)}%;">
+                   <span>Index: ${cfg.indexBits}b</span>
+                   <small>[${idxHi}:${idxLo}]</small>
+                 </div>`
+              : `<div class="bit-seg bit-seg-idx" style="width: 14%; opacity: 0.65;">
+                   <span>Index: 0b</span>
+                   <small>Full Assoc</small>
+                 </div>`
+          }
+          <div class="bit-seg bit-seg-off" style="width: ${Math.max(offPct, 16)}%;">
+            <span>Offset: ${cfg.offsetBits}b</span>
+            <small>[${offHi}:0]</small>
+          </div>
+        `;
+
+        elBitSummary.textContent = `${cfg.tagBits} + ${cfg.indexBits} + ${cfg.offsetBits} = ${cfg.addrWidth} bits`;
+        elGeomSummary.textContent = `${cfg.numSets} Sets × ${cfg.effectiveWays} Ways = ${cfg.totalBlocks} Blocks`;
+
+        resetSimState();
+      }
+
+      function resetSimState() {
+        sim.sets = Array.from({ length: sim.numSets }, () =>
+          Array.from({ length: sim.ways }, () => ({
+            valid: false,
+            tag: 0,
+            blockStart: 0,
+            lastUsed: 0
+          }))
+        );
+        sim.faShadow = [];
+        sim.seenBlocks = new Set();
+        sim.addresses = parseAddressStream(elCustomInput.value);
+        sim.cursor = 0;
+        sim.stepCount = 0;
+        sim.hits = 0;
+        sim.misses = 0;
+        sim.compMisses = 0;
+        sim.confMisses = 0;
+        sim.capMisses = 0;
+        sim.lastTouch = null;
+        sim.logs = [];
+        renderAll();
+      }
+
+      function stepSimulation() {
+        if (sim.cursor >= sim.addresses.length) return false;
+
+        const rawAddr = sim.addresses[sim.cursor];
+        const mask = sim.addrWidth === 16 ? 0xffff : 0xffffffff;
+        const addr = (rawAddr & mask) >>> 0;
+        sim.stepCount += 1;
+
+        const blockAddr = Math.floor(addr / sim.blockSize);
+        const blockStart = blockAddr * sim.blockSize;
+        const setIdx = sim.numSets === 1 ? 0 : blockAddr % sim.numSets;
+        const tag = Math.floor(blockAddr / sim.numSets);
+
+        const faIdx = sim.faShadow.indexOf(blockAddr);
+        const faHit = faIdx !== -1;
+        if (faHit) {
+          sim.faShadow.splice(faIdx, 1);
+          sim.faShadow.push(blockAddr);
+        } else {
+          if (sim.faShadow.length >= sim.totalBlocks) {
+            sim.faShadow.shift();
+          }
+          sim.faShadow.push(blockAddr);
+        }
+
+        const setWays = sim.sets[setIdx];
+        let hitWay = -1;
+        for (let w = 0; w < setWays.length; w++) {
+          if (setWays[w].valid && setWays[w].tag === tag) {
+            hitWay = w;
+            break;
+          }
+        }
+
+        let isHit = false;
+        let detail = "";
+        let targetWay = 0;
+        let missType = "";
+
+        if (hitWay !== -1) {
+          isHit = true;
+          targetWay = hitWay;
+          setWays[hitWay].lastUsed = sim.stepCount;
+          sim.hits += 1;
+          detail = `Matched Way ${hitWay}`;
+        } else {
+          sim.misses += 1;
+          if (!sim.seenBlocks.has(blockAddr)) {
+            missType = "Compulsory";
+            sim.compMisses += 1;
+          } else if (!faHit) {
+            missType = "Capacity";
+            sim.capMisses += 1;
+          } else {
+            missType = "Conflict";
+            sim.confMisses += 1;
+          }
+          sim.seenBlocks.add(blockAddr);
+
+          let emptyWay = setWays.findIndex((way) => !way.valid);
+          if (emptyWay !== -1) {
+            targetWay = emptyWay;
+            detail = `${missType} -> Filled Way ${targetWay}`;
+          } else {
+            let lruWay = 0;
+            for (let w = 1; w < setWays.length; w++) {
+              if (setWays[w].lastUsed < setWays[lruWay].lastUsed) {
+                lruWay = w;
+              }
+            }
+            targetWay = lruWay;
+            const evictedTag = formatHex(setWays[lruWay].tag, 1);
+            detail = `${missType} -> Evicted Way ${lruWay} (Tag ${evictedTag})`;
+          }
+
+          setWays[targetWay] = {
+            valid: true,
+            tag: tag,
+            blockStart: blockStart,
+            lastUsed: sim.stepCount
+          };
+        }
+
+        const hexDigits = sim.addrWidth === 16 ? 4 : 4;
+        sim.logs.unshift({
+          step: sim.stepCount,
+          addrHex: formatHex(addr, hexDigits),
+          binSplit: toBinSplit(addr, sim.tagBits, sim.indexBits, sim.offsetBits, sim.addrWidth),
+          setIdx: setIdx,
+          tagHex: formatHex(tag, 1),
+          isHit: isHit,
+          missType: missType,
+          detail: detail,
+          chipIdx: sim.cursor
+        });
+
+        sim.lastTouch = { setIdx, wayIdx: targetWay, isHit };
+        sim.cursor += 1;
+        return true;
+      }
+
+      function renderAll() {
+        const hexDigits = sim.addrWidth === 16 ? 4 : 4;
+
+        elChips.innerHTML = sim.addresses
+          .map((addr, idx) => {
+            let cls = "addr-chip";
+            const logMatch = sim.logs.find((l) => l.chipIdx === idx);
+            if (logMatch) {
+              cls += logMatch.isHit ? " done-hit" : " done-miss";
+            } else if (idx === sim.cursor) {
+              cls += " current";
+            }
+            return `<span class="${cls}">${formatHex(addr, hexDigits)}</span>`;
+          })
+          .join("");
+
+        const total = sim.hits + sim.misses;
+        const rate = total > 0 ? ((sim.hits / total) * 100).toFixed(1) : "0.0";
+        mTotal.textContent = total;
+        mHits.textContent = sim.hits;
+        mMisses.textContent = sim.misses;
+        mMissTypes.textContent = `Comp: ${sim.compMisses} | Conf: ${sim.confMisses} | Cap: ${sim.capMisses}`;
+        mHitRate.textContent = `${rate}%`;
+
+        let filledCount = 0;
+        const rows = [];
+        for (let s = 0; s < sim.numSets; s++) {
+          const validWays = sim.sets[s]
+            .map((w, idx) => ({ idx, lastUsed: w.lastUsed, valid: w.valid }))
+            .filter((x) => x.valid)
+            .sort((a, b) => b.lastUsed - a.lastUsed);
+
+          const rankMap = {};
+          validWays.forEach((item, r) => {
+            rankMap[item.idx] = r;
+          });
+          const setFull = validWays.length === sim.ways;
+
+          for (let w = 0; w < sim.ways; w++) {
+            const cell = sim.sets[s][w];
+            if (cell.valid) filledCount++;
+
+            let rowCls = "";
+            if (sim.lastTouch && sim.lastTouch.setIdx === s && sim.lastTouch.wayIdx === w) {
+              rowCls = sim.lastTouch.isHit ? "row-hit" : "row-miss";
+            }
+
+            let lruBadge = `<span class="badge badge-empty">-</span>`;
+            if (cell.valid) {
+              const rank = rankMap[w];
+              if (sim.ways === 1) {
+                lruBadge = `<span class="badge badge-empty">Direct</span>`;
+              } else if (setFull && rank === validWays.length - 1) {
+                lruBadge = `<span class="badge badge-evict">LRU (Evict Next)</span>`;
+              } else if (rank === 0) {
+                lruBadge = `<span class="badge badge-hit">MRU (0)</span>`;
+              } else {
+                lruBadge = `<span>Age ${rank}</span>`;
+              }
+            }
+
+            const rangeStr = cell.valid
+              ? `${formatHex(cell.blockStart, hexDigits)}..${formatHex(cell.blockStart + sim.blockSize - 1, hexDigits)}`
+              : "-";
+
+            rows.push(`
+              <tr class="${rowCls}">
+                <td>${s}</td>
+                <td>${w}</td>
+                <td>${cell.valid ? "1" : "0"}</td>
+                <td>${cell.valid ? formatHex(cell.tag, 1) : "-"}</td>
+                <td>${rangeStr}</td>
+                <td>${lruBadge}</td>
+              </tr>
+            `);
+          }
+        }
+        elCacheBody.innerHTML = rows.join("");
+        elCacheFillBadge.textContent = `${filledCount} / ${sim.totalBlocks} Filled`;
+
+        if (sim.logs.length > 0) {
+          const last = sim.logs[0];
+          elLastEventBadge.className = "badge " + (last.isHit ? "badge-hit" : "badge-miss");
+          elLastEventBadge.textContent = last.isHit
+            ? `Step ${last.step}: HIT (${last.addrHex})`
+            : `Step ${last.step}: ${last.missType.toUpperCase()} MISS`;
+        } else {
+          elLastEventBadge.className = "badge badge-empty";
+          elLastEventBadge.textContent = "Ready";
+        }
+
+        if (sim.logs.length === 0) {
+          elLogBody.innerHTML = `<tr><td colspan="6" style="color: var(--muted); padding: 18px;">دوس <strong>Step Next</strong> أو <strong>Run All</strong> عشان تبدأ الـ Simulation</td></tr>`;
+        } else {
+          elLogBody.innerHTML = sim.logs
+            .map((l) => {
+              const badge = l.isHit
+                ? `<span class="badge badge-hit">HIT</span>`
+                : `<span class="badge badge-miss">MISS</span>`;
+              return `
+                <tr>
+                  <td>${l.step}</td>
+                  <td>${l.addrHex}</td>
+                  <td style="font-size: 0.74rem;">${l.binSplit}</td>
+                  <td>${l.setIdx}</td>
+                  <td>${badge}</td>
+                  <td style="text-align: left;">${l.detail}</td>
+                </tr>
+              `;
+            })
+            .join("");
+        }
+      }
+
+      [elAddrWidth, elCacheSize, elBlockSize, elAssoc].forEach((el) => {
+        el.addEventListener("change", updateConfigAndReset);
+      });
+
+      function setPreset(key, btnId) {
+        document.querySelectorAll("#lab1 .btn-row .btn").forEach((b) => {
+          if (b.id && b.id.startsWith("preset-")) b.classList.remove("active");
+        });
+        document.getElementById(btnId).classList.add("active");
+        elCustomInput.value = PRESETS[key];
+        resetSimState();
+      }
+
+      document.getElementById("preset-spatial").addEventListener("click", () => setPreset("spatial", "preset-spatial"));
+      document.getElementById("preset-conflict").addEventListener("click", () => setPreset("conflict", "preset-conflict"));
+      document.getElementById("preset-temporal").addEventListener("click", () => setPreset("temporal", "preset-temporal"));
+
+      document.getElementById("btn-apply-seq").addEventListener("click", resetSimState);
+      document.getElementById("btn-reset-sim").addEventListener("click", resetSimState);
+
+      document.getElementById("btn-step").addEventListener("click", () => {
+        if (sim.cursor >= sim.addresses.length) {
+          resetSimState();
+        }
+        stepSimulation();
+        renderAll();
+      });
+
+      document.getElementById("btn-run-all").addEventListener("click", () => {
+        if (sim.cursor >= sim.addresses.length) {
+          resetSimState();
+        }
+        while (stepSimulation()) {}
+        renderAll();
+      });
+
+      updateConfigAndReset();
+
+      /* =====================================================================
+         LAB 2: AMAT CALCULATOR
+         ===================================================================== */
+      const toggleL2 = document.getElementById("toggle-l2");
+      const l2Ctrls = document.querySelectorAll(".l2-ctrl");
+      const rngL1Hit = document.getElementById("rng-l1-hit");
+      const rngL1Mr = document.getElementById("rng-l1-mr");
+      const rngRamPen = document.getElementById("rng-ram-pen");
+      const rngL2Hit = document.getElementById("rng-l2-hit");
+      const rngL2Mr = document.getElementById("rng-l2-mr");
+
+      const valL1Hit = document.getElementById("val-l1-hit");
+      const valL1Mr = document.getElementById("val-l1-mr");
+      const valRamPen = document.getElementById("val-ram-pen");
+      const valL2Hit = document.getElementById("val-l2-hit");
+      const valL2Mr = document.getElementById("val-l2-mr");
+
+      const amatFormulaDisplay = document.getElementById("amat-formula-display");
+      const amatTotalVal = document.getElementById("amat-total-val");
+      const amatMissPct = document.getElementById("amat-miss-pct");
+      const amatMissCyc = document.getElementById("amat-miss-cyc");
+      const amatSpeedup = document.getElementById("amat-speedup");
+      const amatNoCacheRef = document.getElementById("amat-nocache-ref");
+      const amatSegHit = document.getElementById("amat-seg-hit");
+      const amatSegL2 = document.getElementById("amat-seg-l2");
+      const amatSegRam = document.getElementById("amat-seg-ram");
+      const legendL2 = document.getElementById("legend-l2");
+      const amatInsight = document.getElementById("amat-insight");
+
+      function updateAMAT() {
+        const useL2 = toggleL2.checked;
+        l2Ctrls.forEach((el) => {
+          el.style.display = useL2 ? "block" : "none";
+        });
+        legendL2.style.display = useL2 ? "inline" : "none";
+
+        const h1 = parseFloat(rngL1Hit.value);
+        const mr1 = parseFloat(rngL1Mr.value) / 100;
+        const ramPen = parseFloat(rngRamPen.value);
+        const h2 = parseFloat(rngL2Hit.value);
+        const mr2 = parseFloat(rngL2Mr.value) / 100;
+
+        valL1Hit.textContent = `${h1} ${h1 === 1 ? "cycle" : "cycles"}`;
+        valL1Mr.textContent = `${rngL1Mr.value}%`;
+        valRamPen.textContent = `${ramPen} cycles`;
+        valL2Hit.textContent = `${h2} cycles`;
+        valL2Mr.textContent = `${rngL2Mr.value}%`;
+
+        let l2Contrib = 0;
+        let ramContrib = 0;
+        if (useL2) {
+          l2Contrib = mr1 * h2;
+          ramContrib = mr1 * mr2 * ramPen;
+          amatFormulaDisplay.innerHTML =
+            "AMAT = Hit_Time_L1 + Miss_Rate_L1 &times; (Hit_Time_L2 + Local_MR_L2 &times; RAM_Penalty)";
+        } else {
+          ramContrib = mr1 * ramPen;
+          amatFormulaDisplay.innerHTML =
+            "AMAT = Hit_Time_L1 + (Miss_Rate_L1 &times; RAM_Penalty)";
+        }
+
+        const missTotal = l2Contrib + ramContrib;
+        const amat = h1 + missTotal;
+        const missPct = (missTotal / amat) * 100;
+        const speedup = ramPen / amat;
+
+        amatTotalVal.textContent = `${amat.toFixed(2)} cycles`;
+        amatMissPct.textContent = `${missPct.toFixed(1)}%`;
+        amatMissCyc.textContent = `${missTotal.toFixed(2)} cycles penalty`;
+        amatSpeedup.textContent = `${speedup.toFixed(1)}x`;
+        amatNoCacheRef.textContent = `vs ${ramPen} cycles DRAM`;
+
+        const hitW = (h1 / amat) * 100;
+        const l2W = (l2Contrib / amat) * 100;
+        const ramW = (ramContrib / amat) * 100;
+
+        amatSegHit.style.width = `${hitW}%`;
+        amatSegHit.textContent = hitW > 12 ? `L1 (${h1.toFixed(1)})` : "";
+
+        if (useL2) {
+          amatSegL2.style.display = "flex";
+          amatSegL2.style.width = `${l2W}%`;
+          amatSegL2.textContent = l2W > 12 ? `L2 (${l2Contrib.toFixed(2)})` : "";
+        } else {
+          amatSegL2.style.display = "none";
+          amatSegL2.style.width = "0%";
+        }
+
+        amatSegRam.style.width = `${ramW}%`;
+        amatSegRam.textContent = ramW > 14 ? `RAM (${ramContrib.toFixed(2)})` : "";
+
+        if (!useL2 && missPct > 70) {
+          amatInsight.innerHTML = `<div class="callout-title">تحليل هندسي:</div>رغم إن الـ <code>Miss_Rate_L1</code> هنا <code>${rngL1Mr.value}%</code> بس، إلا إنها بتاكل <strong>${missPct.toFixed(1)}%</strong> من متوسط وقت الـ Memory بسبب الـ DRAM Miss Penalty (<code>${ramPen} cycles</code>)! جرّب تفعّل <code>L2</code> Cache من فوق وشوف الـ <code>AMAT</code> هيتحسن إزاي.`;
+        } else if (useL2) {
+          const amatNoL2 = h1 + mr1 * ramPen;
+          const saved = amatNoL2 - amat;
+          amatInsight.innerHTML = `<div class="callout-title">تأثير الـ <code>L2</code> Cache:</div>وجود الـ <code>L2</code> قلّل الـ DRAM Miss Penalty بشكل مباشر؛ الـ <code>AMAT</code> نزل من <code>${amatNoL2.toFixed(2)}</code> إلى <strong><code>${amat.toFixed(2)} cycles</code></strong> (وفّرت <code>${saved.toFixed(2)} cycles</code> في كل Access)!`;
+        } else {
+          amatInsight.innerHTML = `<div class="callout-title">تحليل هندسي:</div>الـ <code>AMAT</code> الحالي <strong><code>${amat.toFixed(2)} cycles</code></strong> — كده الـ CPU أسرع <code>${speedup.toFixed(1)}x</code> مقارنة بالاعتماد على الـ DRAM مباشرة.`;
+        }
+      }
+
+      [toggleL2, rngL1Hit, rngL1Mr, rngRamPen, rngL2Hit, rngL2Mr].forEach((el) => {
+        el.addEventListener("input", updateAMAT);
+        el.addEventListener("change", updateAMAT);
+      });
+
+      updateAMAT();
+    })();
+  </script>
+</body>
+</html>

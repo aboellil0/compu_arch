@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dependences, Hazards &amp; Structural Hazard Design | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific restrained styles (CSS variables only — zero hex/rgba/gradients/shadows) */
+    .slide-quote {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.87rem;
+      color: var(--ink-2);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 10px 0 14px;
+      line-height: 1.55;
+    }
+
+    .slide-quote .sq-tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-inline-end: 8px;
+      vertical-align: middle;
+    }
+
+    .slide-quote ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+
+    .slide-quote li {
+      margin: 2px 0;
+    }
+
+    /* Info mini-cards inside grids */
+    .info-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+    }
+
+    .info-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    .info-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    .info-card .tag-pill {
+      display: inline-block;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+    }
+
+    .info-card .tag-pill.stall {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .info-card .tag-pill.flush {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .info-card .tag-pill.rule {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Pipeline Space-Time tables inside Interactive Labs */
+    table.pipe-grid {
+      width: 100%;
+      border-collapse: collapse;
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+      min-width: 620px;
+      background: var(--card);
+    }
+
+    table.pipe-grid th,
+    table.pipe-grid td {
+      border: 1px solid var(--line);
+      padding: 7px 6px;
+      text-align: center;
+    }
+
+    table.pipe-grid th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    table.pipe-grid th.inst-col,
+    table.pipe-grid td.inst-col {
+      text-align: left;
+      padding: 7px 10px;
+      min-width: 145px;
+      color: var(--ink);
+      font-weight: 700;
+      background: var(--bg);
+    }
+
+    table.pipe-grid th.hl-col {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border-color: var(--bad);
+    }
+
+    table.pipe-grid th.hl-ok-col {
+      background: var(--good-soft);
+      color: var(--good);
+      border-color: var(--good);
+    }
+
+    table.pipe-grid th.hl-warn-col {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: var(--warn);
+    }
+
+    .stg {
+      display: inline-block;
+      min-width: 38px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .stg.if { border-color: var(--c1); color: var(--c1); background: var(--card); }
+    .stg.id { border-color: var(--c4); color: var(--c4); background: var(--card); }
+    .stg.ex { border-color: var(--c5); color: var(--c5); background: var(--card); }
+    .stg.mem { border-color: var(--c2); color: var(--c2); background: var(--card); }
+    .stg.wb { border-color: var(--c3); color: var(--c3); background: var(--card); }
+
+    .stg.idle-m {
+      border-style: dashed;
+      border-color: var(--muted);
+      color: var(--muted);
+      background: var(--bg);
+    }
+
+    .stg.conflict {
+      border-color: var(--bad);
+      background: var(--bad-soft);
+      color: var(--bad);
+    }
+
+    .stg.stall {
+      border-style: dashed;
+      border-color: var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .stg.flush {
+      border-style: dashed;
+      border-color: var(--bad);
+      background: var(--bad-soft);
+      color: var(--bad);
+      text-decoration: line-through;
+    }
+
+    .stg.safe-dual {
+      border-color: var(--good);
+      background: var(--good-soft);
+      color: var(--good);
+    }
+
+    .stg.div-busy {
+      border-color: var(--c5);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .stg.indep {
+      border-color: var(--line);
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .cell-conflict {
+      background: var(--bad-soft);
+    }
+
+    .cell-warn {
+      background: var(--warn-soft);
+    }
+
+    .cell-ok {
+      background: var(--good-soft);
+    }
+
+    .metric-val.good { color: var(--good); }
+    .metric-val.bad { color: var(--bad); }
+    .metric-val.warn { color: var(--warn); }
+
+    .rule-badge {
+      display: inline-block;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-inline-end: 6px;
+    }
+
+    .step-list {
+      margin: 10px 0;
+      padding-inline-start: 22px;
+    }
+
+    .step-list li {
+      margin: 6px 0;
+      color: var(--ink-2);
+    }
+
+    .step-list li strong {
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- ==================== HEADER ==================== -->
+    <header class="top">
+      <div class="kicker">COMPUTER ARCHITECTURE · MODULE 08</div>
+      <h1>Dependences, Hazards &amp; Structural Hazard Design</h1>
+      <p>
+        شرح عملي وتفاعلي للـ 4 سلايدات الأساسيين في الـ Pipeline Architecture: الفرق الجوهري بين الـ Dependence والـ Hazard،
+        تصادم الـ Memory في مثال <code>Ld</code>، حلول تجنب الـ Structural Hazards (الـ Resource Replication مقابل Pipelining the Resource)،
+        والـ 3 قواعد الذهبية اللي بتفسّر ليه الـ ALU Instructions بتعدي على مرحلة <code>M</code> رغم إنها فاضية!
+      </p>
+      <nav class="toc" aria-label="Module Navigation">
+        <a href="#dependences-hazards">1 · Dependences vs. Hazards</a>
+        <a href="#structural-example">2 · Ld Structural Example</a>
+        <a href="#avoiding-structural">3 · Replication vs. Pipelining</a>
+        <a href="#design-rules">4 · 3 Golden Design Rules</a>
+        <a href="#alu-m-stage">5 · Why ALU Enters M Stage</a>
+        <a href="#quiz">6 · Self-Check Quiz</a>
+      </nav>
+    </header>
+
+    <!-- ==================== SECTION 1 ==================== -->
+    <section class="card" id="dependences-hazards">
+      <h2>1 · Dependences vs. Hazards — الفرق الجوهري بين الـ Dependence والـ Hazard</h2>
+      <p class="sub">
+        أكبر غلطة بيقع فيها الطلبة والـ Junior Engineers هي إنهم بيخلطوا بين الـ <code>Dependence</code> والـ <code>Hazard</code>.
+        تعالى نفصل بينهم بشكل قاطع من أول لحظة.
+      </p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE 1 · SOURCE</span>
+        <strong>Dependences and hazards</strong>
+        <ul>
+          <li><strong>Dependence:</strong> when instructions in the program are dependent: (1) they use the same hardware (<em>structural</em>), (2) they use the same data storage (<em>data</em>), (3) one instruction indicates whether the other one is executed or not (<em>control</em>).</li>
+          <li><strong>Hazard:</strong> two dependent instructions are in the pipeline together.</li>
+          <li><em>"For structural and data hazards we may stall the following instructions. For control hazards we flush the pipeline."</em></li>
+        </ul>
+      </div>
+
+      <p>
+        خلينا نبدأ بالـ <strong>Big Picture</strong>: لما بتكتب Program عادي، بيكون فيه علاقات اعتمادية بين الـ Instructions وبعضها — دي اسمها <code>Dependence</code>.
+        يعني: <b class="en-def">A static relationship between instructions in the program (via shared hardware, shared data storage, or control flow)</b>.
+        العلاقة دي موجودة في الكود نفسه حتى لو شغّلت الـ Program على Single-Cycle CPU مفيهوش Pipeline أصلاً!
+      </p>
+
+      <p>
+        إنما إمتى العلاقة دي تتحوّل لمشكلة حقيقية اسمها <code>Hazard</code>؟ فقط لما نشغّل Pipeline ويكون فيه <strong>Overlap</strong> بين الاتنين!
+        يعني: <b class="en-def">Two dependent instructions are in the pipeline at the same time</b>.
+        الـ Hazard هو حالة ديناميكية (Dynamic) مرتبطة بتصميم الـ Pipeline وتوقيت دخول الـ Instructions.
+      </p>
+
+      <div class="note">
+        <strong>مثال رقمي سريع:</strong> تخيل عندك <code>ADD x1, x2, x3</code> وبعدها بـ <strong>10 Instructions</strong> مستقلين جه <code>SUB x4, x1, x5</code>.
+        هل فيه <code>Data Dependence</code> على Register <code>x1</code>؟ <strong>أيوة 100%!</strong> لأن <code>SUB</code> بيعتمد على القيمة اللي <code>ADD</code> حسبها.
+        طب هل فيه <code>Data Hazard</code> في 5-Stage Pipeline؟ <strong>لأ!</strong> لأن <code>ADD</code> خلصت <code>WB</code> وطلعت برة الـ Pipeline قبل ما <code>SUB</code> تدخل <code>IF</code> أصلاً.
+      </div>
+
+      <p>
+        <strong>تشبيه من الواقع (Real-World Analogy):</strong> تخيل اتنين مهندسين في معمل واحد محتاجين يستخدموا نفس الـ Oscilloscope (ده <code>Structural Dependence</code>).
+        لو المهندس الأول استخدمه 10 الصبح والتاني جه 2 الضهر، مفيش أي مشكلة! المشكلة (الـ <code>Hazard</code>) تحصل بس لو الاتنين دخلوا المعمل في نفس الوقت ومحتاجين الجهاز في نفس اللحظة.
+      </p>
+
+      <h3>الأنواع الـ 3 للـ Dependences &amp; Hazards ورد فعل الـ Hardware</h3>
+      <div class="grid-3">
+        <div class="info-card">
+          <span class="tag-pill stall">ACTION: STALL</span>
+          <h4>1. Structural</h4>
+          <p>
+            اتنين Instructions محتاجين <strong>نفس الـ Hardware Resource</strong> في نفس الـ Cycle (زي Unified Memory أو Register File Write Port واحد).
+            الحل الفوري: نعمل <code>Stall</code> للـ Instruction التانية (نأجلها Cycle).
+          </p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill stall">ACTION: STALL</span>
+          <h4>2. Data</h4>
+          <p>
+            اتنين Instructions بيتعاملوا مع <strong>نفس الـ Data Storage</strong> (نفس Register زي <code>x1</code> أو نفس Memory Address)، والتانية محتاجة القيمة قبل ما الأولى تكتبها.
+            الحل الفوري: نعمل <code>Stall</code> (أو <code>Forwarding</code> لو متاح).
+          </p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill flush">ACTION: FLUSH</span>
+          <h4>3. Control</h4>
+          <p>
+            Instruction (زي <code>BEQ</code> أو <code>BNE</code>) بتحدد هل الـ Instruction اللي بعدها <strong>هتتنفذ أصلاً ولا لأ</strong>.
+            لو الـ Pipeline دخل Instructions من الـ Wrong Path، مينفعش نعملها Stall — لازم نعمل <code>Flush</code> ونمسحها!
+          </p>
+        </div>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-title">Important: ليه Structural &amp; Data بنعملهم Stall، إنما Control بنعمله Flush؟</div>
+        الفرق جوهري جداً: في الـ <code>Structural</code> والـ <code>Data</code> Hazard، الـ Instruction اللي بعدها هي Instruction <strong>صحيحة ومطلوب تنفيذها</strong>، بس جت بدري شوية قبل ما الـ Resource يفضى أو الـ Data تجهز، فبنوقفها شوية (<code>Stall</code>) ونكملها بعدين.
+        أما في الـ <code>Control Hazard</code> (لما الـ Branch يطلع Taken)، فالـ Instructions اللي اتعملها Fetch ورا الـ Branch <strong>مكنش المفروض تتنفذ أصلاً</strong>! لو عملتلها Stall هتتنفذ بالغلط وتبوظ الـ Architectural State — عشان كده لازم نحولها لـ <code>NOP</code> ونمسحها تماماً (<code>Flush the Pipeline</code>) ونوجه الـ <code>PC</code> للـ Target Address الصح.
+      </div>
+
+      <!-- FIGURE 1 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 285" role="img" aria-label="Dependence vs Hazard and Stall vs Flush comparison diagram">
+            <!-- Panel 1: Static Dependence -->
+            <rect x="12" y="14" width="348" height="156" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+            <text x="26" y="36" font-size="13" font-weight="700" fill="var(--accent)">STATIC: Dependence (Program Property)</text>
+            <text x="26" y="52" font-size="11" fill="var(--muted)">Exists in code even without a Pipeline</text>
+
+            <rect x="28" y="66" width="142" height="32" rx="6" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="99" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Inst A (Older)</text>
+
+            <rect x="28" y="122" width="142" height="32" rx="6" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.4" />
+            <text x="99" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Inst B (Younger)</text>
+
+            <line x1="99" y1="98" x2="99" y2="117" stroke="var(--ink)" stroke-width="1.6" />
+            <polygon points="94,114 104,114 99,122" fill="var(--ink)" />
+
+            <!-- 3 reasons box -->
+            <rect x="186" y="66" width="160" height="88" rx="6" fill="var(--bg)" stroke="var(--line)" stroke-width="1" />
+            <text x="196" y="85" font-size="11" font-weight="700" fill="var(--ink)">3 Root Causes:</text>
+            <text x="196" y="104" font-size="10.8" fill="var(--c2)">1. Same Hardware (Structural)</text>
+            <text x="196" y="122" font-size="10.8" fill="var(--c1)">2. Same Storage (Data)</text>
+            <text x="196" y="140" font-size="10.8" fill="var(--c5)">3. Exec Decision (Control)</text>
+
+            <!-- Arrow from Panel 1 to Panel 2 -->
+            <line x1="364" y1="92" x2="394" y2="92" stroke="var(--accent)" stroke-width="2" />
+            <polygon points="391,87 400,92 391,97" fill="var(--accent)" />
+            <text x="380" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">Overlap?</text>
+
+            <!-- Panel 2: Dynamic Hazard -->
+            <rect x="404" y="14" width="344" height="156" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+            <text x="418" y="36" font-size="13" font-weight="700" fill="var(--bad)">DYNAMIC: Hazard (In-Pipeline Overlap)</text>
+            <text x="418" y="52" font-size="11" fill="var(--muted)">Only when Inst A &amp; Inst B overlap inside Pipeline</text>
+
+            <!-- Mini 5-stage overlap -->
+            <text x="418" y="82" font-size="11" font-weight="700" fill="var(--ink)">Inst A:</text>
+            <rect x="466" y="68" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c1)" />
+            <text x="487" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c1)">IF</text>
+            <rect x="512" y="68" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" />
+            <text x="533" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4)">ID</text>
+            <rect x="558" y="68" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" />
+            <text x="579" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">EX</text>
+            <rect x="604" y="68" width="42" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="625" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">M</text>
+            <rect x="650" y="68" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c3)" />
+            <text x="671" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c3)">WB</text>
+
+            <text x="418" y="122" font-size="11" font-weight="700" fill="var(--ink)">Inst B:</text>
+            <rect x="604" y="108" width="42" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="625" y="123" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">IF</text>
+            <rect x="650" y="108" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" />
+            <text x="671" y="123" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4)">ID</text>
+            <rect x="696" y="108" width="42" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" />
+            <text x="717" y="123" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">EX</text>
+
+            <!-- Vertical overlap highlight -->
+            <rect x="599" y="63" width="52" height="72" rx="6" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="625" y="152" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">Overlap Window → HAZARD!</text>
+
+            <!-- Bottom Response Map -->
+            <rect x="12" y="186" width="736" height="86" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+            <text x="26" y="207" font-size="12.5" font-weight="700" fill="var(--ink)">Hardware Recovery Response:</text>
+
+            <rect x="26" y="218" width="346" height="42" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.3" />
+            <text x="40" y="236" font-size="12" font-weight="700" fill="var(--warn)">Structural &amp; Data Hazards → STALL</text>
+            <text x="40" y="252" font-size="10.5" fill="var(--ink-2)">Freeze younger instruction (insert bubble) &amp; resume later</text>
+
+            <rect x="388" y="218" width="346" height="42" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.3" />
+            <text x="402" y="236" font-size="12" font-weight="700" fill="var(--bad)">Control Hazards → FLUSH</text>
+            <text x="402" y="252" font-size="10.5" fill="var(--ink-2)">Kill wrong-path instructions (turn into NOP) &amp; reload PC</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 1</span>
+          Dependence vs. Hazard &amp; Hardware Response Map — الـ Dependence صفة ثابتة في البرنامج، إنما الـ Hazard بيحصل بس وقت الـ Overlap جوه الـ Pipeline، وساعتها الـ Hardware يختار <code>Stall</code> أو <code>Flush</code>.
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 1 -->
+      <div class="lab-panel" id="lab-dep-hazard">
+        <div class="lab-header">
+          <h3>Interactive Lab 1: Dependence vs. Hazard Overlap Explorer</h3>
+          <span class="lab-badge">5-STAGE PIPELINE</span>
+        </div>
+        <p class="sub">
+          اختار نوع الـ Dependence وحرّك الـ Slider عشان تغير المسافة (<code>gap</code> = عدد الـ Independent Instructions بين <code>Inst A</code> و<code>Inst B</code>).
+          لاحظ إزاي الـ Dependence دايماً موجودة، لكن الـ Hazard بيظهر ويختفي حسب الـ Overlap!
+        </p>
+
+        <div class="btn-row" id="lab1-type-btns">
+          <button type="button" class="btn active" data-type="structural">Structural (Unified Mem: Ld → Inst B)</button>
+          <button type="button" class="btn" data-type="data">Data RAW (ADD x1 → SUB x1, no Fwd)</button>
+          <button type="button" class="btn" data-type="control">Control (Taken BEQ → Seq Inst B)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="lab1-gap">Instruction Distance (<code>gap</code> between Inst A &amp; Inst B)</label>
+              <span class="slider-value" id="lab1-gap-val">gap = 2 (Inst B is i+3)</span>
+            </div>
+            <input type="range" id="lab1-gap" min="0" max="4" step="1" value="2" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Dependence in Program?</div>
+            <div class="metric-val" id="lab1-m-dep">YES</div>
+            <div class="metric-sub">Static property</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">In Pipeline Together?</div>
+            <div class="metric-val" id="lab1-m-overlap">YES</div>
+            <div class="metric-sub" id="lab1-m-overlap-sub">Dynamic overlap</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Hazard Occurs?</div>
+            <div class="metric-val bad" id="lab1-m-hazard">YES</div>
+            <div class="metric-sub" id="lab1-m-hazard-sub">Conflict at CC4</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Hardware Action</div>
+            <div class="metric-val warn" id="lab1-m-action">STALL</div>
+            <div class="metric-sub" id="lab1-m-action-sub">Insert 1 bubble</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="pipe-grid" id="lab1-table" aria-label="Dependence vs Hazard overlap table"></table>
+        </div>
+
+        <div class="callout" id="lab1-explain"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>Dependence</code> علاقة ثابتة في البرنامج (<b class="en-def">Structural, Data, or Control</b>)، أما الـ <code>Hazard</code> فهو تداخل اتنين Dependent Instructions في نفس الوقت جوه الـ Pipeline (<b class="en-def">overlap in the pipeline</b>). حل الـ Structural والـ Data Hazards يكون بالـ <code>Stall</code>، بينما حل الـ Control Hazards يكون بالـ <code>Flush</code>.
+      </p>
+    </section>
+
+    <!-- ==================== SECTION 2 ==================== -->
+    <section class="card" id="structural-example">
+      <h2>2 · Structural Hazards in Action — مثال الـ Ld وتصادم الـ IF مع الـ M</h2>
+      <p class="sub">
+        تعالى نطبّق الكلام ده على المثال الكلاسيكي من Slide 2 بالظبط: 5 Instructions داخلين 5-Stage Pipeline فيه Unified Memory واحدة (Single Port).
+      </p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE 2 · SOURCE</span>
+        <strong>Structural hazards</strong> — Sequence: <code>Ld</code>, <code>i+1</code>, <code>i+2</code>, <code>i+3</code>, <code>i+4</code> across stages <code>IF, ID, EX, M, WB</code>.<br />
+        Cycle 4 conflict: <code>Ld</code> in <code>M</code> vs. <code>i+3</code> in <code>IF</code> → Transformed schedule inserts <code>stall</code> on <code>i+3</code> at Cycle 4.<br />
+        Explicit question on slide: <em>"(Do you see another solution?)"</em>
+      </div>
+
+      <h3>خطوة بخطوة: إيه اللي حصل في Cycle 4 بالظبط؟</h3>
+      <p>
+        افترض إن عندنا Memory واحدة بس شايلة الـ Instructions والـ Data مع بعض (Von Neumann Unified Memory) وبـ Port واحد فقط (تقدر تعمل Access واحد في الـ Clock Cycle).
+        خلينا نتتبع الخمس Instructions بتوع السلايد:
+      </p>
+      <ol class="step-list">
+        <li><strong>Cycle 1:</strong> الـ <code>Ld</code> بتدخل <code>IF</code> وتقرأ نفسها من الـ Memory. (Access واحد — تمام).</li>
+        <li><strong>Cycle 2:</strong> الـ <code>Ld</code> في <code>ID</code>، و<code>i+1</code> بتدخل <code>IF</code> تقرأ من الـ Memory. (Access واحد — تمام).</li>
+        <li><strong>Cycle 3:</strong> الـ <code>Ld</code> في <code>EX</code> (بتحسب الـ Address)، و<code>i+2</code> في <code>IF</code>. (Access واحد — تمام).</li>
+        <li><strong>Cycle 4 (لحظة التصادم!):</strong> الـ <code>Ld</code> دخلت مرحلة <code>M</code> ومحتاجة تقرأ الـ Data من الـ Memory، <strong>وفي نفس اللحظة بالظبط</strong> <code>i+3</code> عايزة تدخل <code>IF</code> وتقرأ نفسها من نفس الـ Memory! الـ Memory لها Port واحد بس → <strong>Memory Structural Hazard!</strong></li>
+      </ol>
+
+      <h3>حل السلايد الأول: Insert 1 <code>stall</code> (Pipeline Bubble)</h3>
+      <p>
+        بما إن <code>Ld</code> أقدم في الـ Program Order، الـ Hardware بيدي الأولوية لـ <code>Ld</code> عشان تكمل <code>M</code> في Cycle 4، ويوقف (<code>stall</code>) الـ Instruction <code>i+3</code> في Cycle 4.
+        النتيجة؟ <code>i+3</code> تبدأ <code>IF</code> في Cycle 5، و<code>i+4</code> تتزحزح هي كمان Cycle يمين وتبدأ <code>IF</code> في Cycle 6.
+        بدل ما الخمس Instructions يخلصوا في <strong>9 Cycles</strong> (المثالي)، خلصوا في <strong>10 Cycles</strong>!
+      </p>
+
+      <div class="formula-box">
+        <div class="formula-main">CPI_effective = CPI_ideal + (Freq_mem × Stall_cycles_per_mem)</div>
+        <ul class="var-list">
+          <li><code>CPI_effective</code> [cycles/instruction]: actual average Cycles Per Instruction with memory structural stalls.</li>
+          <li><code>CPI_ideal</code> [cycles/instruction]: ideal pipelined CPI = <code>1.0</code>.</li>
+          <li><code>Freq_mem</code> [fraction]: fraction of Load/Store instructions in the program (typically <code>0.25 – 0.35</code>).</li>
+          <li><code>Stall_cycles_per_mem</code> [cycles]: stall cycles inserted per memory instruction (= <code>1</code> cycle here).</li>
+        </ul>
+      </div>
+
+      <div class="note">
+        <strong>مثال رقمي على تأثير الـ Stall:</strong> في برامج حقيقية، حوالي <strong>30%</strong> من الـ Instructions عبارة عن <code>Ld</code> أو <code>St</code> (<code>Freq_mem = 0.30</code>).
+        لو كل واحدة بتعمل 1 Cycle Stall، يبقى:
+        <code>CPI_effective = 1.0 + (0.30 × 1) = 1.30</code>!
+        يعني خسرنا <strong>30% من الـ Performance</strong> بسبب Structural Hazard واحد بس!
+      </div>
+
+      <h3>إجابة سؤال السلايد: <em>"(Do you see another solution?)"</em></h3>
+      <p>
+        أيوة! بدل ما نخسر 30% من الـ Performance بالـ Stall كل شوية، المهندسين عندهم 3 حلول Hardware حقيقية بتلغي التصادم من جذوره:
+      </p>
+      <div class="grid-3">
+        <div class="info-card">
+          <span class="tag-pill rule">BEST &amp; STANDARD</span>
+          <h4>1. Split I-Cache &amp; D-Cache (Harvard)</h4>
+          <p>
+            نفصل الـ L1 Cache لاتنين: <code>L1 I-Cache</code> مخصص لمرحلة <code>IF</code>، و<code>L1 D-Cache</code> مخصص لمرحلة <code>M</code>.
+            كده في Cycle 4، <code>Ld</code> تقرأ من الـ D-Cache و<code>i+3</code> تقرأ من الـ I-Cache في نفس الـ Cycle بـ <strong>0 Stalls</strong>!
+          </p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill">HIGH AREA COST</span>
+          <h4>2. Dual-Ported Memory</h4>
+          <p>
+            نخلي الـ Memory واحدة زي ما هي لكن بـ <strong>2 Read Ports</strong> مستقلين.
+            الحل شغال، لكن الـ Dual-Port SRAM bitcell بياخد Area أكبر بـ ~1.5×–2× وبيبطّأ الـ Access Time.
+          </p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill">LOW-END CPUS</span>
+          <h4>3. Instruction Buffer / Prefetch Queue</h4>
+          <p>
+            نقرأ Block أعرض (مثلاً 4 Instructions مرة واحدة) في Queue صغير في الـ Cycles اللي مرحلة <code>M</code> مش شغالة فيها، ولما <code>Ld</code> تستخدم الـ Memory في Cycle 4، مرحلة <code>IF</code> تسحب <code>i+3</code> من الـ Buffer!
+          </p>
+        </div>
+      </div>
+
+      <!-- FIGURE 2 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 368" role="img" aria-label="Slide 2 structural hazard Ld vs i+3 before and after stall insertion">
+            <!-- Top Panel: Conflict Schedule -->
+            <text x="16" y="22" font-size="13" font-weight="700" fill="var(--bad)">Before (Naive Unified Memory): Cycle 4 Conflict between Ld (M) and i+3 (IF)</text>
+
+            <!-- Cycle headers (Top) -->
+            <g font-size="11" font-weight="700" fill="var(--muted)" text-anchor="middle">
+              <text x="48" y="42">Inst</text>
+              <text x="115" y="42">CC1</text>
+              <text x="177" y="42">CC2</text>
+              <text x="239" y="42">CC3</text>
+              <text x="301" y="42" fill="var(--bad)">CC4!</text>
+              <text x="363" y="42">CC5</text>
+              <text x="425" y="42">CC6</text>
+              <text x="487" y="42">CC7</text>
+              <text x="549" y="42">CC8</text>
+              <text x="611" y="42">CC9</text>
+              <text x="673" y="42">CC10</text>
+            </g>
+
+            <!-- Red highlight column on CC4 -->
+            <rect x="272" y="48" width="58" height="122" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" stroke-dasharray="4 3" />
+
+            <!-- Top Rows: Ld, i+1, i+2, i+3, i+4 -->
+            <g font-size="11" font-weight="700">
+              <!-- Ld -->
+              <text x="48" y="68" text-anchor="middle" fill="var(--ink)">Ld</text>
+              <rect x="90" y="53" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="115" y="67" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="152" y="53" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="177" y="67" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="214" y="53" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="239" y="67" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="276" y="53" width="50" height="20" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8" /><text x="301" y="67" text-anchor="middle" fill="var(--bad)">M</text>
+              <rect x="338" y="53" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="363" y="67" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+1 -->
+              <text x="48" y="92" text-anchor="middle" fill="var(--ink)">i+1</text>
+              <rect x="152" y="77" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="177" y="91" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="214" y="77" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="239" y="91" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="276" y="77" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="301" y="91" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="338" y="77" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="363" y="91" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="400" y="77" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="425" y="91" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+2 -->
+              <text x="48" y="116" text-anchor="middle" fill="var(--ink)">i+2</text>
+              <rect x="214" y="101" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="239" y="115" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="276" y="101" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="301" y="115" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="338" y="101" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="363" y="115" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="400" y="101" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="425" y="115" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="462" y="101" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="487" y="115" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+3 -->
+              <text x="48" y="140" text-anchor="middle" fill="var(--ink)">i+3</text>
+              <rect x="276" y="125" width="50" height="20" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8" /><text x="301" y="139" text-anchor="middle" fill="var(--bad)">IF</text>
+              <rect x="338" y="125" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="363" y="139" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="400" y="125" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="425" y="139" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="462" y="125" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="487" y="139" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="524" y="125" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="549" y="139" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+4 -->
+              <text x="48" y="164" text-anchor="middle" fill="var(--ink)">i+4</text>
+              <rect x="338" y="149" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="363" y="163" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="400" y="149" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="425" y="163" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="462" y="149" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="487" y="163" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="524" y="149" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="549" y="163" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="586" y="149" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="611" y="163" text-anchor="middle" fill="var(--c3)">WB</text>
+            </g>
+
+            <!-- Annotation Arrow -->
+            <text x="510" y="68" font-size="11" font-weight="700" fill="var(--bad)">← 2 Memory accesses in CC4!</text>
+            <line x1="301" y1="173" x2="301" y2="198" stroke="var(--accent)" stroke-width="2" />
+            <polygon points="296,195 306,195 301,203" fill="var(--accent)" />
+            <text x="314" y="191" font-size="11.5" font-weight="700" fill="var(--accent)">Hardware Solution: Insert 1 Stall on i+3 at CC4</text>
+
+            <!-- Bottom Panel: Transformed Schedule -->
+            <text x="16" y="218" font-size="13" font-weight="700" fill="var(--warn)">After (With Hardware Stall): i+3 &amp; i+4 shift right by 1 cycle → 10 Total Cycles</text>
+
+            <g font-size="11" font-weight="700">
+              <!-- Ld -->
+              <text x="48" y="246" text-anchor="middle" fill="var(--ink)">Ld</text>
+              <rect x="90" y="231" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="115" y="245" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="152" y="231" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="177" y="245" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="214" y="231" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="239" y="245" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="276" y="231" width="50" height="20" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" /><text x="301" y="245" text-anchor="middle" fill="var(--good)">M</text>
+              <rect x="338" y="231" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="363" y="245" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+1 -->
+              <text x="48" y="270" text-anchor="middle" fill="var(--ink)">i+1</text>
+              <rect x="152" y="255" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="177" y="269" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="214" y="255" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="239" y="269" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="276" y="255" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="301" y="269" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="338" y="255" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="363" y="269" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="400" y="255" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="425" y="269" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+2 -->
+              <text x="48" y="294" text-anchor="middle" fill="var(--ink)">i+2</text>
+              <rect x="214" y="279" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="239" y="293" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="276" y="279" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="301" y="293" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="338" y="279" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="363" y="293" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="400" y="279" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="425" y="293" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="462" y="279" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="487" y="293" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+3 with stall -->
+              <text x="48" y="318" text-anchor="middle" fill="var(--ink)">i+3</text>
+              <rect x="276" y="303" width="50" height="20" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="3 2" /><text x="301" y="317" text-anchor="middle" fill="var(--warn)">stall</text>
+              <rect x="338" y="303" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="363" y="317" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="400" y="303" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="425" y="317" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="462" y="303" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="487" y="317" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="524" y="303" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="549" y="317" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="586" y="303" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="611" y="317" text-anchor="middle" fill="var(--c3)">WB</text>
+
+              <!-- i+4 shifted right -->
+              <text x="48" y="342" text-anchor="middle" fill="var(--ink)">i+4</text>
+              <rect x="400" y="327" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c1)" /><text x="425" y="341" text-anchor="middle" fill="var(--c1)">IF</text>
+              <rect x="462" y="327" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c4)" /><text x="487" y="341" text-anchor="middle" fill="var(--c4)">ID</text>
+              <rect x="524" y="327" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c5)" /><text x="549" y="341" text-anchor="middle" fill="var(--c5)">EX</text>
+              <rect x="586" y="327" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c2)" /><text x="611" y="341" text-anchor="middle" fill="var(--c2)">M</text>
+              <rect x="648" y="327" width="50" height="20" rx="4" fill="var(--card)" stroke="var(--c3)" /><text x="673" y="341" text-anchor="middle" fill="var(--c3)">WB</text>
+            </g>
+
+            <!-- Cycle footer (Bottom) -->
+            <g font-size="10.5" fill="var(--muted)" text-anchor="middle">
+              <text x="115" y="362">CC1</text>
+              <text x="177" y="362">CC2</text>
+              <text x="239" y="362">CC3</text>
+              <text x="301" y="362" fill="var(--warn)" font-weight="700">CC4</text>
+              <text x="363" y="362">CC5</text>
+              <text x="425" y="362">CC6</text>
+              <text x="487" y="362">CC7</text>
+              <text x="549" y="362">CC8</text>
+              <text x="611" y="362">CC9</text>
+              <text x="673" y="362" fill="var(--ink)" font-weight="700">CC10</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 2</span>
+          Slide 2 Space-Time Grids (Before vs. After Stall) — في الجدول اللي فوق، <code>Ld</code> (مرحلة <code>M</code>) و<code>i+3</code> (مرحلة <code>IF</code>) بيتصادموا على الـ Unified Memory في Cycle 4. في الجدول اللي تحت، حقن <code>stall</code> واحد زحزح <code>i+3</code> و<code>i+4</code> Cycle كاملة.
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 2 -->
+      <div class="lab-panel" id="lab-struct-slide">
+        <div class="lab-header">
+          <h3>Interactive Lab 2: Slide 2 Memory Structural Hazard Simulator</h3>
+          <span class="lab-badge">Ld · i+1 · i+2 · i+3 · i+4</span>
+        </div>
+        <p class="sub">
+          جرّب الـ 3 Architectures على نفس الـ 5 Instructions بتوع السلايد وقارن بين الـ Conflict، والـ Stall، والـ Harvard Split Cache!
+        </p>
+
+        <div class="btn-row" id="lab2-mode-btns">
+          <button type="button" class="btn active" data-mode="naive">1. Naive Unified Memory (Cycle 4 Conflict!)</button>
+          <button type="button" class="btn" data-mode="stall">2. Unified Memory + Hardware Stall (Slide Solution)</button>
+          <button type="button" class="btn" data-mode="harvard">3. Split I-Cache &amp; D-Cache (Harvard — Zero Stall!)</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Total Cycles (5 Instrs)</div>
+            <div class="metric-val" id="lab2-m-cycles">INVALID</div>
+            <div class="metric-sub" id="lab2-m-cycles-sub">Conflict at CC4</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Stall Cycles</div>
+            <div class="metric-val" id="lab2-m-stalls">0 (Broken)</div>
+            <div class="metric-sub" id="lab2-m-stalls-sub">Hardware hazard</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Effective CPI (30% Mem)</div>
+            <div class="metric-val" id="lab2-m-cpi">N/A</div>
+            <div class="metric-sub" id="lab2-m-cpi-sub">Steady-state estimate</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Hardware Cost</div>
+            <div class="metric-val" id="lab2-m-hw">1 Port</div>
+            <div class="metric-sub" id="lab2-m-hw-sub">Single Unified Memory</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="pipe-grid" id="lab2-table" aria-label="Slide 2 structural hazard space-time table"></table>
+        </div>
+
+        <div class="callout" id="lab2-explain"></div>
+      </div>
+
+      <p class="takeaway">
+        في Unified Memory بـ Port واحد، أي <code>Ld</code> في مرحلة <code>M</code> بيخبط مع <code>i+3</code> في مرحلة <code>IF</code> عند Cycle 4. الحل الأرخص هو <code>Stall</code> (بيكلف Performance)، والحل الأفضل هو <code>Split I-Cache &amp; D-Cache</code> (Harvard Architecture) اللي بيلغي الـ Structural Hazard تماماً!
+      </p>
+    </section>
+
+    <!-- ==================== SECTION 3 ==================== -->
+    <section class="card" id="avoiding-structural">
+      <h2>3 · Avoiding Structural Hazards — حلّين هندسيين: Resource Replication vs. Pipelining the Resource</h2>
+      <p class="sub">
+        بدل ما نعمل <code>Stall</code> كل ما يحصل Structural Hazard، إزاي نصمّم الـ Hardware بحيث الـ Hazard ميحصلش من الأساس؟ Slide 3 بتعرض الحلّين الهندسيين الكبار.
+      </p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE 3 · SOURCE</span>
+        <strong>Avoiding structural hazards</strong>
+        <ul>
+          <li><strong>Option 1: The replication of the resource</strong> — gives a good performance, but increases the area and may have some timing overheads. Good for cheap resources or highly contended ones (such as caches). <em>Harvard versus von Neumann architecture.</em></li>
+          <li><strong>Option 2: The use of a pipeline in the contended resource</strong> — gives a good performance with a small area, but is sometimes complicated to implement (example: <em>RAM</em>).</li>
+        </ul>
+      </div>
+
+      <div class="grid-2">
+        <div class="info-card">
+          <span class="tag-pill rule">OPTION 1 · REPLICATION</span>
+          <h4>The Replication of the Resource — تكرار الـ Hardware</h4>
+          <p>
+            يعني: <b class="en-def">Duplicate the contended hardware unit so two instructions can use separate copies in the same cycle</b>.
+          </p>
+          <ul class="step-list">
+            <li><strong>Performance:</strong> ممتاز! بيلغي الـ Stalls تماماً ويوصلنا لـ <code>CPI ≈ 1.0</code>.</li>
+            <li><strong>Trade-offs:</strong> بيزوّد الـ <strong>Silicon Area</strong> (وPower)، وممكن يضيف <strong>Timing Overheads</strong> (بسبب Muxing إضافي، routing أطول، أو الحاجة لـ Coherence بين نسختين زي حالة Self-Modifying Code بين <code>I-Cache</code> و<code>D-Cache</code>).</li>
+            <li><strong>إمتى نختاره؟</strong> في حالتين بالظبط: (1) Resource رخيص جداً زي إضافة Adder صغير خاص بـ <code>PC + 4</code> بدل ما نستخدم الـ Main ALU، أو (2) Resource عليه ضغط رهيب (Highly Contended) زي الـ <code>L1 Cache</code>!</li>
+          </ul>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill rule">OPTION 2 · PIPELINING THE RESOURCE</span>
+          <h4>Pipelining the Contended Resource — تقسيم الـ Unit لمراحل</h4>
+          <p>
+            يعني: <b class="en-def">Split a multi-cycle unit internally into pipeline sub-stages so a new operation can enter every cycle</b>.
+          </p>
+          <ul class="step-list">
+            <li><strong>Performance &amp; Area:</strong> بيدي نفس الـ Throughput العالي (<code>1 op/cycle</code>) بس بـ <strong>Small Area</strong> — لأننا مش بنكرر الـ Unit كلها، إحنا بس بنضيف Pipeline Registers خفيفة بين المراحل الداخلية!</li>
+            <li><strong>Trade-offs:</strong> ساعات بيكون معقّد جداً أو شبه مستحيل تنفيذه — وأشهر مثال ذكرته السلايد هو الـ <strong><code>RAM</code></strong>!</li>
+            <li><strong>ليه الـ RAM صعب يتعمله Pipeline؟</strong> لأن Single SRAM Bank فيه Shared Wordlines وBitlines وSense Amplifiers وPrecharge phase — مينفعش تقسّم الـ Array نفسه بسهولة لـ 4 sub-stages مستقلة من غير Multi-Banking أو Replication.</li>
+            <li><strong>إمتى نختاره؟</strong> مثالي للـ Divisible Multi-Cycle Computational Units زي 4-cycle <code>FP Multiplier</code> أو <code>FP Adder</code>!</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Harvard vs. von Neumann in Modern CPUs (Modified Harvard Architecture)</div>
+        في الـ <strong>von Neumann Architecture</strong> الكلاسيكية، فيه Memory واحدة للـ Instructions والـ Data (بسيطة، لكن بتعمل الـ Structural Hazard اللي شفناه في Cycle 4).
+        في الـ <strong>Harvard Architecture</strong>، مسار الـ Instructions مفصول تماماً عن مسار الـ Data.
+        طب الـ Real CPUs النهاردة (زي Intel وAMD وARM) بتستخدم أنهي؟ بتستخدم <strong>Modified Harvard</strong>: جوه الـ Core على مستوى <code>L1</code> بتعمل <strong>Replication</strong> (<code>L1 I-Cache</code> + <code>L1 D-Cache</code>) عشان تلغي الـ Structural Hazard بتاع كل Cycle، وبرة عند <code>L2 / L3 / Main DRAM</code> بترجع <strong>Unified (von Neumann)</strong> عشان توفر الـ Silicon Area والتعقيد وتستغل الـ Capacity بكفاءة!
+      </div>
+
+      <!-- FIGURE 3 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 280" role="img" aria-label="Avoiding structural hazards: Resource Replication (Harvard) vs Pipelining the Resource (FP Multiplier)">
+            <!-- Left Panel: Option 1 Replication -->
+            <rect x="10" y="12" width="360" height="256" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+            <text x="24" y="34" font-size="12.5" font-weight="700" fill="var(--accent)">Option 1: Resource Replication (Harvard L1)</text>
+            <text x="24" y="50" font-size="10.5" fill="var(--muted)">2 separate copies → parallel access, +Area / +Mux timing</text>
+
+            <!-- IF -> I-Cache -->
+            <rect x="26" y="72" width="76" height="34" rx="6" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="64" y="93" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">IF (i+3)</text>
+            <line x1="102" y1="89" x2="146" y2="89" stroke="var(--c1)" stroke-width="1.8" />
+            <polygon points="143,84 152,89 143,94" fill="var(--c1)" />
+            <rect x="154" y="68" width="110" height="42" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="209" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">L1 I-Cache</text>
+            <text x="209" y="101" text-anchor="middle" font-size="9.8" fill="var(--muted)">Read-only Insts</text>
+
+            <!-- M -> D-Cache -->
+            <rect x="26" y="138" width="76" height="34" rx="6" fill="var(--bg)" stroke="var(--c2)" stroke-width="1.5" />
+            <text x="64" y="159" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c2)">M (Ld)</text>
+            <line x1="102" y1="155" x2="146" y2="155" stroke="var(--c2)" stroke-width="1.8" />
+            <polygon points="143,150 152,155 143,160" fill="var(--c2)" />
+            <rect x="154" y="134" width="110" height="42" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="209" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">L1 D-Cache</text>
+            <text x="209" y="167" text-anchor="middle" font-size="9.8" fill="var(--muted)">Load/Store Data</text>
+
+            <!-- Unified L2 / RAM -->
+            <line x1="264" y1="89" x2="294" y2="122" stroke="var(--muted)" stroke-width="1.3" />
+            <line x1="264" y1="155" x2="294" y2="122" stroke="var(--muted)" stroke-width="1.3" />
+            <rect x="294" y="92" width="62" height="60" rx="6" fill="var(--bg)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="325" y="117" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Unified</text>
+            <text x="325" y="132" text-anchor="middle" font-size="10" fill="var(--muted)">L2 / RAM</text>
+
+            <!-- Summary pill Left -->
+            <rect x="24" y="198" width="332" height="54" rx="6" fill="var(--bg)" stroke="var(--line)" />
+            <text x="36" y="217" font-size="11" font-weight="700" fill="var(--good)">+ Zero stalls in CC4 (both ports active)</text>
+            <text x="36" y="233" font-size="10.5" fill="var(--warn)">- Higher Silicon Area &amp; Routing/Mux overhead</text>
+            <text x="36" y="247" font-size="10.2" fill="var(--muted)">Best for: L1 Caches, PC+4 Adder (cheap/contended)</text>
+
+            <!-- Right Panel: Option 2 Pipelining the Resource -->
+            <rect x="386" y="12" width="364" height="256" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+            <text x="400" y="34" font-size="12.5" font-weight="700" fill="var(--accent)">Option 2: Pipelining a 4-Cycle Resource</text>
+            <text x="400" y="50" font-size="10.5" fill="var(--muted)">e.g. FP Multiplier → small area overhead, 1 op/cycle</text>
+
+            <!-- Unpipelined row -->
+            <text x="400" y="75" font-size="10.5" font-weight="700" fill="var(--bad)">Unpipelined (Throughput = 1 op / 4 cycles):</text>
+            <rect x="400" y="82" width="232" height="26" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.3" />
+            <text x="516" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">FP Mult Monolithic (Busy 4 Cycles!)</text>
+            <text x="642" y="99" font-size="10.5" font-weight="700" fill="var(--bad)">→ 3 Stalls!</text>
+
+            <!-- Pipelined row -->
+            <text x="400" y="132" font-size="10.5" font-weight="700" fill="var(--good)">Pipelined (Throughput = 1 op / 1 cycle):</text>
+            <rect x="400" y="140" width="68" height="30" rx="5" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="434" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c1)">S1: Unpack</text>
+            <rect x="472" y="137" width="8" height="36" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" />
+
+            <rect x="484" y="140" width="68" height="30" rx="5" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.4" />
+            <text x="518" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4)">S2: Mult</text>
+            <rect x="556" y="137" width="8" height="36" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" />
+
+            <rect x="568" y="140" width="68" height="30" rx="5" fill="var(--bg)" stroke="var(--c5)" stroke-width="1.4" />
+            <text x="602" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">S3: Norm</text>
+            <rect x="640" y="137" width="8" height="36" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" />
+
+            <rect x="652" y="140" width="68" height="30" rx="5" fill="var(--bg)" stroke="var(--c3)" stroke-width="1.4" />
+            <text x="686" y="159" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c3)">S4: Round</text>
+
+            <text x="560" y="186" text-anchor="middle" font-size="9.8" fill="var(--accent)">▲ Thin Pipeline Registers (small area) ▲</text>
+
+            <!-- Summary pill Right -->
+            <rect x="400" y="198" width="336" height="54" rx="6" fill="var(--bg)" stroke="var(--line)" />
+            <text x="412" y="217" font-size="11" font-weight="700" fill="var(--good)">+ High Throughput (1 op/cyc) with Small Area</text>
+            <text x="412" y="233" font-size="10.5" fill="var(--bad)">- Complicated on indivisible structures (e.g. RAM!)</text>
+            <text x="412" y="247" font-size="10.2" fill="var(--muted)">Best for: FP Multiplier, FP Adder, Vector ALU</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 3</span>
+          Resource Replication vs. Pipelining the Contended Resource — الـ Replication بيكرر الـ Unit (ممتاز للـ L1 Caches)، بينما الـ Pipelining بيقسّم الـ Unit بـ Registers خفيفة (ممتاز للـ FP Multiplier، لكنه معقد على الـ RAM).
+        </figcaption>
+      </figure>
+
+      <h3>جدول المقارنة الهندسية: Stall vs. Replication vs. Pipelining the Resource</h3>
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Performance / Throughput</th>
+              <th>Silicon Area</th>
+              <th>Timing &amp; Complexity</th>
+              <th>Best Use Case</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Hardware Stall</strong></td>
+              <td>منخفضة (بتخسر <code>CPI</code> كل ما الـ Hazard يحصل)</td>
+              <td>أقل Area ممكنة (مجرد Stall Control Logic)</td>
+              <td>بسيط جداً في الـ RTL</td>
+              <td>Rare events (زي <code>DIV</code> اللي بيظهر قليل جداً في الكود)</td>
+            </tr>
+            <tr>
+              <td><strong>Resource Replication</strong></td>
+              <td>عالية جداً (<code>0 Stalls</code>)</td>
+              <td>عالية (تكرار كامل للـ Unit أو Ports إضافية)</td>
+              <td>ممكن يزود Timing/Mux أو Coherence Overhead</td>
+              <td>Cheap units (<code>PC+4</code> Adder) أو Highly Contended (<code>L1 I/D-Cache</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Pipelining the Resource</strong></td>
+              <td>عالية (<code>1 op/cycle</code> في الـ Steady State)</td>
+              <td>صغيرة (Pipeline Registers فقط)</td>
+              <td>صعب أو مستحيل لو الـ Unit غير قابل للتقسيم (زي Single-Bank <code>RAM</code>)</td>
+              <td>Divisible Multi-Cycle Units (<code>FP Multiplier</code>, <code>FP Adder</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">
+        لتجنب الـ Structural Hazards من غير Stalls، قدامك حلّين: <code>Resource Replication</code> (<b class="en-def">good performance, higher area, best for cheap or heavily contended units like Split L1 Caches</b>) أو <code>Pipelining the Resource</code> (<b class="en-def">good performance with small area, great for FP units, hard for RAM</b>).
+      </p>
+    </section>
+
+    <!-- ==================== SECTION 4 ==================== -->
+    <section class="card" id="design-rules">
+      <h2>4 · Design to Minimize Structural Hazards — الـ 3 قواعد الذهبية لتصميم الـ Pipeline</h2>
+      <p class="sub">
+        بدل ما نعالج الـ Structural Hazards بعد ما تظهر، إزاي نصمّم الـ ISA والـ Pipeline Datapath من اليوم الأول بحيث نقلل احتمالية الـ Structural Hazards للصفر؟
+      </p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE 4 · SOURCE</span>
+        <strong>Design to minimize structural hazards — "A better design might help":</strong>
+        <ul>
+          <li><strong>Rule 1:</strong> Each instruction uses a given resource <strong>only once</strong>.</li>
+          <li><strong>Rule 2:</strong> Each instruction uses a given resource <strong>for one cycle</strong>.</li>
+          <li><strong>Rule 3:</strong> All instructions use a given resource <strong>in the same stage</strong>.</li>
+        </ul>
+      </div>
+
+      <p>
+        الـ 3 قواعد دول مش مجرد حفظ — دول معادلة رياضية مضمونة (Pigeonhole Guarantee) بتخلي أي Resource في الـ Pipeline يستحيل يحصل عليه تصادم!
+        تعالى نشوف كل قاعدة معناها إيه وإيه اللي بيبوظ لو كسرناها:
+      </p>
+
+      <div class="grid-3">
+        <div class="info-card">
+          <span class="tag-pill rule">RULE 1</span>
+          <h4>Use a Resource ONLY ONCE</h4>
+          <p>
+            كل Instruction تستخدم أي Hardware Resource <strong>مرة واحدة بس</strong> طول رحلتها في الـ Pipeline.
+            <br /><br />
+            <strong>لو كسرناها:</strong> الـ <code>Ld</code> في Unified Memory بتستخدم الـ Memory مرتين (مرة في <code>IF</code> ومرة في <code>M</code>)، فبتخبط في <code>i+3</code> عند Cycle 4!
+          </p>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill rule">RULE 2</span>
+          <h4>Use a Resource FOR ONE CYCLE</h4>
+          <p>
+            كل Instruction تحجز الـ Resource لمدة <strong>1 Clock Cycle فقط</strong> وبعدها تسيبه فاضي للي وراها.
+            <br /><br />
+            <strong>لو كسرناها:</strong> لو <code>DIV</code> قعد 6 Cycles في Unpipelined Divider، أي <code>DIV</code> تانية وراه هتتزنق وتعمل Stalls!
+          </p>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill rule">RULE 3</span>
+          <h4>Use It IN THE SAME STAGE</h4>
+          <p>
+            كل أنواع الـ Instructions تستخدم الـ Resource في <strong>نفس رقم الـ Stage بالظبط</strong>.
+            <br /><br />
+            <strong>لو كسرناها:</strong> لو الـ <code>ALU</code> كتبت في Register File في Stage 4، بينما الـ <code>Ld</code> بتكتب في Stage 5 → الاتنين يخبطوا في Cycle 5!
+          </p>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div class="formula-main">Cycle_use(Inst_k, R) = k + s - 1   (Unique for every k!)</div>
+        <ul class="var-list">
+          <li><code>k</code> [integer]: launch cycle of Instruction <code>k</code> (since at most 1 instruction enters IF per cycle, every instruction has a distinct <code>k</code>).</li>
+          <li><code>s</code> [stage index]: fixed stage number where ALL instructions use resource <code>R</code> (Rule 3).</li>
+          <li>Because each instruction uses <code>R</code> only once (Rule 1) for 1 cycle (Rule 2) at stage <code>s</code> (Rule 3), <code>k₁ ≠ k₂ ⇒ k₁ + s - 1 ≠ k₂ + s - 1</code> → <strong>0 Structural Hazards mathematically guaranteed!</strong></li>
+        </ul>
+      </div>
+
+      <!-- FIGURE 4 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 300" role="img" aria-label="Three golden pipeline design rules: Pass vs Violation diagrams">
+            <!-- Header labels -->
+            <text x="185" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--good)">FOLLOW RULE (Zero Structural Hazard)</text>
+            <text x="570" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--bad)">VIOLATE RULE (Structural Collision!)</text>
+
+            <!-- ROW 1: Rule 1 -->
+            <rect x="10" y="30" width="740" height="80" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <rect x="20" y="40" width="72" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="56" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">RULE 1</text>
+            <text x="102" y="55" font-size="11.5" font-weight="700" fill="var(--ink)">Each instruction uses a resource ONLY ONCE</text>
+
+            <!-- Pass R1 -->
+            <rect x="20" y="70" width="102" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="71" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">IF → I-Cache (1×)</text>
+            <rect x="134" y="70" width="106" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="187" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">M → D-Cache (1×)</text>
+            <text x="252" y="88" font-size="10.5" font-weight="700" fill="var(--good)">✓ Separate!</text>
+
+            <!-- Divider -->
+            <line x1="382" y1="38" x2="382" y2="102" stroke="var(--line)" stroke-dasharray="3 3" />
+
+            <!-- Violation R1 -->
+            <rect x="398" y="70" width="166" height="28" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="481" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">Unified Mem used in IF &amp; M (2×)</text>
+            <text x="576" y="88" font-size="10.5" font-weight="700" fill="var(--bad)">✗ Ld(M) hits i+3(IF)!</text>
+
+            <!-- ROW 2: Rule 2 -->
+            <rect x="10" y="118" width="740" height="80" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <rect x="20" y="128" width="72" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="56" y="143" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">RULE 2</text>
+            <text x="102" y="143" font-size="11.5" font-weight="700" fill="var(--ink)">Each instruction uses a resource FOR ONE CYCLE</text>
+
+            <!-- Pass R2 -->
+            <rect x="20" y="158" width="76" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="58" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">I1: EX (1c)</text>
+            <rect x="104" y="158" width="76" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="142" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">I2: EX (1c)</text>
+            <rect x="188" y="158" width="76" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="226" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">I3: EX (1c)</text>
+            <text x="274" y="176" font-size="10.5" font-weight="700" fill="var(--good)">✓ 1 IPC</text>
+
+            <line x1="382" y1="126" x2="382" y2="190" stroke="var(--line)" stroke-dasharray="3 3" />
+
+            <!-- Violation R2 -->
+            <rect x="398" y="158" width="160" height="28" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="478" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">DIV holds EX for 6 cycles</text>
+            <text x="570" y="176" font-size="10.5" font-weight="700" fill="var(--bad)">✗ Next DIV stalls!</text>
+
+            <!-- ROW 3: Rule 3 -->
+            <rect x="10" y="206" width="740" height="82" rx="8" fill="var(--card)" stroke="var(--line)" />
+            <rect x="20" y="216" width="72" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="56" y="231" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">RULE 3</text>
+            <text x="102" y="231" font-size="11.5" font-weight="700" fill="var(--ink)">All instructions use a resource IN THE SAME STAGE</text>
+
+            <!-- Pass R3 -->
+            <rect x="20" y="246" width="114" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="77" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">Ld → WB in Stg 5</text>
+            <rect x="144" y="246" width="122" height="28" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="205" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">ADD → WB in Stg 5</text>
+            <text x="276" y="264" font-size="10.5" font-weight="700" fill="var(--good)">✓ CC5, CC6</text>
+
+            <line x1="382" y1="214" x2="382" y2="280" stroke="var(--line)" stroke-dasharray="3 3" />
+
+            <!-- Violation R3 -->
+            <rect x="398" y="246" width="174" height="28" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="485" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">Ld WB=Stg5, ADD WB=Stg4</text>
+            <text x="582" y="264" font-size="10.5" font-weight="700" fill="var(--bad)">✗ Both hit CC5 WB!</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 4</span>
+          The 3 Golden Pipeline Design Rules (Pass vs. Violation) — أي Resource يلتزم بالـ 3 قواعد دول (مرة واحدة، Cycle واحدة، نفس الـ Stage) يستحيل يحصل عليه Structural Hazard.
+        </figcaption>
+      </figure>
+
+      <p class="takeaway">
+        لتقليل الـ Structural Hazards بالتصميم الصح، لازم أي Hardware Resource يتبع الـ 3 قواعد: (<b class="en-def">1. Used only once per instruction, 2. Used for only one cycle, 3. Used in the exact same pipeline stage by all instructions</b>).
+      </p>
+    </section>
+
+    <!-- ==================== SECTION 5 ==================== -->
+    <section class="card" id="alu-m-stage">
+      <h2>5 · Why ALU Instructions Go Through the M Stage — ليه الـ ALU بيعدي على مرحلة فاضية؟</h2>
+      <p class="sub">
+        السؤال المشهور اللي كل مهندس بيسأله أول ما يشوف 5-Stage RISC Pipeline: لو <code>ADD x3, x4, x5</code> مش بيقرأ ولا بيكتب في الـ Memory، ليه بنعدّيه على مرحلة <code>M</code> فاضية ونضيع عليه Cycle؟
+      </p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE 4 · KEY INSIGHT</span>
+        <ul>
+          <li><em>"This is why ALU instructions go through the M stage although they do not do anything in it."</em></li>
+          <li><em>"This may be less than optimal!"</em></li>
+          <li><em>"Some instructions (ex: divide) are much longer than others."</em></li>
+        </ul>
+      </div>
+
+      <h3>الإثبات العملي: إيه اللي هيحصل لو خلّينا <code>ADD</code> ينطّ فوق مرحلة <code>M</code>؟</h3>
+      <p>
+        تعالى نجرّب ونشوف بعنينا! افترض عندنا <code>Register File</code> فيه <strong>Write Port واحد فقط</strong> (وده الطبيعي عشان نقلل Area والـ Complexity)، وجت عندنا Sequence بسيطة جداً:
+      </p>
+      <ol class="step-list">
+        <li><strong>Cycle 1:</strong> تدخل <code>I1: Ld x1, 0(x2)</code> → مسارها 5 Stages: <code>IF(1) → ID(2) → EX(3) → M(4) → WB(5)</code>. يعني هتكتب في Register <code>x1</code> في <strong>Cycle 5</strong>.</li>
+        <li><strong>Cycle 2:</strong> تدخل <code>I2: ADD x3, x4, x5</code> → لو كسرنا <strong>Rule 3</strong> وخلّيناها تنط فوق <code>M</code> وتاخد 4 Stages بس: <code>IF(2) → ID(3) → EX(4) → WB(5)</code>. يعني عايزة تكتب في Register <code>x3</code> في <strong>Cycle 5</strong> برضه!</li>
+        <li><strong>النتيجة في Cycle 5:</strong> الاتنين <code>Ld</code> و<code>ADD</code> وصلوا لـ <code>WB</code> في نفس الـ Cycle وبيخبطوا في نفس الـ Register File Write Port → <strong>Write-Port Structural Hazard!</strong></li>
+        <li><strong>الحل بتطبيق Rule 3:</strong> لما <code>ADD</code> تعدّي على مرحلة <code>M</code> الفاضية (Pass-Through)، هتدخل <code>WB</code> في <strong>Cycle 6</strong> بينما <code>Ld</code> بتكتب في <strong>Cycle 5</strong> → تصادم = <strong>صفر!</strong></li>
+      </ol>
+
+      <!-- FIGURE 5 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 306" role="img" aria-label="Why ALU instructions pass through idle M stage: Before vs After WB port collision">
+            <!-- Top: Break Rule 3 -->
+            <rect x="10" y="10" width="740" height="134" rx="10" fill="var(--card)" stroke="var(--line)" />
+            <text x="24" y="32" font-size="12.5" font-weight="700" fill="var(--bad)">Case A — Break Rule 3: ADD skips M (4 stages) → Register File WB Port Collision at CC5!</text>
+
+            <!-- Cycle headers -->
+            <g font-size="10.5" font-weight="700" fill="var(--muted)" text-anchor="middle">
+              <text x="155" y="50">CC1</text>
+              <text x="225" y="50">CC2</text>
+              <text x="295" y="50">CC3</text>
+              <text x="365" y="50">CC4</text>
+              <text x="435" y="50" fill="var(--bad)">CC5!</text>
+              <text x="505" y="50">CC6</text>
+            </g>
+
+            <!-- CC5 Red highlight -->
+            <rect x="403" y="56" width="64" height="76" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" />
+
+            <!-- I1 Ld -->
+            <text x="24" y="78" font-size="11" font-weight="700" fill="var(--ink)">Ld x1, 0(x2)</text>
+            <g font-size="10.5" font-weight="700" text-anchor="middle">
+              <rect x="128" y="62" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c1)" /><text x="155" y="77" fill="var(--c1)">IF</text>
+              <rect x="198" y="62" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" /><text x="225" y="77" fill="var(--c4)">ID</text>
+              <rect x="268" y="62" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" /><text x="295" y="77" fill="var(--c5)">EX</text>
+              <rect x="338" y="62" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c2)" /><text x="365" y="77" fill="var(--c2)">M</text>
+              <rect x="408" y="62" width="54" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8" /><text x="435" y="77" fill="var(--bad)">WB</text>
+            </g>
+
+            <!-- I2 ADD skipping M -->
+            <text x="24" y="116" font-size="11" font-weight="700" fill="var(--ink)">ADD x3,x4,x5</text>
+            <g font-size="10.5" font-weight="700" text-anchor="middle">
+              <rect x="198" y="100" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c1)" /><text x="225" y="115" fill="var(--c1)">IF</text>
+              <rect x="268" y="100" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" /><text x="295" y="115" fill="var(--c4)">ID</text>
+              <rect x="338" y="100" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" /><text x="365" y="115" fill="var(--c5)">EX</text>
+              <rect x="408" y="100" width="54" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8" /><text x="435" y="115" fill="var(--bad)">WB!</text>
+            </g>
+
+            <!-- Register File box (Top) -->
+            <line x1="462" y1="73" x2="546" y2="90" stroke="var(--bad)" stroke-width="1.8" />
+            <line x1="462" y1="111" x2="546" y2="94" stroke="var(--bad)" stroke-width="1.8" />
+            <rect x="550" y="66" width="182" height="52" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="641" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">1 RF Write Port</text>
+            <text x="641" y="105" text-anchor="middle" font-size="10" fill="var(--bad)">2 writes in CC5 → CRASH!</text>
+
+            <!-- Bottom: Follow Rule 3 -->
+            <rect x="10" y="158" width="740" height="138" rx="10" fill="var(--card)" stroke="var(--line)" />
+            <text x="24" y="180" font-size="12.5" font-weight="700" fill="var(--good)">Case B — Follow Rule 3: ADD passes through idle M (5 stages) → Zero WB Conflict!</text>
+
+            <g font-size="10.5" font-weight="700" fill="var(--muted)" text-anchor="middle">
+              <text x="155" y="198">CC1</text>
+              <text x="225" y="198">CC2</text>
+              <text x="295" y="198">CC3</text>
+              <text x="365" y="198">CC4</text>
+              <text x="435" y="198" fill="var(--good)">CC5</text>
+              <text x="505" y="198" fill="var(--good)">CC6</text>
+            </g>
+
+            <!-- I1 Ld -->
+            <text x="24" y="226" font-size="11" font-weight="700" fill="var(--ink)">Ld x1, 0(x2)</text>
+            <g font-size="10.5" font-weight="700" text-anchor="middle">
+              <rect x="128" y="210" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c1)" /><text x="155" y="225" fill="var(--c1)">IF</text>
+              <rect x="198" y="210" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" /><text x="225" y="225" fill="var(--c4)">ID</text>
+              <rect x="268" y="210" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" /><text x="295" y="225" fill="var(--c5)">EX</text>
+              <rect x="338" y="210" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c2)" /><text x="365" y="225" fill="var(--c2)">M</text>
+              <rect x="408" y="210" width="54" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6" /><text x="435" y="225" fill="var(--good)">WB</text>
+            </g>
+
+            <!-- I2 ADD with idle M -->
+            <text x="24" y="264" font-size="11" font-weight="700" fill="var(--ink)">ADD x3,x4,x5</text>
+            <g font-size="10.5" font-weight="700" text-anchor="middle">
+              <rect x="198" y="248" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c1)" /><text x="225" y="263" fill="var(--c1)">IF</text>
+              <rect x="268" y="248" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c4)" /><text x="295" y="263" fill="var(--c4)">ID</text>
+              <rect x="338" y="248" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--c5)" /><text x="365" y="263" fill="var(--c5)">EX</text>
+              <rect x="408" y="248" width="54" height="22" rx="4" fill="var(--bg)" stroke="var(--muted)" stroke-dasharray="3 2" /><text x="435" y="263" fill="var(--muted)">M (idle)</text>
+              <rect x="478" y="248" width="54" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6" /><text x="505" y="263" fill="var(--good)">WB</text>
+            </g>
+
+            <!-- Register File box (Bottom) -->
+            <rect x="550" y="214" width="182" height="54" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="641" y="236" text-anchor="middle" font-size="11" font-weight="700" fill="var(--good)">1 RF Write Port</text>
+            <text x="641" y="253" text-anchor="middle" font-size="10" fill="var(--good)">CC5: Ld · CC6: ADD ✓</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 5</span>
+          Why ALU Instructions Pass Through the Idle <code>M</code> Stage — في Case A، لما <code>ADD</code> نطّت فوق <code>M</code>، خبطت مع <code>Ld</code> في الـ Register File Write Port عند Cycle 5. في Case B، الـ Idle <code>M</code> فصلت الـ <code>WB</code> بتاعهم (CC5 ثم CC6).
+        </figcaption>
+      </figure>
+
+      <h3>الـ 2 Trade-offs اللي نبهت عليهم Slide 4</h3>
+      <div class="grid-2">
+        <div class="info-card">
+          <span class="tag-pill stall">TRADE-OFF 1</span>
+          <h4>"This may be less than optimal!"</h4>
+          <p>
+            عدّي الـ <code>ADD</code> على مرحلة <code>M</code> فاضية بيزود الـ <strong>Latency</strong> بتاعة الـ Instruction الواحدة من 4 Cycles لـ 5 Cycles (+25% Latency)، وكمان محتاجين نمرر الـ ALU Result عبر الـ <code>MEM/WB</code> Pipeline Register.
+            <strong>ليه بنقبل بالـ Trade-off ده؟</strong> لأن الـ Steady-State <strong>Throughput</strong> لسه <code>1 IPC</code> (Instruction بتخلص كل Cycle)، وبـ Forwarding من <code>EX/MEM</code> الـ Instruction اللي بعدها مش بتستنى مرحلة <code>M</code>، وفي نفس الوقت وفرنا تمن Write Port تاني في الـ Register File!
+          </p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill flush">TRADE-OFF 2</span>
+          <h4>"Some instructions (ex: divide) are much longer than others."</h4>
+          <p>
+            القواعد الـ 3 ممتازة للـ Integer RISC Instructions (<code>ADD</code>, <code>SUB</code>, <code>Ld</code>, <code>St</code>)، لكن في الواقع فيه Instructions طويلة جداً زي <code>DIV</code> (ممكن تاخد 6 لـ 32 Cycles!).
+            مستحيل نخلي كل Pipeline Stage تبقى بطيئة زي الـ <code>DIV</code> ولا نعمل 30 مرحلة <code>EX</code> فاضية لكل <code>ADD</code>!
+            عشان كده الـ Real Processors بتكسر <strong>Rule 2</strong> عمداً للـ <code>DIV</code>: بتطلّعه في <strong>Multi-Cycle Functional Unit</strong> منفصل، وتحط <strong>Hazard Control / Writeback Arbiter</strong> عشان يمنع التصادم عند <code>WB</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE LAB 3 -->
+      <div class="lab-panel" id="lab-alu-m">
+        <div class="lab-header">
+          <h3>Interactive Lab 3: Rule 3 (ALU Idle M) &amp; Rule 2 (Long DIV) Explorer</h3>
+          <span class="lab-badge">PIPELINE DESIGN RULES</span>
+        </div>
+        <p class="sub">
+          بدّل بين الـ 3 سيناريوهات وشوف بعينك إزاي كسر Rule 3 بيضرب الـ Register File Write Port، وإزاي تمرير <code>ADD</code> في <code>M (idle)</code> بيحلها، وإزاي <code>DIV</code> بيكسر Rule 2!
+        </p>
+
+        <div class="btn-row" id="lab3-mode-btns">
+          <button type="button" class="btn active" data-mode="skip-m">Break Rule 3: ALU skips M (4 stages)</button>
+          <button type="button" class="btn" data-mode="idle-m">Follow Rule 3: ALU passes idle M (5 stages)</button>
+          <button type="button" class="btn" data-mode="long-div">Break Rule 2: Long DIV (6 cycles in EX)</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">WB Port Conflicts</div>
+            <div class="metric-val bad" id="lab3-m-wb">1 (at CC5)</div>
+            <div class="metric-sub" id="lab3-m-wb-sub">Single Write Port</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">ALU Latency</div>
+            <div class="metric-val" id="lab3-m-lat">4 Cycles</div>
+            <div class="metric-sub" id="lab3-m-lat-sub">IF → ID → EX → WB</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Steady-State Throughput</div>
+            <div class="metric-val" id="lab3-m-tp">Broken!</div>
+            <div class="metric-sub" id="lab3-m-tp-sub">Requires stall or 2nd port</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Rule Status</div>
+            <div class="metric-val bad" id="lab3-m-rule">Rule 3 Broken</div>
+            <div class="metric-sub" id="lab3-m-rule-sub">Unequal stage index</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="pipe-grid" id="lab3-table" aria-label="ALU M-stage and DIV lab table"></table>
+        </div>
+
+        <div class="callout" id="lab3-explain"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ ALU Instructions بتعدي على مرحلة <code>M</code> فاضية عشان تلتزم بـ <strong>Rule 3</strong> (<b class="en-def">all instructions use WB in stage 5</b>) وتمنع الـ Register File Write-Port Structural Hazard مع <code>Ld</code>. التمن هو <code>+1 Cycle</code> زيادة في الـ ALU Latency، أما الـ Instructions الطويلة جداً زي <code>DIV</code> فتكسر <strong>Rule 2</strong> وتحتاج Multi-Cycle Unit وArbiter.
+      </p>
+    </section>
+
+    <!-- ==================== SECTION 6: QUIZ ==================== -->
+    <section class="card" id="quiz">
+      <h2>6 · Self-Check Quiz — اختبر فهمك في الـ 4 سلايدات</h2>
+      <p class="sub">
+        بصّ الأول على الـ Complete Decision Map في Figure 6 عشان تربط الـ 4 سلايدات ببعض في صورة ذهنية واحدة، وبعدين حلّ الـ 5 أسئلة دول.
+      </p>
+
+      <!-- FIGURE 6 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 258" role="img" aria-label="Complete architectural decision map from Dependence to 3 Pipeline Design Rules">
+            <!-- Step 1 -->
+            <rect x="14" y="20" width="142" height="58" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="85" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">1. Dependence</text>
+            <text x="85" y="58" text-anchor="middle" font-size="9.8" fill="var(--muted)">Structural / Data /</text>
+            <text x="85" y="70" text-anchor="middle" font-size="9.8" fill="var(--muted)">Control (Static)</text>
+
+            <line x1="156" y1="49" x2="188" y2="49" stroke="var(--ink)" stroke-width="1.5" />
+            <polygon points="185,44 194,49 185,54" fill="var(--ink)" />
+
+            <!-- Step 2 -->
+            <rect x="196" y="20" width="146" height="58" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="269" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--bad)">2. Hazard</text>
+            <text x="269" y="58" text-anchor="middle" font-size="9.8" fill="var(--ink-2)">Both in Pipeline</text>
+            <text x="269" y="70" text-anchor="middle" font-size="9.8" fill="var(--ink-2)">together (Dynamic)</text>
+
+            <!-- Split from Hazard to Stall & Flush -->
+            <line x1="342" y1="38" x2="380" y2="38" stroke="var(--warn)" stroke-width="1.5" />
+            <polygon points="377,33 386,38 377,43" fill="var(--warn)" />
+            <rect x="388" y="14" width="160" height="42" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="468" y="33" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--warn)">Structural / Data → STALL</text>
+            <text x="468" y="48" text-anchor="middle" font-size="9.5" fill="var(--ink-2)">Freeze younger, insert bubble</text>
+
+            <line x1="342" y1="64" x2="380" y2="86" stroke="var(--bad)" stroke-width="1.5" />
+            <polygon points="375,88 386,89 380,80" fill="var(--bad)" />
+            <rect x="388" y="68" width="160" height="42" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="468" y="87" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--bad)">Control → FLUSH</text>
+            <text x="468" y="102" text-anchor="middle" font-size="9.5" fill="var(--ink-2)">Kill wrong-path, redirect PC</text>
+
+            <!-- Right box: Hardware Elimination -->
+            <line x1="548" y1="35" x2="578" y2="35" stroke="var(--accent)" stroke-width="1.5" />
+            <polygon points="575,30 584,35 575,40" fill="var(--accent)" />
+            <rect x="586" y="14" width="160" height="96" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="666" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">3. Avoid Structural</text>
+            <text x="666" y="55" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">A) Replicate Unit</text>
+            <text x="666" y="69" text-anchor="middle" font-size="9.2" fill="var(--muted)">Harvard I/D-Cache (+Area)</text>
+            <text x="666" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">B) Pipeline Unit</text>
+            <text x="666" y="102" text-anchor="middle" font-size="9.2" fill="var(--muted)">FP Mult (Small Area, ≠RAM)</text>
+
+            <!-- Bottom wide banner: 4. Minimize by Design -->
+            <line x1="666" y1="110" x2="666" y2="136" stroke="var(--good)" stroke-width="1.5" />
+            <polygon points="661,133 671,133 666,141" fill="var(--good)" />
+
+            <rect x="14" y="144" width="732" height="100" rx="10" fill="var(--card)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="30" y="167" font-size="12" font-weight="700" fill="var(--good)">4. Minimize Structural Hazards by Pipeline Design (3 Golden Rules)</text>
+
+            <rect x="28" y="178" width="224" height="54" rx="6" fill="var(--bg)" stroke="var(--line)" />
+            <text x="140" y="197" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">Rule 1: Use ONLY ONCE</text>
+            <text x="140" y="213" text-anchor="middle" font-size="9.6" fill="var(--muted)">Avoid reusing Memory in IF &amp; M</text>
+            <text x="140" y="226" text-anchor="middle" font-size="9.4" fill="var(--accent)">(Split I-Cache / D-Cache)</text>
+
+            <rect x="268" y="178" width="224" height="54" rx="6" fill="var(--bg)" stroke="var(--line)" />
+            <text x="380" y="197" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">Rule 2: Use FOR 1 CYCLE</text>
+            <text x="380" y="213" text-anchor="middle" font-size="9.6" fill="var(--muted)">Exception: long ops like DIV</text>
+            <text x="380" y="226" text-anchor="middle" font-size="9.4" fill="var(--warn)">(needs separate multi-cycle unit)</text>
+
+            <rect x="508" y="178" width="224" height="54" rx="6" fill="var(--bg)" stroke="var(--line)" />
+            <text x="620" y="197" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">Rule 3: SAME STAGE</text>
+            <text x="620" y="213" text-anchor="middle" font-size="9.6" fill="var(--muted)">Why ALU enters idle M stage!</text>
+            <text x="620" y="226" text-anchor="middle" font-size="9.4" fill="var(--good)">(Prevents CC5 WB port collision)</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 6</span>
+          Complete Decision Map — خريطة الـ 4 سلايدات من أول اكتشاف الـ Dependence، لحد الـ Hazard والـ Stall/Flush، وحلول الـ Replication/Pipelining والـ 3 قواعد الذهبية.
+        </figcaption>
+      </figure>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <h4>Q1 · Dependence vs. Hazard</h4>
+        <p>
+          عندك <code>ADD x5, x1, x2</code> وبعدها بـ <strong>8 Independent Instructions</strong> جه <code>SUB x6, x5, x3</code> في 5-Stage Pipeline.
+          أنهي عبارة صح 100%؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — فيه Data Dependence واضحة على Register <code>x5</code> في البرنامج، بس مفيش Hazard لأنهم مش في الـ Pipeline سوا.')">
+          مفيش Dependence ومفيش Hazard لأن بينهم 8 Instructions.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح 100%! الـ <code>Data Dependence</code> صفة ثابتة في البرنامج وموجودة على <code>x5</code>، لكن لأن بينهم 8 Instructions، <code>ADD</code> هتخلص <code>WB</code> وتطلع برة الـ 5-Stage Pipeline قبل ما <code>SUB</code> تدخل أصلاً → يعني مفيش <code>Hazard</code>!')">
+          فيه Data Dependence في البرنامج، لكن مفيش Data Hazard في الـ Pipeline.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — الـ Hazard بيحصل بس لما الـ 2 Dependent Instructions يكونوا جوه الـ Pipeline في نفس الوقت (Overlap).')">
+          فيه Data Dependence وفيه Data Hazard ولازم الـ Hardware يعمل Flush.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <h4>Q2 · Stall vs. Flush</h4>
+        <p>
+          حسب Slide 1، إيه رد فعل الـ Pipeline الصحيح لما يحصل <code>Structural Hazard</code> أو <code>Data Hazard</code> مقارنة بالـ <code>Control Hazard</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — العكس! في الـ Structural والـ Data الـ Instruction اللي بعدها صحيحة فبنعملها <code>Stall</code>، أما في الـ Control الـ Wrong-Path Instructions لازم تتمسح بـ <code>Flush</code>.')">
+          نعمل Flush في الـ Structural والـ Data، ونعمل Stall في الـ Control.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'مظبوط تماماً! في الـ Structural والـ Data بنعمل <code>Stall</code> (نأجل الـ Following Instructions لحد ما الـ Resource يفضى أو الـ Data تجهز)، أما في الـ Control بنعمل <code>Flush</code> لأن الـ Instructions اللي دخلت كانت من الـ Wrong Path.')">
+          نعمل Stall في الـ Structural والـ Data Hazards، ونعمل Flush للـ Pipeline في الـ Control Hazards.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — لو عملت Stall بس في Control Hazard، الـ Wrong-Path Instructions اللي جوه الـ Pipeline هتكمّل وتتنفذ بالغلط!')">
+          نعمل Stall في الـ 3 أنواع عشان منضيعش أي Instruction دخلت الـ Pipeline.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 3 -->
+      <div class="quiz-box">
+        <h4>Q3 · Slide 2 Memory Structural Hazard</h4>
+        <p>
+          في 5-Stage Pipeline فيه Unified Memory بـ Port واحد، لما ننفذ <code>Ld, i+1, i+2, i+3, i+4</code>، إيه اللي بيحصل في Cycle 4، وإيه الحل المعماري الأفضل غير الـ <code>Stall</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — في Cycle 4 الـ <code>Ld</code> بتكون في مرحلة <code>M</code> و<code>i+3</code> بتكون في مرحلة <code>IF</code> (مش <code>i+1</code>).')">
+          <code>Ld</code> في <code>EX</code> بتخبط مع <code>i+1</code> في <code>ID</code>، والحل هو Forwarding.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'برافو! في Cycle 4، <code>Ld</code> محتاجة الـ Memory في <code>M</code> و<code>i+3</code> محتاجاها في <code>IF</code>. أفضل حل عملي في الـ CPUs هو <code>Split L1 I-Cache &amp; D-Cache</code> (Harvard Architecture) عشان الاتنين يقروا في نفس الـ Cycle بـ 0 Stalls!')">
+          <code>Ld</code> في <code>M</code> بتخبط مع <code>i+3</code> في <code>IF</code> على نفس الـ Memory، وأفضل حل بديل هو Split I-Cache &amp; D-Cache (Harvard).
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — الـ Flush مش بيحل Structural Hazard، وهيمسح <code>i+3</code> اللي هي Instruction صحيحة!')">
+          <code>Ld</code> في <code>WB</code> بتخبط مع <code>i+4</code> في <code>IF</code>، والحل هو عمل Flush لـ <code>i+4</code>.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 4 -->
+      <div class="quiz-box">
+        <h4>Q4 · Resource Replication vs. Pipelining the Resource</h4>
+        <p>
+          إمتى الـ <code>Pipelining the Contended Resource</code> بيكون أفضل من الـ <code>Resource Replication</code>، وإيه المثال اللي Slide 3 حذّرت إنه معقّد في الـ Pipelining؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة هندسية دقيقة! الـ Pipelining بيدي Throughput عالي بـ Small Area على الوحدات القابلة للتقسيم زي <code>FP Multiplier</code>، لكنه معقّد على <code>RAM</code> (اللي بيفضل معاها Replication زي Split L1 Caches).')">
+          أفضل مع Multi-Cycle Divisible Units زي <code>FP Multiplier</code> لأنه بيدي Performance عالية بـ Small Area، لكنه معقّد التنفيذ مع الـ <code>RAM</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — الـ Replication هو اللي بيزود الـ Area، وSlide 3 حددت إن <code>RAM</code> هو المثال الصعب في الـ Pipelining مش الـ Adder.')">
+          الـ Pipelining بيزود الـ Area أكتر من الـ Replication، ومعقد جداً مع الـ <code>PC+4</code> Adder.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — الـ Split I/D-Cache هو مثال على Resource Replication (Harvard)، مش Pipelining.')">
+          الـ Split L1 I-Cache وD-Cache مثال على Pipelining the Resource.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 5 -->
+      <div class="quiz-box">
+        <h4>Q5 · Why ALU Instructions Go Through the Idle M Stage</h4>
+        <p>
+          ليه الـ <code>ADD</code> (ALU Instruction) بتعدّي على مرحلة <code>M</code> في الـ 5-Stage Pipeline مع إنها مش بتعمل أي Memory Access فيها؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — الـ <code>ADD</code> مش محتاجة تقرأ أي حاجة من الـ Data Memory، بالعكس الـ Stage فاضية فعلاً (Pass-Through).')">
+          عشان تكتب الناتج في الـ Data Memory قبل ما تكتبه في الـ Register File.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! تطبيق <strong>Rule 3</strong> (كل الـ Instructions توصل لـ <code>WB</code> في Stage 5) بيمنع إن <code>ADD</code> (لو دخلت بعد <code>Ld</code> بـ 1 Cycle) تخبط مع <code>Ld</code> في Cycle 5 على الـ Single Register File Write Port!')">
+          لتطبيق Rule 3 (كل الـ Instructions تستخدم الـ WB في نفس الـ Stage #5) ومنع Register File Write-Port Structural Hazard مع أي <code>Ld</code> سابقها بـ 1 Cycle.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط — تمرير <code>ADD</code> في مرحلة <code>M</code> فاضية بيزود الـ Latency بتاعتها من 4 لـ 5 Cycles، مش بيقللها!')">
+          عشان تقلل الـ Latency بتاعة الـ <code>ADD</code> من 5 Cycles لـ 4 Cycles.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Computer Architecture Interactive Lab · Module 08 — Dependences, Hazards &amp; Structural Hazard Design
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    /* ========================================================================
+       LAB 1: Dependence vs. Hazard Overlap Explorer
+       ======================================================================== */
+    (function () {
+      const typeBtns = document.getElementById("lab1-type-btns");
+      const gapInput = document.getElementById("lab1-gap");
+      const gapVal = document.getElementById("lab1-gap-val");
+      const tableEl = document.getElementById("lab1-table");
+      const explainEl = document.getElementById("lab1-explain");
+
+      const mDep = document.getElementById("lab1-m-dep");
+      const mOverlap = document.getElementById("lab1-m-overlap");
+      const mOverlapSub = document.getElementById("lab1-m-overlap-sub");
+      const mHazard = document.getElementById("lab1-m-hazard");
+      const mHazardSub = document.getElementById("lab1-m-hazard-sub");
+      const mAction = document.getElementById("lab1-m-action");
+      const mActionSub = document.getElementById("lab1-m-action-sub");
+
+      let currentType = "structural";
+      const STAGES = ["IF", "ID", "EX", "M", "WB"];
+      const STAGE_CLS = ["if", "id", "ex", "mem", "wb"];
+
+      function renderLab1() {
+        const gap = parseInt(gapInput.value, 10);
+        const bStart = 2 + gap; // Inst A starts at CC1; gap=0 => Inst B starts CC2 (i+1)
+        gapVal.textContent = `gap = ${gap} (Inst B is i+${gap + 1})`;
+
+        const overlap = bStart <= 5; // Inst A occupies CC1..CC5
+        let instALabel = "";
+        let instBLabel = "";
+        let hazard = false;
+        let conflictCol = -1;
+        let actionText = "SAFE — No Action";
+        let actionSub = "Pipeline runs at 1 IPC";
+        let actionCls = "good";
+        let hazardSub = "No stage conflict";
+        let explainHtml = "";
+        let explainCls = "callout tip";
+
+        if (currentType === "structural") {
+          instALabel = "Inst A: Ld x1, 0(x2)";
+          instBLabel = `Inst B (i+${gap + 1}): ADD x4, x5, x6`;
+          // Ld uses Unified Memory in M (CC4). Inst B uses Unified Memory in IF (bStart).
+          if (bStart === 4) {
+            hazard = true;
+            conflictCol = 4;
+            actionText = "STALL";
+            actionSub = "Insert 1 bubble on Inst B";
+            actionCls = "warn";
+            hazardSub = "Unified Mem hit at CC4";
+            explainCls = "callout pitfall";
+            explainHtml = `<div class="callout-title">Structural Hazard at Cycle 4 (Exact Slide 2 Case!)</div>عند <code>gap = 2</code> (يعني <code>Inst B</code> هي <code>i+3</code>)، الـ <code>Ld</code> بتدخل مرحلة <code>M</code> في Cycle 4، وفي نفس الـ Cycle بالظبط <code>Inst B</code> بتدخل <code>IF</code>. الاتنين عايزين نفس الـ Unified Memory Port → <strong>Structural Hazard</strong>! الحل الفوري: نعمل <code>STALL</code> لـ <code>Inst B</code> في Cycle 4.`;
+          } else if (overlap) {
+            explainHtml = `<div class="callout-title">Overlap Exists, But NO Memory Collision!</div>الـ <code>Structural Dependence</code> موجودة (الاتنين بيستخدموا الـ Unified Memory)، والاتنين فعلاً جوه الـ Pipeline سوا، لكن <code>Ld</code> بتستخدم الـ Memory في Cycle 4 (<code>M</code>) بينما <code>Inst B</code> بتستخدمها في Cycle ${bStart} (<code>IF</code>). لأنهم مش طالبين نفس الـ Resource في نفس الـ Cycle → <strong>0 Structural Hazards!</strong>`;
+          } else {
+            explainHtml = `<div class="callout-title">No Overlap — Inst A Already Exited!</div>عند <code>gap = 4</code>، الـ <code>Ld</code> خلصت <code>WB</code> في Cycle 5 وطلعت برة الـ Pipeline قبل ما <code>Inst B</code> تدخل <code>IF</code> في Cycle 6. الـ Dependence لسه موجودة نظرياً، بس مفيش أي Overlap ولا Hazard!`;
+          }
+        } else if (currentType === "data") {
+          instALabel = "Inst A: ADD x1, x2, x3";
+          instBLabel = `Inst B (i+${gap + 1}): SUB x4, x1, x5`;
+          // Without Forwarding, assuming split-cycle RF (write 1st half of WB=CC5, read 2nd half of ID):
+          // ID(B) = bStart + 1. Hazard if ID(B) < 5 => bStart + 1 < 5 => gap <= 1.
+          const idCycle = bStart + 1;
+          if (idCycle < 5) {
+            hazard = true;
+            conflictCol = idCycle;
+            const stallsNeeded = 5 - idCycle;
+            actionText = "STALL";
+            actionSub = `Insert ${stallsNeeded} bubble${stallsNeeded > 1 ? "s" : ""} (no Fwd)`;
+            actionCls = "warn";
+            hazardSub = `Reads stale x1 at CC${idCycle}`;
+            explainCls = "callout pitfall";
+            explainHtml = `<div class="callout-title">Data Hazard (RAW on x1) at Cycle ${idCycle}!</div>الـ <code>ADD</code> مش هتكتب القيمة الجديدة في Register <code>x1</code> غير في <code>WB</code> (Cycle 5)، لكن <code>SUB</code> دخلت <code>ID</code> في Cycle ${idCycle} وبتقرأ القيمة القديمة الغلط! من غير Forwarding، الـ Hardware لازم يعمل <strong><code>STALL</code> لمدة ${stallsNeeded} Cycle${stallsNeeded > 1 ? "s" : ""}</strong> لحد ما <code>ADD</code> توصل <code>WB</code>.`;
+          } else if (idCycle === 5) {
+            explainHtml = `<div class="callout-title">Just Safe (Split-Cycle Register File at CC5)!</div>الـ <code>Data Dependence</code> على <code>x1</code> موجودة، والاتنين جوه الـ Pipeline سوا، لكن عند <code>gap = 2</code> مرحلة <code>ID</code> بتاعة <code>SUB</code> بتيجي في Cycle 5 — نفس Cycle الـ <code>WB</code> بتاعة <code>ADD</code>. في الـ Standard RISC Register File، الكتابة بتحصل في أول نص الـ Cycle والقراءة في تاني نص → <strong>Safe (No Stall)!</strong>`;
+          } else {
+            explainHtml = `<div class="callout-title">Safe — x1 Already Written in CC5!</div>الـ <code>Data Dependence</code> لسه موجودة في الكود (<code>SUB</code> لسه بيقرأ <code>x1</code> بتاع <code>ADD</code>)، بس لأن المسافة كبيرة (<code>gap = ${gap}</code>)، <code>ADD</code> كتبت <code>x1</code> في Cycle 5 قبل ما <code>SUB</code> توصل <code>ID</code> في Cycle ${idCycle} → <strong>No Data Hazard!</strong>`;
+          }
+        } else {
+          // Control Hazard: Taken BEQ resolves at end of EX (CC3). Any sequential instruction fetched at CC2 or CC3 (gap=0 or 1) is wrong-path!
+          instALabel = "Inst A: BEQ x1, x2, Target";
+          instBLabel = `Inst B (Seq i+${gap + 1}): Wrong-Path`;
+          if (bStart <= 3) {
+            hazard = true;
+            conflictCol = bStart;
+            actionText = "FLUSH";
+            actionSub = "Kill wrong-path & reload PC";
+            actionCls = "bad";
+            hazardSub = `Wrong-path fetched at CC${bStart}`;
+            explainCls = "callout pitfall";
+            explainHtml = `<div class="callout-title">Control Hazard — Hardware Must FLUSH the Pipeline!</div>الـ <code>BEQ</code> بتقرر هل الـ Branch هيتاخد ولا لأ عند نهاية <code>EX</code> (Cycle 3). لكن <code>Inst B</code> اتعملها Fetch من الـ Sequential Path في Cycle ${bStart} قبل ما القرار يطلع! لأن الـ Branch طلع Taken، <code>Inst B</code> أصلاً <strong>مكنش المفروض تتنفذ</strong> → الحل مش Stall، الحل هو <strong><code>FLUSH</code></strong> (نحوّلها لـ NOP ونوجه الـ PC للـ Target)!`;
+          } else {
+            explainHtml = `<div class="callout-title">Branch Already Resolved — Safe Fetch!</div>الـ <code>BEQ</code> حسمت قرارها وعدّلت الـ <code>PC</code> عند نهاية Cycle 3 (<code>EX</code>). فمع بداية Cycle ${bStart}، الـ <code>IF</code> Stage بتقرأ من الـ Target Address الصح مباشرة → مفيش Wrong-Path Instructions تتعملها Flush!`;
+          }
+        }
+
+        // Update metrics
+        mDep.textContent = "YES";
+        mOverlap.textContent = overlap ? "YES" : "NO";
+        mOverlap.className = "metric-val " + (overlap ? "warn" : "good");
+        mOverlapSub.textContent = overlap ? `Both active in CC${bStart}..CC5` : "Inst A exited at CC5";
+
+        mHazard.textContent = hazard ? "YES" : "NO";
+        mHazard.className = "metric-val " + (hazard ? "bad" : "good");
+        mHazardSub.textContent = hazardSub;
+
+        mAction.textContent = actionText;
+        mAction.className = "metric-val " + actionCls;
+        mActionSub.textContent = actionSub;
+
+        // Build Space-Time Table (CC1 .. CC10)
+        const maxCycle = Math.max(9, bStart + 4);
+        let head = '<thead><tr><th class="inst-col">Instruction</th>';
+        for (let c = 1; c <= maxCycle; c++) {
+          const thCls = c === conflictCol ? ' class="hl-col"' : "";
+          head += `<th${thCls}>CC${c}</th>`;
+        }
+        head += "</tr></thead>";
+
+        let body = "<tbody>";
+        // Row 1: Inst A
+        body += `<tr><td class="inst-col">${instALabel}</td>`;
+        for (let c = 1; c <= maxCycle; c++) {
+          const idx = c - 1;
+          if (idx >= 0 && idx < 5) {
+            let isConf = false;
+            if (currentType === "structural" && hazard && c === 4) isConf = true;
+            if (currentType === "data" && hazard && c === 5) isConf = false;
+            if (currentType === "control" && hazard && c === 3) isConf = false;
+            const cls = isConf ? "conflict" : STAGE_CLS[idx];
+            const tdCls = isConf ? ' class="cell-conflict"' : "";
+            body += `<td${tdCls}><span class="stg ${cls}">${STAGES[idx]}</span></td>`;
+          } else {
+            body += "<td></td>";
+          }
+        }
+        body += "</tr>";
+
+        // Intermediate independent instructions (if gap > 0)
+        for (let g = 1; g <= gap; g++) {
+          const gStart = 1 + g;
+          body += `<tr><td class="inst-col" style="color:var(--muted);font-weight:400;">Indep i+${g}</td>`;
+          for (let c = 1; c <= maxCycle; c++) {
+            const idx = c - gStart;
+            if (idx >= 0 && idx < 5) {
+              body += `<td><span class="stg indep">${STAGES[idx]}</span></td>`;
+            } else {
+              body += "<td></td>";
+            }
+          }
+          body += "</tr>";
+        }
+
+        // Row Last: Inst B
+        body += `<tr><td class="inst-col">${instBLabel}</td>`;
+        for (let c = 1; c <= maxCycle; c++) {
+          const idx = c - bStart;
+          if (idx >= 0 && idx < 5) {
+            let cls = STAGE_CLS[idx];
+            let label = STAGES[idx];
+            let tdCls = "";
+            if (currentType === "structural" && hazard && c === 4) {
+              cls = "conflict";
+              label = "IF!";
+              tdCls = ' class="cell-conflict"';
+            } else if (currentType === "data" && hazard && c === bStart + 1) {
+              cls = "conflict";
+              label = "ID!";
+              tdCls = ' class="cell-conflict"';
+            } else if (currentType === "control" && hazard) {
+              if (c <= 3) {
+                cls = "flush";
+                label = STAGES[idx];
+                tdCls = ' class="cell-conflict"';
+              } else {
+                cls = "flush";
+                label = "FLUSH";
+              }
+            }
+            body += `<td${tdCls}><span class="stg ${cls}">${label}</span></td>`;
+          } else {
+            body += "<td></td>";
+          }
+        }
+        body += "</tr></tbody>";
+
+        tableEl.innerHTML = head + body;
+        explainEl.className = explainCls;
+        explainEl.innerHTML = explainHtml;
+      }
+
+      typeBtns.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          currentType = this.getAttribute("data-type");
+          typeBtns.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          this.classList.add("active");
+          renderLab1();
+        });
+      });
+
+      gapInput.addEventListener("input", renderLab1);
+      renderLab1();
+    })();
+
+    /* ========================================================================
+       LAB 2: Slide 2 Memory Structural Hazard Simulator
+       ======================================================================== */
+    (function () {
+      const modeBtns = document.getElementById("lab2-mode-btns");
+      const tableEl = document.getElementById("lab2-table");
+      const explainEl = document.getElementById("lab2-explain");
+
+      const mCycles = document.getElementById("lab2-m-cycles");
+      const mCyclesSub = document.getElementById("lab2-m-cycles-sub");
+      const mStalls = document.getElementById("lab2-m-stalls");
+      const mStallsSub = document.getElementById("lab2-m-stalls-sub");
+      const mCpi = document.getElementById("lab2-m-cpi");
+      const mCpiSub = document.getElementById("lab2-m-cpi-sub");
+      const mHw = document.getElementById("lab2-m-hw");
+      const mHwSub = document.getElementById("lab2-m-hw-sub");
+
+      const STAGES = ["IF", "ID", "EX", "M", "WB"];
+      const STAGE_CLS = ["if", "id", "ex", "mem", "wb"];
+      const INSTRS = ["Ld", "i+1", "i+2", "i+3", "i+4"];
+
+      function renderLab2(mode) {
+        modeBtns.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-mode") === mode);
+        });
+
+        const totalCols = 10;
+        let cc4ThCls = "";
+        if (mode === "naive") cc4ThCls = "hl-col";
+        else if (mode === "stall") cc4ThCls = "hl-warn-col";
+        else cc4ThCls = "hl-ok-col";
+
+        let head = '<thead><tr><th class="inst-col">Instruction</th>';
+        for (let c = 1; c <= totalCols; c++) {
+          const cls = c === 4 ? ` class="${cc4ThCls}"` : "";
+          head += `<th${cls}>CC${c}${c === 4 && mode === "naive" ? "!" : ""}</th>`;
+        }
+        head += "</tr></thead>";
+
+        let body = "<tbody>";
+        INSTRS.forEach((name, i) => {
+          body += `<tr><td class="inst-col">${name}</td>`;
+          for (let c = 1; c <= totalCols; c++) {
+            let cellHtml = "";
+            let tdCls = "";
+
+            if (mode === "stall") {
+              if (i < 3) {
+                const idx = c - (i + 1);
+                if (idx >= 0 && idx < 5) {
+                  const cls = i === 0 && c === 4 ? "safe-dual" : STAGE_CLS[idx];
+                  cellHtml = `<span class="stg ${cls}">${STAGES[idx]}</span>`;
+                }
+              } else if (i === 3) {
+                if (c === 4) {
+                  tdCls = ' class="cell-warn"';
+                  cellHtml = `<span class="stg stall">stall</span>`;
+                } else {
+                  const idx = c - 5; // shifted right by 1
+                  if (idx >= 0 && idx < 5) {
+                    cellHtml = `<span class="stg ${STAGE_CLS[idx]}">${STAGES[idx]}</span>`;
+                  }
+                }
+              } else {
+                // i+4 shifted right by 1 (starts at CC6)
+                const idx = c - 6;
+                if (idx >= 0 && idx < 5) {
+                  cellHtml = `<span class="stg ${STAGE_CLS[idx]}">${STAGES[idx]}</span>`;
+                }
+              }
+            } else {
+              // naive or harvard (no stalls: start at i+1)
+              const idx = c - (i + 1);
+              if (idx >= 0 && idx < 5) {
+                if (mode === "naive" && c === 4 && (i === 0 || i === 3)) {
+                  tdCls = ' class="cell-conflict"';
+                  cellHtml = `<span class="stg conflict">${STAGES[idx]}!</span>`;
+                } else if (mode === "harvard" && c === 4 && i === 0) {
+                  tdCls = ' class="cell-ok"';
+                  cellHtml = `<span class="stg safe-dual">M (D$)</span>`;
+                } else if (mode === "harvard" && c === 4 && i === 3) {
+                  tdCls = ' class="cell-ok"';
+                  cellHtml = `<span class="stg safe-dual">IF (I$)</span>`;
+                } else {
+                  cellHtml = `<span class="stg ${STAGE_CLS[idx]}">${STAGES[idx]}</span>`;
+                }
+              }
+            }
+
+            body += `<td${tdCls}>${cellHtml}</td>`;
+          }
+          body += "</tr>";
+        });
+        body += "</tbody>";
+
+        tableEl.innerHTML = head + body;
+
+        if (mode === "naive") {
+          mCycles.textContent = "BROKEN";
+          mCycles.className = "metric-val bad";
+          mCyclesSub.textContent = "Cannot execute CC4";
+          mStalls.textContent = "0 (Invalid)";
+          mStalls.className = "metric-val bad";
+          mStallsSub.textContent = "2 accesses on 1 port";
+          mCpi.textContent = "N/A";
+          mCpi.className = "metric-val bad";
+          mCpiSub.textContent = "Hardware conflict";
+          mHw.textContent = "1 Port";
+          mHw.className = "metric-val";
+          mHwSub.textContent = "Unified von Neumann Mem";
+          explainEl.className = "callout pitfall";
+          explainEl.innerHTML = `<div class="callout-title">Cycle 4 Collision — Unified Memory Cannot Serve Two Masters!</div>الـ Pipeline ده غير صالح للتنفيذ: في Cycle 4، <code>Ld</code> عايزة تقرأ Data من الـ Memory في مرحلة <code>M</code>، و<code>i+3</code> عايزة تقرأ Instruction من نفس الـ Memory في مرحلة <code>IF</code>. بما إن عندنا Port واحد بس، واحد منهم لازم يقف!`;
+        } else if (mode === "stall") {
+          mCycles.textContent = "10 Cycles";
+          mCycles.className = "metric-val warn";
+          mCyclesSub.textContent = "+1 cycle vs. ideal (9)";
+          mStalls.textContent = "1 Cycle";
+          mStalls.className = "metric-val warn";
+          mStallsSub.textContent = "Inserted on i+3 at CC4";
+          mCpi.textContent = "1.30";
+          mCpi.className = "metric-val warn";
+          mCpiSub.textContent = "1.0 + 0.30 × 1 (30% Mem)";
+          mHw.textContent = "1 Port + Stall";
+          mHw.className = "metric-val";
+          mHwSub.textContent = "Minimal silicon area";
+          explainEl.className = "callout warning";
+          explainEl.innerHTML = `<div class="callout-title">Slide 2 Solution — Correct Execution, But 30% Performance Penalty!</div>الـ Hardware أدّى الأولوية لـ <code>Ld</code> في Cycle 4 وحقن <code>stall</code> قبل <code>i+3</code>، فزحزح <code>i+3</code> و<code>i+4</code> Cycle كاملة (الـ 5 Instructions خلصوا في 10 Cycles بدل 9). الحل صح ورخيص في الـ Area، لكن على برنامج فيه 30% <code>Ld/St</code> بيرفع الـ CPI لـ <strong>1.30</strong>!`;
+        } else {
+          mCycles.textContent = "9 Cycles";
+          mCycles.className = "metric-val good";
+          mCyclesSub.textContent = "Ideal 5 + (5 - 1) cycles";
+          mStalls.textContent = "0 Cycles";
+          mStalls.className = "metric-val good";
+          mStallsSub.textContent = "Zero structural stalls";
+          mCpi.textContent = "1.00";
+          mCpi.className = "metric-val good";
+          mCpiSub.textContent = "Full 1 IPC throughput";
+          mHw.textContent = "Split L1 I$ + D$";
+          mHw.className = "metric-val";
+          mHwSub.textContent = "Harvard Architecture (+Area)";
+          explainEl.className = "callout tip";
+          explainEl.innerHTML = `<div class="callout-title">Best Solution ("Another Solution?") — Harvard Split L1 Caches!</div>بفصل الـ L1 Cache لـ <code>I-Cache</code> (تستخدمه <code>IF</code> فقط) و<code>D-Cache</code> (تستخدمه <code>M</code> فقط)، قدرنا في Cycle 4 ننفذ <code>Ld</code> في <code>M (D$)</code> و<code>i+3</code> في <code>IF (I$)</code> في نفس اللحظة بـ <strong>0 Stalls</strong> وبـ <code>CPI = 1.00</code>! وده بالظبط اللي موجود في كل الـ Modern CPUs.`;
+        }
+      }
+
+      modeBtns.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          renderLab2(this.getAttribute("data-mode"));
+        });
+      });
+
+      renderLab2("naive");
+    })();
+
+    /* ========================================================================
+       LAB 3: Rule 3 (ALU Idle M) & Rule 2 (Long DIV) Explorer
+       ======================================================================== */
+    (function () {
+      const modeBtns = document.getElementById("lab3-mode-btns");
+      const tableEl = document.getElementById("lab3-table");
+      const explainEl = document.getElementById("lab3-explain");
+
+      const mWb = document.getElementById("lab3-m-wb");
+      const mWbSub = document.getElementById("lab3-m-wb-sub");
+      const mLat = document.getElementById("lab3-m-lat");
+      const mLatSub = document.getElementById("lab3-m-lat-sub");
+      const mTp = document.getElementById("lab3-m-tp");
+      const mTpSub = document.getElementById("lab3-m-tp-sub");
+      const mRule = document.getElementById("lab3-m-rule");
+      const mRuleSub = document.getElementById("lab3-m-rule-sub");
+
+      function renderLab3(mode) {
+        modeBtns.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-mode") === mode);
+        });
+
+        let totalCols = 8;
+        let rows = [];
+        let hlCol = -1;
+        let hlCls = "";
+
+        if (mode === "skip-m") {
+          totalCols = 8;
+          hlCol = 5;
+          hlCls = "hl-col";
+          rows = [
+            {
+              label: "Ld x1, 0(x2)",
+              cells: { 1: ["IF", "if"], 2: ["ID", "id"], 3: ["EX", "ex"], 4: ["M", "mem"], 5: ["WB!", "conflict", "cell-conflict"] }
+            },
+            {
+              label: "ADD x3, x4, x5",
+              cells: { 2: ["IF", "if"], 3: ["ID", "id"], 4: ["EX", "ex"], 5: ["WB!", "conflict", "cell-conflict"] }
+            },
+            {
+              label: "SUB x6, x7, x8",
+              cells: { 3: ["IF", "if"], 4: ["ID", "id"], 5: ["EX", "ex"], 6: ["WB", "wb"] }
+            },
+            {
+              label: "OR x9, x10, x11",
+              cells: { 4: ["IF", "if"], 5: ["ID", "id"], 6: ["EX", "ex"], 7: ["WB", "wb"] }
+            }
+          ];
+
+          mWb.textContent = "1 Conflict (CC5)";
+          mWb.className = "metric-val bad";
+          mWbSub.textContent = "Ld & ADD collide on WB";
+          mLat.textContent = "4 Cycles";
+          mLat.className = "metric-val good";
+          mLatSub.textContent = "IF → ID → EX → WB";
+          mTp.textContent = "Blocked!";
+          mTp.className = "metric-val bad";
+          mTpSub.textContent = "Needs Stall or 2nd WB Port";
+          mRule.textContent = "Rule 3 Broken";
+          mRule.className = "metric-val bad";
+          mRuleSub.textContent = "Ld WB=Stg5 ≠ ADD WB=Stg4";
+
+          explainEl.className = "callout pitfall";
+          explainEl.innerHTML = `<div class="callout-title">Breaking Rule 3 Causes a Register File Write-Port Hazard!</div>صحيح إننا وفرنا Cycle في الـ Latency بتاعة <code>ADD</code> (بقت 4 بدل 5)، لكن في <strong>Cycle 5</strong> الـ <code>Ld</code> (اللي واخدة 5 Stages) والـ <code>ADD</code> (اللي واخدة 4 Stages) وصلوا لمرحلة <code>WB</code> في نفس اللحظة! عشان الـ Register File فيه Write Port واحد بس، هيحصل Structural Hazard وهنضطر إما نعمل Stall أو ندفع تمن Write Port تاني!`;
+        } else if (mode === "idle-m") {
+          totalCols = 8;
+          hlCol = 5;
+          hlCls = "hl-ok-col";
+          rows = [
+            {
+              label: "Ld x1, 0(x2)",
+              cells: { 1: ["IF", "if"], 2: ["ID", "id"], 3: ["EX", "ex"], 4: ["M", "mem"], 5: ["WB", "safe-dual", "cell-ok"] }
+            },
+            {
+              label: "ADD x3, x4, x5",
+              cells: { 2: ["IF", "if"], 3: ["ID", "id"], 4: ["EX", "ex"], 5: ["M (idle)", "idle-m"], 6: ["WB", "safe-dual", "cell-ok"] }
+            },
+            {
+              label: "SUB x6, x7, x8",
+              cells: { 3: ["IF", "if"], 4: ["ID", "id"], 5: ["EX", "ex"], 6: ["M (idle)", "idle-m"], 7: ["WB", "wb"] }
+            },
+            {
+              label: "OR x9, x10, x11",
+              cells: { 4: ["IF", "if"], 5: ["ID", "id"], 6: ["EX", "ex"], 7: ["M (idle)", "idle-m"], 8: ["WB", "wb"] }
+            }
+          ];
+
+          mWb.textContent = "0 Conflicts";
+          mWb.className = "metric-val good";
+          mWbSub.textContent = "CC5, CC6, CC7, CC8";
+          mLat.textContent = "5 Cycles";
+          mLat.className = "metric-val warn";
+          mLatSub.textContent = "+1 idle cycle in M stage";
+          mTp.textContent = "1.00 IPC";
+          mTp.className = "metric-val good";
+          mTpSub.textContent = "1 instruction/cycle steady";
+          mRule.textContent = "All 3 Rules OK";
+          mRule.className = "metric-val good";
+          mRuleSub.textContent = "All WB in Stage 5";
+
+          explainEl.className = "callout tip";
+          explainEl.innerHTML = `<div class="callout-title">Following Rule 3 — Clean Single Write Port at Full 1.0 IPC!</div>لما خلّينا <code>ADD</code> و<code>SUB</code> و<code>OR</code> يعدّوا على مرحلة <code>M (idle)</code>، كل الـ Instructions بقت بتوصل لـ <code>WB</code> في Stage رقم 5 بالظبط (<code>CC5 → CC6 → CC7 → CC8</code>). النتيجة: <strong>0 Write-Port Conflicts</strong> وبنفس الـ Single Write Port! الـ Trade-off الوحيد هو إن الـ ALU Latency زادت Cycle ("This may be less than optimal!"), لكن الـ Throughput فضل <code>1.00 IPC</code>.`;
+        } else {
+          // Break Rule 2: Long DIV (6 cycles in unpipelined Divider)
+          totalCols = 11;
+          hlCol = 5;
+          hlCls = "hl-warn-col";
+          rows = [
+            {
+              label: "DIV x1, x2, x3",
+              cells: {
+                1: ["IF", "if"],
+                2: ["ID", "id"],
+                3: ["DIV1", "div-busy"],
+                4: ["DIV2", "div-busy"],
+                5: ["DIV3", "div-busy"],
+                6: ["DIV4", "div-busy"],
+                7: ["DIV5", "div-busy"],
+                8: ["DIV6", "div-busy"],
+                9: ["M", "idle-m"],
+                10: ["WB", "wb"]
+              }
+            },
+            {
+              label: "ADD x4, x5, x6",
+              cells: {
+                2: ["IF", "if"],
+                3: ["ID", "id"],
+                4: ["EX", "ex"],
+                5: ["M (idle)", "idle-m"],
+                6: ["WB", "safe-dual"]
+              }
+            },
+            {
+              label: "DIV x7, x8, x9",
+              cells: {
+                3: ["IF", "if"],
+                4: ["ID", "id"],
+                5: ["stall", "stall", "cell-warn"],
+                6: ["stall", "stall", "cell-warn"],
+                7: ["stall", "stall", "cell-warn"],
+                8: ["stall", "stall", "cell-warn"],
+                9: ["DIV1", "div-busy"],
+                10: ["DIV2", "div-busy"],
+                11: ["DIV3", "div-busy"]
+              }
+            },
+            {
+              label: "SUB x10,x11,x12",
+              cells: {
+                6: ["IF", "if"],
+                7: ["ID", "id"],
+                8: ["EX", "ex"],
+                9: ["M (idle)", "idle-m"],
+                10: ["WB!", "conflict", "cell-conflict"]
+              }
+            }
+          ];
+
+          mWb.textContent = "WB Risk (CC10!)";
+          mWb.className = "metric-val bad";
+          mWbSub.textContent = "DIV & SUB meet at CC10";
+          mLat.textContent = "10c (DIV) / 5c (ALU)";
+          mLat.className = "metric-val warn";
+          mLatSub.textContent = "Variable latency";
+          mTp.textContent = "Stalls on 2nd DIV";
+          mTp.className = "metric-val warn";
+          mTpSub.textContent = "4 stalls on unpipelined DIV";
+          mRule.textContent = "Rule 2 Broken";
+          mRule.className = "metric-val bad";
+          mRuleSub.textContent = "DIV holds EX for 6 cycles";
+
+          explainEl.className = "callout warning";
+          explainEl.innerHTML = `<div class="callout-title">Breaking Rule 2 ("Some instructions like divide are much longer than others")</div>بصّ على الـ 2 Structural Hazards اللي حصلوا بسبب <code>DIV</code>: (1) لأن الـ Divider غير متقسم (Unpipelined) ومحجوز 6 Cycles (CC3..CC8)، الـ <code>DIV</code> التانية اضطرت تعمل <strong>4 Cycles Stall</strong> (CC5..CC8)! (2) وكمان لأن <code>DIV</code> طولت ووصلت لـ <code>WB</code> في Cycle 10، خبطت مع <code>SUB</code> اللي دخلت في Cycle 6 ووصلت <code>WB</code> في Cycle 10 برضه! عشان كده الـ CPUs بتحط Separate Multi-Cycle Unit + <strong>Writeback Arbiter</strong> للـ <code>DIV</code>.`;
+        }
+
+        let head = '<thead><tr><th class="inst-col">Instruction</th>';
+        for (let c = 1; c <= totalCols; c++) {
+          const isSpecial = c === hlCol || (mode === "long-div" && c === 10);
+          const thCls = c === 10 && mode === "long-div" ? ' class="hl-col"' : isSpecial ? ` class="${hlCls}"` : "";
+          head += `<th${thCls}>CC${c}</th>`;
+        }
+        head += "</tr></thead>";
+
+        let body = "<tbody>";
+        rows.forEach((r) => {
+          body += `<tr><td class="inst-col">${r.label}</td>`;
+          for (let c = 1; c <= totalCols; c++) {
+            const item = r.cells[c];
+            if (item) {
+              const tdCls = item[2] ? ` class="${item[2]}"` : "";
+              body += `<td${tdCls}><span class="stg ${item[1]}">${item[0]}</span></td>`;
+            } else {
+              body += "<td></td>";
+            }
+          }
+          body += "</tr>";
+        });
+        body += "</tbody>";
+
+        tableEl.innerHTML = head + body;
+      }
+
+      modeBtns.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          renderLab3(this.getAttribute("data-mode"));
+        });
+      });
+
+      renderLab3("skip-m");
+    })();
+  </script>
+</body>
+</html>

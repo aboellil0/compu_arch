@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer Architecture Interactive Lab</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      transition: transform 0.2s ease;
+      z-index: 30;
+    }
+
+    .brand {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .sidebar-tools {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .progress-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 10px;
+      margin-bottom: 6px;
+    }
+
+    .nav-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav-item {
+      width: 100%;
+      text-align: right;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: var(--font-ar);
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-item:hover {
+      border-color: var(--accent);
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .nav-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .nav-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-item.active .nav-num {
+      background: var(--card);
+    }
+
+    .nav-done {
+      font-size: 0.75rem;
+      color: var(--good);
+      font-weight: 700;
+    }
+
+    .nav-title-ar {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    .nav-title-en {
+      direction: ltr;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .sidebar-footer {
+      padding: 11px 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .sidebar-footer code {
+      font-size: 0.95em;
+      padding: 0 4px;
+    }
+
+    /* Main Workspace Stage */
+    .main-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .topbar {
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .topbar-title-wrap {
+      min-width: 0;
+    }
+
+    .topbar-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      direction: ltr;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 5px 11px;
+      font-size: 0.84rem;
+    }
+
+    .menu-toggle {
+      display: none;
+    }
+
+    .frame-wrap {
+      flex: 1;
+      position: relative;
+      background: var(--bg);
+    }
+
+    iframe#page-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: var(--bg);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        transform: translateX(100%);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .menu-toggle {
+        display: inline-flex;
+      }
+      .topbar-sub,
+      .hide-mobile {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-kicker">ITI · Computer Architecture</div>
+        <h1>Computer Architecture Lab</h1>
+        <p>شرح بالمصري · English terms زي ما المهندسين بيقولوها · Interactive labs</p>
+      </div>
+
+      <div class="sidebar-tools">
+        <input type="text" id="module-search" placeholder="Search: Pipeline, Cache, Latency..." />
+        <div class="progress-summary">
+          <span>تقدمك في المنهج</span>
+          <span class="en" id="progress-text">0 / 8</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="progress-bar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list" aria-label="Architecture Modules"></nav>
+
+      <div class="sidebar-footer">
+        كل درس عبارة عن ملف <code class="en">HTML</code> مستقل بيشتغل أونلاين أو من الجهاز مباشرة.
+      </div>
+    </aside>
+
+    <!-- Main Container -->
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="topbar-right">
+          <button class="btn btn-sm menu-toggle" id="menu-toggle" type="button">☰ القائمة</button>
+          <div class="topbar-title-wrap">
+            <div class="topbar-title" id="active-title">جاري التحميل...</div>
+            <div class="topbar-sub" id="active-sub">Loading module...</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn btn-sm" id="btn-prev" type="button">السابق</button>
+          <button class="btn btn-sm" id="btn-next" type="button">التالي</button>
+          <button class="btn btn-sm" id="btn-complete" type="button">✓ تم الفهم</button>
+          <a class="btn btn-sm hide-mobile" id="btn-standalone" href="#" target="_blank" style="text-decoration:none;">فتح منفرد ↗</a>
+          <button class="btn btn-sm" id="btn-theme" type="button" title="تبديل المظهر">🌙</button>
+        </div>
+      </header>
+
+      <div class="frame-wrap">
+        <iframe id="page-frame" title="Computer Architecture Module Viewer"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const MODULES = [
+        {
+          id: "01-cpu-performance",
+          file: "pages/01-cpu-performance.html",
+          num: "01",
+          titleAr: "الـ CPU Performance والـ Power و Amdahl's Law",
+          titleEn: "CPU Performance, Dynamic Power & Amdahl's Law",
+          keywords: "cpi clock frequency performance power amdahls law von neumann harvard"
+        },
+        {
+          id: "02-isa-datapath",
+          file: "pages/02-isa-datapath.html",
+          num: "02",
+          titleAr: "الـ ISA والـ Single-Cycle Datapath",
+          titleEn: "ISA & Single-Cycle CPU Datapath",
+          keywords: "isa risc cisc fetch decode execute alu control unit registers datapath"
+        },
+        {
+          id: "03-pipelining-hazards",
+          file: "pages/03-pipelining-hazards.html",
+          num: "03",
+          titleAr: "الـ Pipelining والـ Hazards",
+          titleEn: "Instruction Pipelining & Hazards",
+          keywords: "pipeline stages hazards structural data control forwarding stall raw war waw"
+        },
+        {
+          id: "04-cache-memory",
+          file: "pages/04-cache-memory.html",
+          num: "04",
+          titleAr: "الـ Memory Hierarchy والـ Cache",
+          titleEn: "Memory Hierarchy & Cache Mapping",
+          keywords: "cache locality temporal spatial direct mapped associative tag index offset amat"
+        },
+        {
+          id: "05-ilp-branch-prediction",
+          file: "pages/05-ilp-branch-prediction.html",
+          num: "05",
+          titleAr: "الـ ILP والـ Branch Prediction",
+          titleEn: "ILP, Branch Prediction & Out-of-Order",
+          keywords: "ilp branch prediction 2-bit saturating counter superscalar ooo rob register renaming"
+        },
+        {
+          id: "06-latency-throughput",
+          file: "pages/06-latency-throughput.html",
+          num: "06",
+          titleAr: "الـ Latency مقابل الـ Throughput",
+          titleEn: "Latency vs. Throughput, Pipelining & Little's Law",
+          keywords: "latency throughput response time execution time iron law ips flops bandwidth pipelining overhead littles law tail latency p99 sta gpu"
+        },
+        {
+          id: "07-down-to-reality-cisc-risc",
+          file: "pages/07-down-to-reality-cisc-risc.html",
+          num: "07",
+          titleAr: "الواقع الهندسي: CISC و RISC والـ Pipeline",
+          titleEn: "Down to Reality: CISC, RISC & Real-World Pipelining",
+          keywords: "cisc risc fixed variable width instruction format decode pipeline latches overhead structural hazard memory interrupt exception precise epc floating point division multi-cycle functional unit waw"
+        },
+        {
+          id: "08-dependences-structural-hazards",
+          file: "pages/08-dependences-structural-hazards.html",
+          num: "08",
+          titleAr: "الـ Dependences وتجنب الـ Structural Hazards",
+          titleEn: "Dependences, Hazards & Minimizing Structural Hazards",
+          keywords: "dependence hazard structural data control stall flush ld memory replication harvard von neumann pipeline resource design rules alu m stage wb port divide"
+        }
+      ];
+
+      const THEME_KEY = "comp_arch_theme";
+      const DONE_KEY = "comp_arch_done_modules";
+
+      const navList = document.getElementById("nav-list");
+      const frame = document.getElementById("page-frame");
+      const activeTitle = document.getElementById("active-title");
+      const activeSub = document.getElementById("active-sub");
+      const btnPrev = document.getElementById("btn-prev");
+      const btnNext = document.getElementById("btn-next");
+      const btnComplete = document.getElementById("btn-complete");
+      const btnStandalone = document.getElementById("btn-standalone");
+      const btnTheme = document.getElementById("btn-theme");
+      const searchInput = document.getElementById("module-search");
+      const progressText = document.getElementById("progress-text");
+      const progressBar = document.getElementById("progress-bar");
+      const sidebar = document.getElementById("sidebar");
+      const menuToggle = document.getElementById("menu-toggle");
+
+      let currentIndex = 0;
+      let doneSet = new Set();
+
+      try {
+        const savedDone = JSON.parse(localStorage.getItem(DONE_KEY) || "[]");
+        doneSet = new Set(savedDone);
+      } catch (e) {}
+
+      function getTheme() {
+        return document.documentElement.getAttribute("data-theme") || "light";
+      }
+
+      function setTheme(theme) {
+        const resolved = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", resolved);
+        btnTheme.textContent = resolved === "light" ? "🌙" : "☀️";
+        try {
+          localStorage.setItem(THEME_KEY, resolved);
+        } catch (e) {}
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: "SET_THEME", theme: resolved }, "*");
+        }
+      }
+
+      function saveDone() {
+        try {
+          localStorage.setItem(DONE_KEY, JSON.stringify(Array.from(doneSet)));
+        } catch (e) {}
+        updateProgressUI();
+      }
+
+      function updateProgressUI() {
+        const count = MODULES.filter((m) => doneSet.has(m.id)).length;
+        progressText.textContent = count + " / " + MODULES.length;
+        progressBar.style.width = Math.round((count / MODULES.length) * 100) + "%";
+      }
+
+      function renderNav(filterText = "") {
+        const q = filterText.trim().toLowerCase();
+        navList.innerHTML = "";
+        MODULES.forEach((mod, idx) => {
+          const match =
+            !q ||
+            mod.titleAr.toLowerCase().includes(q) ||
+            mod.titleEn.toLowerCase().includes(q) ||
+            mod.keywords.includes(q);
+          if (!match) return;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "nav-item" + (idx === currentIndex ? " active" : "");
+          const isDone = doneSet.has(mod.id);
+          btn.innerHTML = `
+            <div class="nav-top">
+              <span class="nav-num">${mod.num}</span>
+              ${isDone ? '<span class="nav-done">✓ مكتمل</span>' : ""}
+            </div>
+            <div class="nav-title-ar">${mod.titleAr}</div>
+            <div class="nav-title-en">${mod.titleEn}</div>
+          `;
+          btn.addEventListener("click", () => {
+            loadModule(idx);
+            sidebar.classList.remove("open");
+          });
+          navList.appendChild(btn);
+        });
+      }
+
+      function loadModule(index) {
+        if (index < 0 || index >= MODULES.length) return;
+        currentIndex = index;
+        const mod = MODULES[index];
+        const theme = getTheme();
+
+        activeTitle.textContent = mod.titleAr;
+        activeSub.textContent = mod.titleEn;
+        btnStandalone.href = mod.file;
+        frame.src = mod.file + "?theme=" + encodeURIComponent(theme);
+
+        btnPrev.disabled = index === 0;
+        btnNext.disabled = index === MODULES.length - 1;
+        if (doneSet.has(mod.id)) {
+          btnComplete.textContent = "✓ مكتمل (إلغاء)";
+          btnComplete.classList.add("btn-emerald");
+        } else {
+          btnComplete.textContent = "✓ تم الفهم";
+          btnComplete.classList.remove("btn-emerald");
+        }
+
+        window.location.hash = "page=" + mod.id;
+        renderNav(searchInput.value);
+      }
+
+      btnPrev.addEventListener("click", () => loadModule(currentIndex - 1));
+      btnNext.addEventListener("click", () => loadModule(currentIndex + 1));
+
+      btnComplete.addEventListener("click", () => {
+        const mod = MODULES[currentIndex];
+        if (doneSet.has(mod.id)) {
+          doneSet.delete(mod.id);
+        } else {
+          doneSet.add(mod.id);
+        }
+        saveDone();
+        loadModule(currentIndex);
+      });
+
+      btnTheme.addEventListener("click", () => {
+        setTheme(getTheme() === "dark" ? "light" : "dark");
+      });
+
+      searchInput.addEventListener("input", (e) => {
+        renderNav(e.target.value);
+      });
+
+      menuToggle.addEventListener("click", () => {
+        sidebar.classList.toggle("open");
+      });
+
+      frame.addEventListener("load", () => {
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: "SET_THEME", theme: getTheme() }, "*");
+        }
+      });
+
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+        setTheme(savedTheme);
+      } catch (e) {
+        setTheme("light");
+      }
+
+      updateProgressUI();
+
+      let startIdx = 0;
+      const hash = window.location.hash;
+      if (hash.startsWith("#page=")) {
+        const targetId = hash.replace("#page=", "");
+        const found = MODULES.findIndex((m) => m.id === targetId);
+        if (found !== -1) startIdx = found;
+      }
+      loadModule(startIdx);
+    })();
+  </script>
+</body>
+</html>

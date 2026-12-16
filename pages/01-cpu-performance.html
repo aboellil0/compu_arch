@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPU Performance, Power &amp; Amdahl's Law — أساسيات الـ Processor</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .ppa-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .ppa-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+
+    .ppa-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    .ppa-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--ink-2);
+    }
+
+    .arch-caption {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      border: 1px solid var(--line);
+      text-align: right;
+      font-size: 0.94rem;
+      color: var(--ink-2);
+    }
+
+    .cpu-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .cpu-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .cpu-box.cpu-a {
+      border-inline-start: 3px solid var(--c1);
+    }
+
+    .cpu-box.cpu-b {
+      border-inline-start: 3px solid var(--c3);
+    }
+
+    .cpu-box-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .cpu-box-header h4 {
+      margin: 0;
+      font-size: 1.06rem;
+    }
+
+    .cpu-a .cpu-box-header h4 { color: var(--c1); }
+    .cpu-b .cpu-box-header h4 { color: var(--c3); }
+
+    .badge-a {
+      color: var(--c1);
+      border-color: var(--c1);
+      background: var(--accent-soft);
+    }
+
+    .badge-b {
+      color: var(--c3);
+      border-color: var(--c3);
+      background: var(--good-soft);
+    }
+
+    .cpu-sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .winner-banner {
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin: 14px 0;
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--good);
+      background: var(--card);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .winner-title {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .speedup-pill {
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.94rem;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--good-soft);
+      color: var(--good);
+      border: 1px solid var(--good);
+    }
+
+    .bar-compare-wrap {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-top: 14px;
+    }
+
+    .bar-row {
+      margin: 10px 0;
+    }
+
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+      color: var(--ink-2);
+    }
+
+    .bar-fill-a {
+      height: 100%;
+      background: var(--c1);
+      transition: width 0.2s ease;
+    }
+
+    .bar-fill-b {
+      height: 100%;
+      background: var(--c3);
+      transition: width 0.2s ease;
+    }
+
+    .power-meter-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-top: 14px;
+    }
+
+    .power-bar-track {
+      width: 100%;
+      height: 18px;
+      background: var(--input);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      margin: 10px 0;
+    }
+
+    .power-bar-fill {
+      height: 100%;
+      width: 20%;
+      background: var(--good);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .amdahl-split-bar {
+      display: flex;
+      width: 100%;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--input);
+      direction: ltr;
+    }
+
+    .split-serial {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border-right: 1px solid var(--bad);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: width 0.2s ease;
+    }
+
+    .split-parallel {
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: width 0.2s ease;
+    }
+
+    .split-saved {
+      background: var(--good-soft);
+      color: var(--good);
+      border-left: 1px dashed var(--good);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: width 0.2s ease;
+    }
+
+    .svg-text-primary { fill: var(--ink); font-family: var(--font-mono); }
+    .svg-text-muted { fill: var(--muted); font-family: var(--font-mono); }
+    .svg-text-c1 { fill: var(--c1); font-family: var(--font-mono); }
+    .svg-text-c2 { fill: var(--c2); font-family: var(--font-mono); }
+    .svg-text-c3 { fill: var(--c3); font-family: var(--font-mono); }
+    .svg-text-c5 { fill: var(--c5); font-family: var(--font-mono); }
+    .svg-text-warn { fill: var(--warn); font-family: var(--font-mono); }
+    .svg-text-bad { fill: var(--bad); font-family: var(--font-mono); }
+    .svg-text-good { fill: var(--good); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- Clean Editorial Header -->
+    <header class="top">
+      <div class="kicker">MODULE 01 · CPU FUNDAMENTALS &amp; PERFORMANCE</div>
+      <h1>CPU Performance, Dynamic Power &amp; Amdahl's Law — أساسيات الـ Processor</h1>
+      <p>
+        إزاي بنقيس سرعة الـ CPU بجد بعيدًا عن خرافة الـ GHz؟
+        وليه الـ Von Neumann Bottleneck، والـ Power Wall، و Amdahl's Law هم اللي بيحكموا شكل أي Processor حديث؟
+      </p>
+      <nav class="toc" aria-label="Table of Contents">
+        <a href="#big-picture">1 · PPA Triangle</a>
+        <a href="#von-neumann-harvard">2 · Von Neumann vs Harvard</a>
+        <a href="#iron-law">3 · The Iron Law</a>
+        <a href="#dynamic-power">4 · Dynamic Power &amp; DVFS</a>
+        <a href="#amdahl">5 · Amdahl's Law</a>
+        <a href="#takeaways">6 · Common Pitfalls</a>
+        <a href="#quiz">7 · Quick Check</a>
+      </nav>
+    </header>
+
+    <!-- Section 1: Big Picture & PPA -->
+    <section class="card" id="big-picture">
+      <h2>1 · PPA Trade-off — الموازنة بين Power و Performance و Area</h2>
+      <p class="sub">Big Picture: Power, Performance, Area (PPA) Trade-offs</p>
+
+      <p>
+        أي Computer Architect أو RTL Designer وهو بيصمم Processor جديد، مش بيجري ورا السرعة وبس.
+        تصميم الـ CPU هو دايمًا لعبة موازنة (Trade-off) بين 3 أضلاع اسمهم مثلث الـ <code>PPA</code>: لو زودت ضلع منهم زيادة عن اللزوم، الضلعين التانيين ممكن ينهاروا!
+      </p>
+
+      <p>
+        ولما بنقيس الـ Performance، لازم نفرق بين مفهومين أساسيين:
+        الـ <code>Latency</code> يعني: <b class="en-def">How long does it take to complete one task?</b>
+        والـ <code>Throughput</code> يعني: <b class="en-def">How many tasks are completed per unit time?</b>
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> تخيل عندك CPU بينفذ Request واحدة في <code>10 ms</code> (ده الـ Latency)،
+        لو شغّلنا 4 Cores يخدموا Requests مختلفة Parallel، كل Request لسه بتاخد <code>10 ms</code>،
+        بس الـ Throughput نطّ من <code>100 tasks/sec</code> لـ <code>400 tasks/sec</code>.
+      </p>
+
+      <p>
+        <strong>التشبيه الواقعي:</strong> تخيل طيارة Concorde قصاد أتوبيس أو ميكروباص!
+        الطيارة بتوصلك في ساعة واحدة (Low Latency)، بس الميكروباص لو عملت منه أسطول هيشيل ركاب أكتر بكتير في الرحلة الواحدة (High Throughput).
+        الـ End User على الـ Laptop يهمه الـ Latency (الـ Program يفتح بسرعة)، بينما الـ Server في الـ Data Center يهمه الـ Throughput (يخدم مليون Request في الثانية).
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 270" width="760" height="270" role="img" aria-label="PPA trade-off triangle and Latency vs Throughput comparison">
+            <!-- Left: PPA Triangle -->
+            <rect x="14" y="14" width="415" height="242" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="221" y="36" text-anchor="middle" font-size="13" font-weight="700" class="svg-text-primary">PPA Design Trade-off Triangle</text>
+
+            <!-- Triangle edges -->
+            <line x1="221" y1="88" x2="108" y2="205" stroke="var(--line-strong)" stroke-width="2"/>
+            <line x1="221" y1="88" x2="334" y2="205" stroke="var(--line-strong)" stroke-width="2"/>
+            <line x1="108" y1="205" x2="334" y2="205" stroke="var(--line-strong)" stroke-width="2"/>
+
+            <!-- Edge labels -->
+            <text x="140" y="138" text-anchor="middle" font-size="9.5" transform="rotate(-46 140 138)" class="svg-text-muted">Higher f / VDD → More Watts</text>
+            <text x="302" y="138" text-anchor="middle" font-size="9.5" transform="rotate(46 302 138)" class="svg-text-muted">Bigger Cache / Cores → Die Size</text>
+            <text x="221" y="220" text-anchor="middle" font-size="9.5" class="svg-text-muted">More Transistors → Higher Leakage</text>
+
+            <!-- Center note -->
+            <text x="221" y="158" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-primary">PPA</text>
+            <text x="221" y="172" text-anchor="middle" font-size="9.5" class="svg-text-muted">Balance all 3</text>
+
+            <!-- Vertex 1: Performance (Top) -->
+            <rect x="146" y="50" width="150" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.8"/>
+            <text x="221" y="70" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-c1">Performance</text>
+            <text x="221" y="85" text-anchor="middle" font-size="10" class="svg-text-muted">Latency &amp; Throughput</text>
+
+            <!-- Vertex 2: Power (Bottom Left) -->
+            <rect x="28" y="190" width="156" height="46" rx="8" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.8"/>
+            <text x="106" y="210" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-c2">Power &amp; Thermal</text>
+            <text x="106" y="226" text-anchor="middle" font-size="10" class="svg-text-muted">Watts / Battery / Cooling</text>
+
+            <!-- Vertex 3: Area (Bottom Right) -->
+            <rect x="258" y="190" width="156" height="46" rx="8" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.8"/>
+            <text x="336" y="210" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-c3">Area &amp; Cost</text>
+            <text x="336" y="226" text-anchor="middle" font-size="10" class="svg-text-muted">Die mm² &amp; Silicon Yield</text>
+
+            <!-- Right: Latency vs Throughput Visual -->
+            <rect x="444" y="14" width="302" height="242" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="595" y="36" text-anchor="middle" font-size="13" font-weight="700" class="svg-text-primary">Latency vs. Throughput</text>
+
+            <!-- Latency box -->
+            <text x="462" y="64" font-size="11" font-weight="700" class="svg-text-c1">Latency (1 Task Time)</text>
+            <rect x="462" y="74" width="180" height="28" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5"/>
+            <text x="552" y="92" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c1">Task 1 (10 ms)</text>
+            <line x1="462" y1="112" x2="642" y2="112" stroke="var(--c1)" stroke-width="1.5"/>
+            <polygon points="462,112 469,108 469,116" fill="var(--c1)"/>
+            <polygon points="642,112 635,108 635,116" fill="var(--c1)"/>
+            <text x="552" y="126" text-anchor="middle" font-size="10" class="svg-text-muted">Start → Finish = 10 ms</text>
+
+            <!-- Divider -->
+            <line x1="462" y1="142" x2="728" y2="142" stroke="var(--line)" stroke-dasharray="4 4"/>
+
+            <!-- Throughput box -->
+            <text x="462" y="164" font-size="11" font-weight="700" class="svg-text-c3">Throughput (Tasks / sec)</text>
+            <rect x="462" y="174" width="84" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)"/>
+            <text x="504" y="190" text-anchor="middle" font-size="10" class="svg-text-c3">Task 1</text>
+            <rect x="552" y="174" width="84" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)"/>
+            <text x="594" y="190" text-anchor="middle" font-size="10" class="svg-text-c3">Task 2</text>
+            <rect x="642" y="174" width="84" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)"/>
+            <text x="684" y="190" text-anchor="middle" font-size="10" class="svg-text-c3">Task 3</text>
+            <rect x="462" y="204" width="264" height="24" rx="5" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="594" y="220" text-anchor="middle" font-size="10" class="svg-text-primary">4 Cores → 4× Tasks in same Δt</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 1</span> PPA Trade-off Triangle &amp; Latency vs. Throughput — أي تحسين في ضلع بيضغط على الضلعين التانيين، والفرق العملي بين وقت المهمة الواحدة وعدد المهام في الثانية.</figcaption>
+      </figure>
+
+      <div class="ppa-grid">
+        <div class="ppa-card">
+          <strong>1. Performance</strong>
+          <p>
+            بيتقاس بحاجتين: <code>Latency</code> (وقت إنهاء Task واحدة بالـ seconds) و <code>Throughput</code> (عدد الـ Tasks اللي بتخلص في وحدة الزمن).
+          </p>
+        </div>
+
+        <div class="ppa-card">
+          <strong>2. Power &amp; Thermal</strong>
+          <p>
+            كل Transistor بيعمل switching بيسحب Power ويطلع Heat. في الـ Mobile بنخاف على البطارية، وفي الـ Data Center بنخاف من فاتورة الكهرباء والـ Cooling — وده اللي بنسميه الـ Power Wall.
+          </p>
+        </div>
+
+        <div class="ppa-card">
+          <strong>3. Silicon Area &amp; Cost</strong>
+          <p>
+            حجم الـ Silicon (<code>Die Area</code> بالـ <code>mm²</code>) بيحدد الـ Cost بتاع الـ Processor ونسبة الشرايح السليمة (<code>Yield</code>). تزويد Cache أو Cores بيكبر الـ Area والـ Cost فورًا.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Important Note — ليه ما ينفعش نزود كل حاجة مع بعض؟</div>
+        زيادة الـ Cache أو عدد الـ Cores بتزود الـ Performance، لكن في نفس الوقت بتكبر الـ Die Area وترفع الـ Static Power. كل Architecture في السوق (Mobile vs Desktop vs Server) بتختار نقطة توازن مختلفة على مثلث الـ PPA.
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Target Domain</th>
+              <th>Primary Metric</th>
+              <th>Power Budget</th>
+              <th>Area Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Mobile / IoT</strong></td>
+              <td>Low Latency + Energy Efficiency</td>
+              <td>1 W – 5 W (Battery limited)</td>
+              <td>Very small Die Area &amp; low Cost</td>
+            </tr>
+            <tr>
+              <td><strong>Desktop / Workstation</strong></td>
+              <td>Single-thread Latency (Fast UI / Gaming)</td>
+              <td>65 W – 150 W (Fan / Liquid Cooling)</td>
+              <td>Medium Die + big L2/L3 Cache</td>
+            </tr>
+            <tr>
+              <td><strong>Data Center Server</strong></td>
+              <td>High Throughput (Tasks / sec / Watt)</td>
+              <td>200 W – 400 W+ (Rack Cooling)</td>
+              <td>Large Die with 64–128+ Cores</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">
+        الـ CPU design عبارة عن PPA trade-off بين <code>Performance</code> (Latency = time per task, Throughput = tasks per unit time)، و <code>Power</code>، و <code>Area</code>.
+      </p>
+    </section>
+
+    <!-- Section 2: Von Neumann vs Harvard -->
+    <section class="card" id="von-neumann-harvard">
+      <h2>2 · Von Neumann vs. Harvard — تنظيم الـ Memory والـ Bus</h2>
+      <p class="sub">Von Neumann vs. Pure Harvard &amp; Modified Harvard Architecture</p>
+
+      <p>
+        عشان الـ CPU ينفذ أي Program، محتاج حاجتين باستمرار: الـ <code>Instructions</code> اللي بتقوله يعمل إيه، والـ <code>Data</code> اللي الـ Instructions دي بتشتغل عليها.
+        في الـ Von Neumann Architecture، الـ Instructions والـ Data قاعدين في نفس الـ Main Memory وبيتنقلوا على نفس الـ System Bus.
+        هنا بيظهر الـ <code>Von Neumann Bottleneck</code> يعني: <b class="en-def">Performance limitation caused by sharing one bus between instruction fetch and data access.</b>
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> لو عندك Program فيه <code>100</code> Instructions، منهم <code>30</code> Instruction من نوع <code>LW</code>/<code>SW</code> (Load/Store).
+        في Pure Harvard تقدر تعمل Instruction Fetch و Data Access في نفس الـ Cycle، يعني المثالي <code>100 Cycles</code>.
+        في Von Neumann الصافي، الـ <code>30</code> Load/Store دول هيعملوا Structural Hazard على الـ Bus الواحد، فتحتاج على الأقل <code>130 Cycles</code> (أبطأ بنسبة 30%)!
+      </p>
+
+      <p>
+        <strong>التشبيه الواقعي:</strong> تخيل كوبري بحارة واحدة رايح جاي (Von Neumann Bus): لو عربية نقل (Data) معدية، عربية الملاكي (Instruction Fetch) لازم تقف وتستنى دورها.
+        أما Pure Harvard فهي كوبريين منفصلين: كوبري للـ Instructions وكوبري للـ Data، فالاتنين بيعدوا في نفس اللحظة من غير زحمة!
+      </p>
+
+      <ul>
+        <li>
+          <strong>Von Neumann (Stored-Program Concept):</strong>
+          الـ Instructions والـ Data متخزنين مع بعض في نفس الـ Main Memory عبر Single Shared Bus، وده بيسبب <code>Structural Hazard</code> وقت الـ Fetch + Load/Store.
+        </li>
+        <li>
+          <strong>Pure Harvard:</strong>
+          Memory مستقلة للـ Instructions بـ I-Bus خاص بيها، و Memory مستقلة للـ Data بـ D-Bus تاني. بتستخدم بكثافة في الـ Microcontrollers (AVR/PIC) والـ DSPs.
+        </li>
+        <li>
+          <strong>Modified Harvard (Modern CPUs):</strong>
+          جوه الـ Main RAM والـ L2/L3 Cache الدنيا موحدة (Von Neumann) عشان المرونة، لكن أول ما نقرب من الـ CPU Core في مستوى الـ L1 Cache بنفصلها: <code>L1 I-Cache</code> للـ Instructions و <code>L1 D-Cache</code> للـ Data!
+        </li>
+      </ul>
+
+      <!-- Interactive Figure 2: Von Neumann vs Harvard -->
+      <figure class="fig">
+        <div class="btn-row" style="justify-content:center; margin-top:0;">
+          <button type="button" class="btn active" id="arch-btn-vn" onclick="selectArch('vn')">Von Neumann</button>
+          <button type="button" class="btn" id="arch-btn-hv" onclick="selectArch('hv')">Pure Harvard</button>
+          <button type="button" class="btn" id="arch-btn-mh" onclick="selectArch('mh')">Modified Harvard (Modern CPU)</button>
+        </div>
+
+        <div class="scroll">
+          <svg id="arch-svg" viewBox="0 0 760 250" width="760" height="250" role="img" aria-label="Interactive Von Neumann vs Pure Harvard vs Modified Harvard architecture block diagram">
+            <!-- Populated cleanly via JS -->
+          </svg>
+        </div>
+
+        <div class="arch-caption" id="arch-caption"></div>
+        <figcaption><span class="fig-num">Figure 2</span> Von Neumann vs. Harvard Block Diagram — بدّل بين الـ 3 Architectures وشوف إزاي الـ Shared Bus بيعمل Bottleneck وإزاي الـ L1 Split Cache بيحلها.</figcaption>
+      </figure>
+
+      <div class="callout">
+        <div class="callout-title">Important Note — ليه ما عملناش الكمبيوتر كله Pure Harvard؟</div>
+        لأن لو الـ RAM نفسها اتفصلت لنصين ثابتين، مش هتقدر تستخدم Space فاضي في الـ Instruction RAM عشان تشيل Data أو العكس، وكمان الـ Compiler والـ OS بيحتاجوا يكتبوا الـ Program Code جوه الـ Memory كـ Data قبل ما يتنفذ. عشان كده <code>Modified Harvard</code> جمعت بين سرعة Harvard جوه الـ L1 ومرونة Von Neumann في الـ L2/L3/RAM.
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Comparison Metric</th>
+              <th>Von Neumann</th>
+              <th>Pure Harvard</th>
+              <th>Modified Harvard</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Memory Organization</strong></td>
+              <td>Single Unified Memory for Code &amp; Data</td>
+              <td>Two Separate Memories (Instruction &amp; Data)</td>
+              <td>Split <code>L1 I-Cache / L1 D-Cache</code> + Unified L2/L3/RAM</td>
+            </tr>
+            <tr>
+              <td><strong>Bus Count</strong></td>
+              <td>1 Shared System Bus (Bottleneck)</td>
+              <td>2 Independent Buses (I-Bus &amp; D-Bus)</td>
+              <td>2 Ports at Core-to-L1, Shared Bus to RAM</td>
+            </tr>
+            <tr>
+              <td><strong>Simultaneous Fetch + Data</strong></td>
+              <td>No — causes <code>Structural Hazard</code></td>
+              <td>Yes — every Clock Cycle</td>
+              <td>Yes — on <code>L1 Cache Hit</code></td>
+            </tr>
+            <tr>
+              <td><strong>Common Use Cases</strong></td>
+              <td>Legacy systems, Main RAM level</td>
+              <td>AVR / PIC Microcontrollers, DSPs</td>
+              <td>Modern x86, ARM &amp; RISC-V CPUs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>Von Neumann Bottleneck</code> بيحصل بسبب الـ Shared Bus بين Code و Data؛ والـ Modern CPUs بتحله بـ <code>Modified Harvard</code> (Split L1 I-Cache/D-Cache + Unified RAM).
+      </p>
+    </section>
+
+    <!-- Section 3: The Iron Law of Processor Performance -->
+    <section class="card" id="iron-law">
+      <h2>3 · The Iron Law — المعادلة الحقيقية لـ CPU Performance</h2>
+      <p class="sub">The Iron Law of Processor Performance &amp; GHz Myth</p>
+
+      <p>
+        ناس كتير بتشتري CPU لمجرد إن مكتوب عليه <code>5.0 GHz</code> وتفتكر إنه أسرع من Processor تاني <code>3.5 GHz</code>!
+        الكلام ده غلط وبيسموه <strong>خرافة الـ GHz (<code>GHz Myth</code>)</strong>.
+        الـ <code>Execution Time</code> يعني: <b class="en-def">Total time a CPU spends executing a program from start to finish.</b>
+        وعشان تحكم على الـ Performance الحقيقي، لازم تحسب التلات عوامل بتوع الـ Iron Law مش الـ Frequency لوحده.
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> نفس الـ Program فيه <code>IC = 20 Billion</code> Instructions.
+        لو <code>CPU A</code> شغال على <code>4.0 GHz</code> بس الـ <code>CPI = 2.0</code>، هيخلص في <code>(20 × 2.0) / 4.0 = 10.0 s</code>.
+        بينما <code>CPU B</code> شغال على <code>3.2 GHz</code> بس بـ <code>CPI = 1.0</code>، هيخلص في <code>(20 × 1.0) / 3.2 = 6.25 s</code> — يعني أسرع بـ <code>1.6×</code> رغم إن الـ Frequency بتاعه أقل!
+      </p>
+
+      <p>
+        <strong>التشبيه الواقعي:</strong> تخيل اتنين بيجروا سباق 100 متر:
+        الأول بيحرك رجله بسرعة رهيبة (High Frequency) بس خطوته قصيرة جدًا (High CPI = خطوات كتير للمتر)، والتاني خطوته واسعة جدًا (Low CPI / High IPC) فبيخلص السباق أسرع رغم إن إيقاع خطواته أهدى!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 230" width="760" height="230" role="img" aria-label="Iron Law of Processor Performance breakdown diagram">
+            <!-- Factor 1: IC -->
+            <rect x="20" y="20" width="150" height="66" rx="10" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="2"/>
+            <text x="95" y="45" text-anchor="middle" font-size="14" font-weight="700" class="svg-text-c1">IC</text>
+            <text x="95" y="62" text-anchor="middle" font-size="10.5" class="svg-text-primary">Instructions / Program</text>
+            <text x="95" y="77" text-anchor="middle" font-size="9.5" class="svg-text-muted">Dynamic count</text>
+
+            <!-- × sign -->
+            <text x="190" y="59" text-anchor="middle" font-size="20" font-weight="700" class="svg-text-primary">×</text>
+
+            <!-- Factor 2: CPI -->
+            <rect x="210" y="20" width="150" height="66" rx="10" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="2"/>
+            <text x="285" y="45" text-anchor="middle" font-size="14" font-weight="700" class="svg-text-c3">CPI</text>
+            <text x="285" y="62" text-anchor="middle" font-size="10.5" class="svg-text-primary">Cycles / Instruction</text>
+            <text x="285" y="77" text-anchor="middle" font-size="9.5" class="svg-text-muted">(Note: IPC = 1 / CPI)</text>
+
+            <!-- × sign -->
+            <text x="380" y="59" text-anchor="middle" font-size="20" font-weight="700" class="svg-text-primary">×</text>
+
+            <!-- Factor 3: T_clk -->
+            <rect x="400" y="20" width="150" height="66" rx="10" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="2"/>
+            <text x="475" y="45" text-anchor="middle" font-size="14" font-weight="700" class="svg-text-c5">T_clk = 1 / f</text>
+            <text x="475" y="62" text-anchor="middle" font-size="10.5" class="svg-text-primary">Seconds / Cycle</text>
+            <text x="475" y="77" text-anchor="middle" font-size="9.5" class="svg-text-muted">Clock Period (ns)</text>
+
+            <!-- = sign -->
+            <text x="570" y="59" text-anchor="middle" font-size="20" font-weight="700" class="svg-text-primary">=</text>
+
+            <!-- Result: T_exec -->
+            <rect x="590" y="20" width="150" height="66" rx="10" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+            <text x="665" y="45" text-anchor="middle" font-size="14" font-weight="700" class="svg-text-primary">T_exec</text>
+            <text x="665" y="62" text-anchor="middle" font-size="10.5" class="svg-text-primary">Seconds / Program</text>
+            <text x="665" y="77" text-anchor="middle" font-size="9.5" class="svg-text-good">Lower = Faster CPU</text>
+
+            <!-- Downward arrows to layer drivers -->
+            <line x1="95" y1="88" x2="95" y2="124" stroke="var(--c1)" stroke-width="1.8"/>
+            <polygon points="95,128 90,119 100,119" fill="var(--c1)"/>
+
+            <line x1="285" y1="88" x2="285" y2="124" stroke="var(--c3)" stroke-width="1.8"/>
+            <polygon points="285,128 280,119 290,119" fill="var(--c3)"/>
+
+            <line x1="475" y1="88" x2="475" y2="124" stroke="var(--c5)" stroke-width="1.8"/>
+            <polygon points="475,128 470,119 480,119" fill="var(--c5)"/>
+
+            <!-- Driver Boxes -->
+            <rect x="20" y="130" width="150" height="80" rx="8" fill="var(--card)" stroke="var(--line)"/>
+            <text x="95" y="150" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c1">Controlled By:</text>
+            <text x="95" y="168" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Algorithm</text>
+            <text x="95" y="184" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Compiler (-O3)</text>
+            <text x="95" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">• ISA Design</text>
+
+            <rect x="210" y="130" width="150" height="80" rx="8" fill="var(--card)" stroke="var(--line)"/>
+            <text x="285" y="150" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c3">Controlled By:</text>
+            <text x="285" y="168" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Pipeline &amp; ILP</text>
+            <text x="285" y="184" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Cache Hit Rate</text>
+            <text x="285" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Branch Predictor</text>
+
+            <rect x="400" y="130" width="150" height="80" rx="8" fill="var(--card)" stroke="var(--line)"/>
+            <text x="475" y="150" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c5">Controlled By:</text>
+            <text x="475" y="168" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Silicon Node (nm)</text>
+            <text x="475" y="184" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Critical Path Delay</text>
+            <text x="475" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">• Pipeline Depth</text>
+
+            <!-- Summary Note Box -->
+            <rect x="590" y="130" width="150" height="80" rx="8" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="665" y="154" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-primary">Speedup Formula</text>
+            <text x="665" y="176" text-anchor="middle" font-size="10.5" class="svg-text-c1">S = T_old / T_new</text>
+            <text x="665" y="196" text-anchor="middle" font-size="9.5" class="svg-text-muted">Only fair benchmark!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> The Iron Law Factor Breakdown — كل عامل في معادلة الـ Execution Time بيتحكم فيه Layer مختلف من الـ Software للـ Silicon.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          T_exec = IC × CPI × T_clk = (IC × CPI) / f
+        </div>
+        <div style="color: var(--accent); font-weight: 700; margin-top: 6px;">
+          MIPS = f / (CPI × 10⁶) = IC / (T_exec × 10⁶)
+        </div>
+        <ul class="var-list">
+          <li><strong>T_exec</strong> [seconds (s)]: Total CPU Execution Time for the program (lower is faster).</li>
+          <li><strong>IC</strong> [instructions]: Instruction Count — total dynamic instructions executed by the program.</li>
+          <li><strong>CPI</strong> [cycles / instruction]: Average Clock Cycles Per Instruction (Note: <strong>IPC = 1 / CPI</strong>).</li>
+          <li><strong>T_clk</strong> [seconds / cycle]: Clock Period = 1 / f (often in nanoseconds: 1 ns = 10⁻⁹ s).</li>
+          <li><strong>f</strong> [Hz = cycles / second]: Clock Frequency (1 GHz = 10⁹ Hz).</li>
+          <li><strong>MIPS</strong> [Million Instructions Per Second]: Instruction rate (misleading across different ISAs).</li>
+        </ul>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-title">Important Note — ليه الـ GHz والـ MIPS لوحدهم ممكن يخدعوك؟</div>
+        لو زودت الـ Pipeline Depth عشان ترفع الـ Frequency <code>f</code>، غالباً الـ Branch Misprediction Penalty والـ Stalls هيزيدوا، فالـ <code>CPI</code> هيعلى! وكمان مقارنة <code>MIPS</code> بين <code>x86 CISC</code> و <code>ARM RISC</code> خادعة لأن كل ISA ليها <code>IC</code> مختلف لنفس الـ Program.
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Iron Law Term</th>
+              <th>Units</th>
+              <th>What Affects It?</th>
+              <th>How to Improve Performance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>IC</code></td>
+              <td>Instructions / Program</td>
+              <td>Algorithm, Compiler Optimization, ISA</td>
+              <td>Decrease <code>IC</code> using better Algorithm or <code>-O3</code></td>
+            </tr>
+            <tr>
+              <td><code>CPI</code></td>
+              <td>Cycles / Instruction</td>
+              <td>ISA, Pipeline &amp; ILP, Cache Miss Rate, Branch Prediction</td>
+              <td>Decrease <code>CPI</code> (increase <code>IPC</code>)</td>
+            </tr>
+            <tr>
+              <td><code>T_clk = 1 / f</code></td>
+              <td>Seconds / Cycle</td>
+              <td>Silicon Process (nm), Critical Path Delay, Pipeline Depth</td>
+              <td>Decrease <code>T_clk</code> (raise <code>f</code>) without hurting <code>CPI</code> or Power</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Lab 1: CPU A vs CPU B Performance Race -->
+      <div class="lab-panel" id="lab-1">
+        <div class="lab-header">
+          <h3>Lab 1: سباق الـ Performance بين <span class="en">CPU A vs CPU B</span></h3>
+          <span class="lab-badge">INTERACTIVE LAB 1 · IRON LAW</span>
+        </div>
+
+        <p style="margin-top:0; color:var(--ink-2);">
+          غيّر قيم <code>IC</code> و <code>CPI</code> و <code>f</code> لكل Processor، أو جرب الـ Presets الجاهزة عشان تشوف بنفسك مين بيكسب السباق.
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="applyCpuPreset('ghzTrap')">GHz Myth Trap</button>
+          <button type="button" class="btn" onclick="applyCpuPreset('riscCisc')">CISC vs RISC Showdown</button>
+          <button type="button" class="btn" onclick="applyCpuPreset('compiler')">Compiler Effect (-O0 vs -O3)</button>
+          <button type="button" class="btn" onclick="applyCpuPreset('tie')">Equal T_exec (Different Specs)</button>
+        </div>
+
+        <div class="cpu-compare-grid">
+          <!-- CPU A Controls -->
+          <div class="cpu-box cpu-a">
+            <div class="cpu-box-header">
+              <h4>Processor A (<span class="en">CPU A</span>)</h4>
+              <span class="en-badge badge-a">Team A</span>
+            </div>
+            <div class="cpu-sliders">
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Instruction Count (<code>IC</code>)</span>
+                  <span class="slider-value" id="val-ic-a">20 B</span>
+                </div>
+                <input type="range" id="ic-a" min="1" max="50" step="1" value="20" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Average <code>CPI</code></span>
+                  <span class="slider-value" id="val-cpi-a">2.0</span>
+                </div>
+                <input type="range" id="cpi-a" min="0.5" max="4.0" step="0.1" value="2.0" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Clock Frequency (<code>f</code>)</span>
+                  <span class="slider-value" id="val-f-a">4.0 GHz</span>
+                </div>
+                <input type="range" id="f-a" min="1.0" max="5.0" step="0.1" value="4.0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- CPU B Controls -->
+          <div class="cpu-box cpu-b">
+            <div class="cpu-box-header">
+              <h4>Processor B (<span class="en">CPU B</span>)</h4>
+              <span class="en-badge badge-b">Team B</span>
+            </div>
+            <div class="cpu-sliders">
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Instruction Count (<code>IC</code>)</span>
+                  <span class="slider-value" id="val-ic-b">24 B</span>
+                </div>
+                <input type="range" id="ic-b" min="1" max="50" step="1" value="24" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Average <code>CPI</code></span>
+                  <span class="slider-value" id="val-cpi-b">1.0</span>
+                </div>
+                <input type="range" id="cpi-b" min="0.5" max="4.0" step="0.1" value="1.0" />
+              </div>
+
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Clock Frequency (<code>f</code>)</span>
+                  <span class="slider-value" id="val-f-b">3.2 GHz</span>
+                </div>
+                <input type="range" id="f-b" min="1.0" max="5.0" step="0.1" value="3.2" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Winner Banner -->
+        <div class="winner-banner" id="cpu-winner-banner">
+          <div class="winner-title" id="cpu-winner-text">CPU B هو الأسرع!</div>
+          <div class="speedup-pill" id="cpu-speedup-pill">Speedup (B over A) = 1.33x</div>
+        </div>
+
+        <!-- Live Metrics -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Execution Time <span class="en">T_exec (A)</span></div>
+            <div class="metric-val" style="color:var(--c1);" id="res-texec-a">10.00 s</div>
+            <div class="metric-sub en" id="res-tclk-a">T_clk = 0.250 ns</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Execution Time <span class="en">T_exec (B)</span></div>
+            <div class="metric-val" style="color:var(--c3);" id="res-texec-b">7.50 s</div>
+            <div class="metric-sub en" id="res-tclk-b">T_clk = 0.313 ns</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Rate <span class="en">MIPS (A)</span></div>
+            <div class="metric-val" style="color:var(--c1);" id="res-mips-a">2000</div>
+            <div class="metric-sub en" id="res-ipc-a">IPC = 0.50</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Rate <span class="en">MIPS (B)</span></div>
+            <div class="metric-val" style="color:var(--c3);" id="res-mips-b">3200</div>
+            <div class="metric-sub en" id="res-ipc-b">IPC = 1.00</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Bar Comparison -->
+        <div class="bar-compare-wrap">
+          <strong style="font-size:0.95rem;">مقارنة الـ <span class="en">Execution Time</span> (الأقصر هو الأسرع)</strong>
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en" style="color:var(--c1); font-weight:700;">CPU A</span>
+              <span class="en mono" id="bar-label-a">10.00 s</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-a" id="bar-fill-a" style="width:100%;"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en" style="color:var(--c3); font-weight:700;">CPU B</span>
+              <span class="en mono" id="bar-label-b">7.50 s</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-b" id="bar-fill-b" style="width:75%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout tip" id="cpu-interpretation" style="margin-bottom:0;"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ Iron Law بيقول <code>T_exec = (IC × CPI) / f</code>؛ الـ CPU الأسرع هو اللي بيخلص الـ Program في أقل Execution Time، مش اللي عنده أعلى GHz أو MIPS.
+      </p>
+    </section>
+
+    <!-- Section 4: Dynamic Power & Voltage Scaling -->
+    <section class="card" id="dynamic-power">
+      <h2>4 · Dynamic Power &amp; DVFS — معادلة الـ Power وتأثير الـ Voltage</h2>
+      <p class="sub">Dynamic Power, Power Wall &amp; Voltage Scaling (DVFS)</p>
+
+      <p>
+        لحد أوائل الألفينات، الشركات كانت بترفع الـ Clock Frequency <code>f</code> كل جيل لأن الـ Transistor كان بيصغر ومعاه الـ Supply Voltage <code>V_DD</code> بيقل، فكانت الـ Power ثابتة لكل Unit Area (<code>Dennard Scaling</code>).
+        لكن لما <code>V_DD</code> قرب من <code>1.0 V</code> مبقاش ينفع يقل أكتر بسبب الـ Leakage (<code>Static Power</code>)، فخبطنا في الـ <code>Power Wall</code>!
+        الـ <code>Dynamic Power</code> يعني: <b class="en-def">Power dissipated when transistors charge and discharge load capacitance between 0 and 1.</b>
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> لو عملت Overclock وزودت الـ Frequency <code>+20%</code> واضطريت ترفع <code>V_DD</code> معاه <code>+20%</code> عشان الـ Critical Path يلحق يخلص في الـ Cycle:
+        الـ Power مش بتزيد 20%... دي بتضرب في <code>1.2 × 1.2² = 1.728×</code> يعني زيادة <strong><code>+72.8%</code></strong> Power و Heat!
+        والعكس لو قللت <code>V_DD</code> بنسبة <code>20%</code> بس (<code>0.8×</code>) عند نفس الـ Frequency، الـ Power بتنزل لـ <code>0.8² = 0.64×</code> يعني توفير <strong><code>36%</code></strong>!
+      </p>
+
+      <p>
+        <strong>التشبيه الواقعي:</strong> تخيل بتملى وتفضّي جردل ميّه كل ثانية: حجم الجردل هو الـ Capacitance <code>C</code>، سرعة إيدك هي الـ Frequency <code>f</code>، وارتفاع الضغط هو الـ Voltage <code>V_DD</code>.
+        زيادة الضغط (<code>V_DD</code>) بتضاعف الشغل تربيع!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 245" width="760" height="245" role="img" aria-label="CMOS capacitor switching model and quadratic VDD power scaling chart">
+            <!-- Left Panel: CMOS Inverter Switching Sketch -->
+            <rect x="14" y="14" width="340" height="217" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="184" y="36" text-anchor="middle" font-size="12.5" font-weight="700" class="svg-text-primary">CMOS Gate Switching Model</text>
+
+            <!-- VDD rail -->
+            <line x1="70" y1="58" x2="180" y2="58" stroke="var(--c2)" stroke-width="2.5"/>
+            <text x="58" y="62" text-anchor="end" font-size="11" font-weight="700" class="svg-text-c2">VDD</text>
+
+            <!-- PMOS switch box -->
+            <line x1="125" y1="58" x2="125" y2="76" stroke="var(--ink)" stroke-width="1.8"/>
+            <rect x="92" y="76" width="66" height="28" rx="6" fill="var(--bad-soft)" stroke="var(--c2)"/>
+            <text x="125" y="94" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c2">PMOS</text>
+            <line x1="125" y1="104" x2="125" y2="128" stroke="var(--ink)" stroke-width="1.8"/>
+
+            <!-- Output node to C_load -->
+            <circle cx="125" cy="128" r="3.5" fill="var(--ink)"/>
+            <line x1="125" y1="128" x2="225" y2="128" stroke="var(--ink)" stroke-width="1.8"/>
+            <text x="178" y="121" text-anchor="middle" font-size="10" class="svg-text-c1">0 → 1 Charge</text>
+
+            <!-- NMOS switch box -->
+            <line x1="125" y1="128" x2="125" y2="148" stroke="var(--ink)" stroke-width="1.8"/>
+            <rect x="92" y="148" width="66" height="28" rx="6" fill="var(--accent-soft)" stroke="var(--c1)"/>
+            <text x="125" y="166" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">NMOS</text>
+            <line x1="125" y1="176" x2="125" y2="198" stroke="var(--ink)" stroke-width="1.8"/>
+            <!-- GND symbol -->
+            <line x1="108" y1="198" x2="142" y2="198" stroke="var(--ink)" stroke-width="2"/>
+            <line x1="114" y1="204" x2="136" y2="204" stroke="var(--ink)" stroke-width="1.5"/>
+            <text x="125" y="218" text-anchor="middle" font-size="10" class="svg-text-muted">GND (1 → 0 Discharge)</text>
+
+            <!-- Load Capacitor C_load -->
+            <line x1="225" y1="128" x2="225" y2="150" stroke="var(--ink)" stroke-width="1.8"/>
+            <line x1="206" y1="150" x2="244" y2="150" stroke="var(--c1)" stroke-width="3"/>
+            <line x1="206" y1="160" x2="244" y2="160" stroke="var(--c1)" stroke-width="3"/>
+            <line x1="225" y1="160" x2="225" y2="198" stroke="var(--ink)" stroke-width="1.8"/>
+            <line x1="210" y1="198" x2="240" y2="198" stroke="var(--ink)" stroke-width="2"/>
+            <text x="285" y="155" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c1">C_load</text>
+            <text x="285" y="172" text-anchor="middle" font-size="9.5" class="svg-text-muted">E = ½ C·VDD²</text>
+            <text x="285" y="186" text-anchor="middle" font-size="9.5" class="svg-text-muted">per transition</text>
+
+            <!-- Activity factor badge -->
+            <rect x="195" y="64" width="144" height="36" rx="6" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="267" y="80" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-primary">Switching Rate = α · f</text>
+            <text x="267" y="94" text-anchor="middle" font-size="9.5" class="svg-text-muted">P = α · C · VDD² · f</text>
+
+            <!-- Right Panel: Quadratic VDD Scaling Bars -->
+            <rect x="372" y="14" width="374" height="217" rx="10" fill="var(--card)" stroke="var(--line)"/>
+            <text x="559" y="36" text-anchor="middle" font-size="12.5" font-weight="700" class="svg-text-primary">Quadratic VDD² Effect (Fixed α, C, f)</text>
+
+            <!-- Axis baseline -->
+            <line x1="406" y1="184" x2="722" y2="184" stroke="var(--muted)" stroke-width="1.5"/>
+
+            <!-- Bar 1: 0.80V -> 0.64x -->
+            <rect x="424" y="146" width="54" height="38" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6"/>
+            <text x="451" y="139" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-good">0.64×</text>
+            <text x="451" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">0.80 V</text>
+            <text x="451" y="214" text-anchor="middle" font-size="9.5" class="svg-text-good">-36% Power</text>
+
+            <!-- Bar 2: 1.00V -> 1.00x -->
+            <rect x="502" y="124" width="54" height="60" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6"/>
+            <text x="529" y="117" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">1.00×</text>
+            <text x="529" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">1.00 V</text>
+            <text x="529" y="214" text-anchor="middle" font-size="9.5" class="svg-text-muted">Baseline</text>
+
+            <!-- Bar 3: 1.20V -> 1.44x -->
+            <rect x="580" y="98" width="54" height="86" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6"/>
+            <text x="607" y="91" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">1.44×</text>
+            <text x="607" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">1.20 V</text>
+            <text x="607" y="214" text-anchor="middle" font-size="9.5" class="svg-text-warn">+44% Power</text>
+
+            <!-- Bar 4: 1.44V -> 2.07x -->
+            <rect x="658" y="60" width="54" height="124" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6"/>
+            <text x="685" y="53" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-bad">2.07×</text>
+            <text x="685" y="200" text-anchor="middle" font-size="10.5" class="svg-text-primary">1.44 V</text>
+            <text x="685" y="214" text-anchor="middle" font-size="9.5" class="svg-text-bad">+107% Power</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 4</span> CMOS Capacitor Switching &amp; Quadratic V_DD² Scaling — كل Cycle بتشحن وتفضّي C_load، وتقليل V_DD بنسبة بسيطة بيوفر Power ضخمة عشان التربيع.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          P_dynamic = α × C × V_DD² × f
+        </div>
+        <div style="font-size:0.88rem; color:var(--good); margin-bottom:6px;">
+          Unit Trick: 1 nF × 1 GHz = (10⁻⁹ F) × (10⁹ s⁻¹) = 1 F·s⁻¹ → so P [Watts] = α × C[nF] × V_DD² × f[GHz]
+        </div>
+        <ul class="var-list">
+          <li><strong>P_dynamic</strong> [Watts (W)]: Dynamic switching power dissipated during 0↔1 transitions.</li>
+          <li><strong>α</strong> [dimensionless, 0.1–1.0]: Activity Factor — fraction of gates switching per clock cycle.</li>
+          <li><strong>C</strong> [nF = 10⁻⁹ F]: Effective switched load capacitance of the circuit.</li>
+          <li><strong>V_DD</strong> [Volts (V)]: Supply voltage — notice the <strong>quadratic</strong> impact (V_DD²).</li>
+          <li><strong>f</strong> [GHz = 10⁹ Hz]: Clock frequency.</li>
+        </ul>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-title">Important Note — ليه V_DD² هي أساس الـ DVFS والـ Multi-Core؟</div>
+        لأن الـ Power بتتناسب مع مربع <code>V_DD</code>! تقنية <code>DVFS</code> (Dynamic Voltage and Frequency Scaling) بتقلل الـ Voltage والـ Frequency وقت الـ Light Load فتطول عمر البطارية جداً.
+        وده كمان سبب التحول لـ Multi-core: بدل Core واحد على <code>5 GHz</code> بـ Voltage عالي، نشغل 2 أو 4 Cores على Frequency و Voltage أقل فنحقق نفس الـ Throughput بـ Power أقل بكتير!
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Operating Mode</th>
+              <th><code>V_DD</code> [V]</th>
+              <th><code>f</code> [GHz]</th>
+              <th>Relative <code>P_dynamic</code></th>
+              <th>Engineering Trade-off</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>DVFS Eco Mode</strong></td>
+              <td><code>0.80 V</code></td>
+              <td><code>1.8 GHz</code></td>
+              <td><code>0.27×</code></td>
+              <td>Maximum Battery Life, lower single-thread speed</td>
+            </tr>
+            <tr>
+              <td><strong>Baseline Nominal</strong></td>
+              <td><code>1.20 V</code></td>
+              <td><code>3.0 GHz</code></td>
+              <td><code>1.00×</code></td>
+              <td>Balanced PPA point for Laptop/Desktop</td>
+            </tr>
+            <tr>
+              <td><strong>Voltage Drop (-20%)</strong></td>
+              <td><code>0.96 V</code></td>
+              <td><code>3.0 GHz</code></td>
+              <td><code>0.64×</code></td>
+              <td>36% Power saved without reducing Clock Frequency</td>
+            </tr>
+            <tr>
+              <td><strong>Overclocking</strong></td>
+              <td><code>1.45 V</code></td>
+              <td><code>4.8 GHz</code></td>
+              <td><code>2.92×</code></td>
+              <td>+60% Frequency costs ~192% more Dynamic Power!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Lab 2: Dynamic Power -->
+      <div class="lab-panel" id="lab-2">
+        <div class="lab-header">
+          <h3>Lab 2: حاسبة الـ Dynamic Power وتأثير <span class="en">V_DD²</span></h3>
+          <span class="lab-badge">INTERACTIVE LAB 2 · POWER WALL</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="applyPowerPreset('baseline')">Baseline (1.20V, 3.0 GHz)</button>
+          <button type="button" class="btn btn-emerald" onclick="applyPowerPreset('drop20')">-20% VDD (~36% Power Saved)</button>
+          <button type="button" class="btn" onclick="applyPowerPreset('eco')">DVFS Eco (0.80V, 1.8 GHz)</button>
+          <button type="button" class="btn" onclick="applyPowerPreset('oc')">Overclock (1.45V, 4.8 GHz)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Activity Factor (<code>α</code>)</span>
+              <span class="slider-value" id="val-alpha">0.60</span>
+            </div>
+            <input type="range" id="pwr-alpha" min="0.1" max="1.0" step="0.05" value="0.60" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Load Capacitance (<code>C</code>)</span>
+              <span class="slider-value" id="val-cap">12.0 nF</span>
+            </div>
+            <input type="range" id="pwr-cap" min="1.0" max="20.0" step="0.5" value="12.0" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Supply Voltage (<code>V_DD</code>)</span>
+              <span class="slider-value" id="val-vdd">1.20 V</span>
+            </div>
+            <input type="range" id="pwr-vdd" min="0.60" max="1.50" step="0.01" value="1.20" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Clock Frequency (<code>f</code>)</span>
+              <span class="slider-value" id="val-pwr-f">3.0 GHz</span>
+            </div>
+            <input type="range" id="pwr-f" min="1.0" max="5.0" step="0.1" value="3.0" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Dynamic Power <span class="en">P_dynamic</span></div>
+            <div class="metric-val" id="res-power-w">31.10 W</div>
+            <div class="metric-sub" id="res-power-tier">Normal Load</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">vs. Baseline (<span class="en">31.10 W</span>)</div>
+            <div class="metric-val" id="res-power-delta">0.0%</div>
+            <div class="metric-sub">Power Delta</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Energy per Cycle <span class="en">(E = α·C·V²)</span></div>
+            <div class="metric-val" id="res-energy-cycle">10.37 nJ</div>
+            <div class="metric-sub">Depends on V_DD², not f!</div>
+          </div>
+        </div>
+
+        <div class="power-meter-card">
+          <div class="bar-row-head">
+            <strong>Thermal Envelope (<span class="en">Dynamic Power Scale</span>)</strong>
+            <span class="en mono" id="power-bar-label">31.10 W / 180 W max scale</span>
+          </div>
+          <div class="power-bar-track">
+            <div class="power-bar-fill" id="power-bar-fill"></div>
+          </div>
+          <div id="power-interpretation" style="font-size:0.92rem; color:var(--ink-2); margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <p class="takeaway">
+        معادلة <code>P_dynamic = α · C · V_DD² · f</code> معناها إن تقليل الـ <code>V_DD</code> هو أقوى سلاح لتقليل الـ Power، وده أساس تقنية <code>DVFS</code> والهروب من الـ <code>Power Wall</code>.
+      </p>
+    </section>
+
+    <!-- Section 5: Amdahl's Law -->
+    <section class="card" id="amdahl">
+      <h2>5 · Amdahl's Law — حدود الـ Speedup في الـ Parallel Execution</h2>
+      <p class="sub">Amdahl's Law, Serial Bottleneck &amp; Diminishing Returns</p>
+
+      <p>
+        لما خبطنا في الـ Power Wall، الشركات اتجهت للـ Multi-core Processors والـ Hardware Accelerators.
+        بس السؤال المهم: لو جبنا CPU فيه <code>64 Cores</code> بدل <code>1 Core</code>، هل الـ Program هيخلص أسرع 64 مرة؟
+        الإجابة القاطعة من <code>Amdahl's Law</code> هي: <strong>لأ، إلا لو الـ Program كله Parallel 100%!</strong>
+        الـ <code>Amdahl's Law</code> يعني: <b class="en-def">Overall speedup is strictly bounded by the serial fraction that cannot be parallelized.</b>
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> لو عندك Program نسبة الـ Parallel فيه <code>p = 0.80</code> والجزء الـ Serial هو <code>1 - p = 0.20</code>.
+        حتى لو شغلته على <code>4 Cores</code>، الـ Speedup الكلي هو <code>1 / (0.20 + 0.80 / 4) = 2.50×</code> مش <code>4×</code>!
+        ولو جبت مليون Core (<code>s → ∞</code>)، الـ <code>20%</code> الـ Serial مش هيروحوا، فأقصى Speedup نظري هو <code>1 / 0.20 = 5.0×</code> وبس.
+      </p>
+
+      <p>
+        <strong>التشبيه الواقعي:</strong> تخيل مشوار من القاهرة لإسكندرية: بتقضي ساعتين في زحمة وسط البلد (<code>Serial</code> مينفعش يتسرع) وساعتين على الطريق الصحراوي (<code>Parallel</code>).
+        حتى لو جبت صاروخ يطير الطريق الصحراوي في 0 دقيقة (<code>s → ∞</code>)، المشوار عمره ما هيقل عن الساعتين بتوع الزحمة — يعني أقصى Speedup هو <code>4 / 2 = 2×</code>!
+      </p>
+
+      <!-- Figure 5: Wikimedia Commons Amdahl's Law Speedup Curves -->
+      <figure class="fig">
+        <img src="../assets/images/amdahls-law.png" class="ext-diagram" alt="Amdahl's Law speedup curves showing theoretical speedup versus number of processors for 50%, 75%, 90%, and 95% parallel portions" />
+        <figcaption><span class="fig-num">Figure 5</span> Amdahl's Law Speedup Curves (<code>S_overall</code> vs. Number of Processors) — كل ما نسبة الـ Parallel <code>p</code> تقل، الـ Curve بيخبط في السقف بدري مهما زودت Cores.<span class="fig-src">(Source: Wikimedia Commons)</span></figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          S_overall = T_old / T_new = 1 / ((1 - p) + p / s)
+        </div>
+        <div style="color: var(--bad); font-weight: 700; margin-top: 6px;">
+          Asymptotic Ceiling (as s → ∞): S_max = 1 / (1 - p)
+        </div>
+        <ul class="var-list">
+          <li><strong>S_overall</strong> [dimensionless]: Overall speedup of the entire system/program.</li>
+          <li><strong>p</strong> [0 to 1]: Fraction of original execution time that can be parallelized/enhanced.</li>
+          <li><strong>(1 - p)</strong> [0 to 1]: Serial (un-enhanced) fraction that remains untouched.</li>
+          <li><strong>s</strong> [≥ 1]: Speedup factor applied only to the enhanced fraction p (e.g., number of Cores).</li>
+        </ul>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Important Note — قاعدة "Make the Common Case Fast" و Diminishing Returns</div>
+        لو عايز تسرّع أي System، ركز على الجزء اللي بياخد أكبر نسبة من الـ Execution Time (<code>p</code>). وكمان خلي بالك من الـ <code>Diminishing Returns</code>: بعد عدد معين من الـ Cores، كل Core زيادة بيديك فرق Speedup تافه طالما الجزء الـ Serial <code>(1 - p)</code> لسه موجود.
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Parallel Fraction (<code>p</code>)</th>
+              <th>Serial Fraction (<code>1 - p</code>)</th>
+              <th><code>S</code> at 4 Cores</th>
+              <th><code>S</code> at 16 Cores</th>
+              <th><code>S</code> at 64 Cores</th>
+              <th>Max Ceiling (<code>S_max</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>50%</code> (0.50)</td>
+              <td><code>50%</code></td>
+              <td><code>1.60×</code></td>
+              <td><code>1.88×</code></td>
+              <td><code>1.97×</code></td>
+              <td><code>2.00×</code></td>
+            </tr>
+            <tr>
+              <td><code>75%</code> (0.75)</td>
+              <td><code>25%</code></td>
+              <td><code>2.29×</code></td>
+              <td><code>3.37×</code></td>
+              <td><code>3.82×</code></td>
+              <td><code>4.00×</code></td>
+            </tr>
+            <tr>
+              <td><code>90%</code> (0.90)</td>
+              <td><code>10%</code></td>
+              <td><code>3.08×</code></td>
+              <td><code>6.40×</code></td>
+              <td><code>8.77×</code></td>
+              <td><code>10.00×</code></td>
+            </tr>
+            <tr>
+              <td><code>95%</code> (0.95)</td>
+              <td><code>5%</code></td>
+              <td><code>3.48×</code></td>
+              <td><code>9.14×</code></td>
+              <td><code>15.42×</code></td>
+              <td><code>20.00×</code></td>
+            </tr>
+            <tr>
+              <td><code>99%</code> (0.99)</td>
+              <td><code>1%</code></td>
+              <td><code>3.88×</code></td>
+              <td><code>13.91×</code></td>
+              <td><code>39.26×</code></td>
+              <td><code>100.00×</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Lab 3: Amdahl's Law Curve -->
+      <div class="lab-panel" id="lab-3">
+        <div class="lab-header">
+          <h3>Lab 3: منحنى <span class="en">Amdahl's Law (Speedup Curve &amp; Ceiling)</span></h3>
+          <span class="lab-badge">INTERACTIVE LAB 3 · AMDAHL'S LAW</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn" onclick="applyAmdahlPreset(50, 8)">p = 50% (Max 2x)</button>
+          <button type="button" class="btn btn-primary" onclick="applyAmdahlPreset(80, 8)">p = 80% (Max 5x)</button>
+          <button type="button" class="btn" onclick="applyAmdahlPreset(95, 16)">p = 95% (Max 20x)</button>
+          <button type="button" class="btn" onclick="applyAmdahlPreset(99, 32)">p = 99% (Max 100x)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Parallel Fraction (<code>p</code>)</span>
+              <span class="slider-value" id="val-amdahl-p">80% (0.80)</span>
+            </div>
+            <input type="range" id="amdahl-p" min="10" max="99" step="1" value="80" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Speedup Factor / Cores (<code>s</code>)</span>
+              <span class="slider-value" id="val-amdahl-s">8x</span>
+            </div>
+            <input type="range" id="amdahl-s" min="1" max="64" step="1" value="8" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Overall Speedup (<span class="en">S_overall</span>)</div>
+            <div class="metric-val" style="color:var(--good);" id="res-amdahl-s">3.33x</div>
+            <div class="metric-sub" id="res-amdahl-time">New Time = 30.0% of baseline</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Asymptotic Ceiling (<span class="en">s → ∞</span>)</div>
+            <div class="metric-val" style="color:var(--bad);" id="res-amdahl-max">5.00x</div>
+            <div class="metric-sub en" id="res-amdahl-serial">Serial (1 - p) = 20%</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Ceiling Reached</div>
+            <div class="metric-val" style="color:var(--warn);" id="res-amdahl-pct">66.7%</div>
+            <div class="metric-sub" id="res-amdahl-eff">Parallel Efficiency (S/s) = 41.7%</div>
+          </div>
+        </div>
+
+        <!-- Visual Time Split Before/After -->
+        <div class="card" style="background:var(--card); margin:14px 0; padding:14px 18px;">
+          <div style="font-size:0.9rem; margin-bottom:8px; color:var(--ink-2);">
+            <strong>تخيل الـ Execution Time قبل وبعد الـ Speedup:</strong> الجزء الأحمر (<code>Serial 1-p</code>) ثابت مش بيصغر!
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">Before (<span class="en">100% Baseline Time</span>):</div>
+          <div class="amdahl-split-bar" style="margin-bottom:10px;">
+            <div class="split-serial" id="split-before-serial" style="width:20%;">Serial 20%</div>
+            <div class="split-parallel" id="split-before-par" style="width:80%;">Parallel 80%</div>
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">After Speedup (<span class="en" id="split-s-label">s = 8x</span>):</div>
+          <div class="amdahl-split-bar">
+            <div class="split-serial" id="split-after-serial" style="width:20%;">20%</div>
+            <div class="split-parallel" id="split-after-par" style="width:10%;">10%</div>
+            <div class="split-saved" id="split-after-saved" style="width:70%;">Saved 70%</div>
+          </div>
+        </div>
+
+        <!-- Live SVG Curve Figure 6 -->
+        <figure class="fig" style="background:var(--card); margin-bottom:12px;">
+          <div class="scroll">
+            <svg id="amdahl-svg" viewBox="0 0 700 320" width="700" height="320" role="img" aria-label="Interactive Amdahl's Law curve with live operating point and ceiling">
+              <!-- Drawn dynamically by JS -->
+            </svg>
+          </div>
+          <figcaption><span class="fig-num">Figure 6</span> Live Amdahl's Law Simulator — حرّك الـ Sliders عشان تشوف النقطة الحالية والـ Asymptotic Ceiling.</figcaption>
+        </figure>
+
+        <div class="callout tip" id="amdahl-interpretation" style="margin-bottom:0;"></div>
+      </div>
+
+      <p class="takeaway">
+        قانون <code>Amdahl's Law</code> بيحط سقف صلب <code>S_max = 1 / (1 - p)</code>؛ عشان كده تقليل الـ Serial part هو مفتاح الـ Scaling الحقيقي.
+      </p>
+    </section>
+
+    <!-- Section 6: Pitfalls & Engineering Perspective -->
+    <section class="card" id="takeaways">
+      <h2>6 · Common Pitfalls &amp; Takeaways — أخطاء مشهورة في قياس الـ Performance</h2>
+      <p class="sub">Common Pitfalls &amp; Engineering Perspective</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 210" width="760" height="210" role="img" aria-label="Engineering decision map for optimizing CPU performance">
+            <!-- Root box -->
+            <rect x="260" y="14" width="240" height="40" rx="8" fill="var(--elevated)" stroke="var(--ink)" stroke-width="1.8"/>
+            <text x="380" y="39" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-primary">Program Too Slow? (High T_exec)</text>
+
+            <!-- Connectors -->
+            <line x1="380" y1="54" x2="380" y2="76" stroke="var(--muted)" stroke-width="1.6"/>
+            <line x1="130" y1="76" x2="630" y2="76" stroke="var(--muted)" stroke-width="1.6"/>
+            <line x1="130" y1="76" x2="130" y2="96" stroke="var(--c1)" stroke-width="1.6"/>
+            <line x1="380" y1="76" x2="380" y2="96" stroke="var(--c3)" stroke-width="1.6"/>
+            <line x1="630" y1="76" x2="630" y2="96" stroke="var(--c5)" stroke-width="1.6"/>
+
+            <!-- Branch 1: High IC -->
+            <rect x="24" y="96" width="212" height="98" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.8"/>
+            <text x="130" y="118" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c1">1. High IC?</text>
+            <text x="130" y="138" text-anchor="middle" font-size="10" class="svg-text-primary">• Better Algorithm (O(n log n))</text>
+            <text x="130" y="156" text-anchor="middle" font-size="10" class="svg-text-primary">• Compiler Flags (-O3 / Vector)</text>
+            <text x="130" y="174" text-anchor="middle" font-size="10" class="svg-text-muted">Cuts Instructions directly</text>
+
+            <!-- Branch 2: High CPI -->
+            <rect x="274" y="96" width="212" height="98" rx="8" fill="var(--card)" stroke="var(--c3)" stroke-width="1.8"/>
+            <text x="380" y="118" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c3">2. High CPI (Stalls)?</text>
+            <text x="380" y="138" text-anchor="middle" font-size="10" class="svg-text-primary">• Bigger Cache / Lower Misses</text>
+            <text x="380" y="156" text-anchor="middle" font-size="10" class="svg-text-primary">• Branch Predictor &amp; OoO</text>
+            <text x="380" y="174" text-anchor="middle" font-size="10" class="svg-text-muted">Raises IPC without extra VDD</text>
+
+            <!-- Branch 3: Hit Power Wall -->
+            <rect x="524" y="96" width="212" height="98" rx="8" fill="var(--card)" stroke="var(--c5)" stroke-width="1.8"/>
+            <text x="630" y="118" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c5">3. Hit Power Wall (f maxed)?</text>
+            <text x="630" y="138" text-anchor="middle" font-size="10" class="svg-text-primary">• Parallelize Code (raise p)</text>
+            <text x="630" y="156" text-anchor="middle" font-size="10" class="svg-text-primary">• Multi-core + DVFS / Accelerators</text>
+            <text x="630" y="174" text-anchor="middle" font-size="10" class="svg-text-muted">Mind Amdahl's Serial 1 - p</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 7</span> Performance Optimization Decision Map — لما الـ Program يكون بطيء، تشخّص السبب هل هو IC ولا CPI ولا Power Wall قبل ما تزود Cores.</figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <div class="callout pitfall" style="margin:0;">
+          <div class="callout-title">Pitfall 1: المقارنة بـ MIPS أو GHz لوحدهم</div>
+          الـ <code>MIPS</code> بيقيس عدد الـ Instructions في الثانية بغض النظر كل Instruction بيعمل شغل قد إيه! لو RISC CPU احتاج اتنين Instructions مكان Instruction واحد في CISC CPU، الـ MIPS بتاعه هيبان أعلى على الفاضي. المعيار الوحيد العادل هو الـ <strong><code>T_exec</code></strong> على Benchmarks حقيقية زي <code>SPEC CPU</code>.
+        </div>
+
+        <div class="callout warning" style="margin:0;">
+          <div class="callout-title">Pitfall 2: إمتى Amdahl's Law بيتكسر عمليًا؟ (Gustafson's Law)</div>
+          <code>Amdahl's Law</code> بيفترض إن حجم الـ Workload ثابت. لكن في الواقع لما بيكون عندنا <code>64 Cores</code>، إحنا بنكبر الـ Workload (مثلاً 4K Video أو AI Model أكبر) فالنسبة <code>p</code> نفسها بتكبر! بس في أي Workload ثابت الحجم، <code>Amdahl's Law</code> هو اللي بيحكم.
+        </div>
+      </div>
+
+      <p class="takeaway">
+        قارن دايمًا بالـ <code>T_exec</code> على Benchmarks حقيقية، وحل الـ Bottleneck من مكانه الصح (<code>IC</code> أو <code>CPI</code> أو <code>Parallel p</code>).
+      </p>
+    </section>
+
+    <!-- Section 7: Self-Check Quiz -->
+    <section class="card" id="quiz">
+      <h2>7 · Quick Check — اختبر فهمك السريع</h2>
+      <p class="sub">Interactive Self-Check Questions</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 130" width="760" height="130" role="img" aria-label="Module 01 three core equations summary reference">
+            <!-- Box 1 -->
+            <rect x="16" y="14" width="232" height="102" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.6"/>
+            <text x="132" y="38" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c1">1. Iron Law</text>
+            <text x="132" y="64" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-primary">T_exec = (IC × CPI) / f</text>
+            <text x="132" y="90" text-anchor="middle" font-size="10" class="svg-text-muted">Lower T_exec = Faster CPU</text>
+
+            <!-- Box 2 -->
+            <rect x="264" y="14" width="232" height="102" rx="8" fill="var(--card)" stroke="var(--c2)" stroke-width="1.6"/>
+            <text x="380" y="38" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c2">2. Dynamic Power</text>
+            <text x="380" y="64" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-primary">P_dyn = α · C · VDD² · f</text>
+            <text x="380" y="90" text-anchor="middle" font-size="10" class="svg-text-muted">Quadratic sensitivity to VDD</text>
+
+            <!-- Box 3 -->
+            <rect x="512" y="14" width="232" height="102" rx="8" fill="var(--card)" stroke="var(--c3)" stroke-width="1.6"/>
+            <text x="628" y="38" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c3">3. Amdahl's Law</text>
+            <text x="628" y="64" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-primary">S_max = 1 / (1 - p)</text>
+            <text x="628" y="90" text-anchor="middle" font-size="10" class="svg-text-muted">Serial fraction caps Speedup</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 8</span> Module 01 Equation Summary — التلات معادلات الأساسيين اللي هتحل بيهم مسائل الـ Performance والـ Power والـ Speedup.</figcaption>
+      </figure>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <p style="margin-top:0; font-weight:700;">
+          Question 1: اتنين Processors بينفذوا نفس الـ Program بنفس الـ <code>IC</code>.
+          <code>CPU X</code> شغال على <code>4.0 GHz</code> بمتوسط <code>CPI = 2.0</code>.
+          <code>CPU Y</code> شغال على <code>3.0 GHz</code> بمتوسط <code>CPI = 1.2</code>.
+          مين أسرع، وبـ Speedup كام؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، إنت كده بصيت على الـ Frequency بس (GHz Myth)! احسب <code>CPI / f</code> لكل CPU: لـ X هي <code>2.0 / 4.0 = 0.50</code>، ولـ Y هي <code>1.2 / 3.0 = 0.40</code>. الأصغر هو الأسرع!')">
+          أ) <code>CPU X</code> أسرع بـ <code>1.33x</code> عشان الـ Frequency بتاعه <code>4.0 GHz</code> أعلى من <code>3.0 GHz</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح 100%! طالما الـ <code>IC</code> ثابت، الـ Execution Time بيتناسب مع <code>CPI / f</code>. وقت X النسبي = <code>2.0 / 4.0 = 0.50</code>، ووقت Y النسبي = <code>1.2 / 3.0 = 0.40</code>. إذن Y أسرع بنسبة <code>0.50 / 0.40 = 1.25x</code> (أسرع 25%) رغم إن الـ Frequency بتاعه أقل!')">
+          ب) <code>CPU Y</code> أسرع بـ <code>1.25x</code> عشان <code>CPI / f</code> بتاعه أقل (<code>0.40</code> قصاد <code>0.50</code>).
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'راجع الحسبة: الـ Execution Time بيتحسب بالـ Iron Law: <code>T_exec = (IC × CPI) / f</code>.')">
+          ج) الاتنين CPUs متساويين تمامًا في الـ Execution Time.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <p style="margin-top:0; font-weight:700;">
+          Question 2: عندك Program نسبة الـ Parallel فيه <code>75%</code> (<code>p = 0.75</code>)، والباقي Serial.
+          لو شغلنا الـ Program ده على Supercomputer فيه <strong>مليون Core</strong> (<code>s → ∞</code>)، أقصى Speedup نظري (<code>S_max</code>) نوصله هو كام؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ 75% مش معناها 75x! ركز على الجزء الـ Serial اللي مش بيتأثر بالـ Cores: <code>1 - p = 1 - 0.75 = 0.25</code> (ربع الوقت الأصلي هيفضل ثابت مهما زودت Cores).')">
+          أ) <code>75x</code> عشان 75% من الـ Program بقى يتنفذ Parallel.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'قربت، بس احسبها تاني: <code>S_max = 1 / (1 - p) = 1 / 0.25</code>. مقلوب الربع هو 4 مش 1.33!')">
+          ب) <code>1.33x</code> بس عشان قسمنا <code>1 / 0.75</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة ممتازة! حسب Amdahl&#39;s Law: <code>S_max = 1 / (1 - p) = 1 / (1 - 0.75) = 1 / 0.25 = 4x</code>. حتى بمليون Core، الـ 25% الـ Serial هتجبر الـ Program ياخد ربع الوقت الأصلي على الأقل!')">
+          ج) <code>4x</code> بس، عشان الـ <code>25%</code> الـ Serial (<code>1 - p</code>) مستحيل تقل مهما زودنا عدد الـ Cores.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    (function () {
+      /* ======================================================================
+         1. Von Neumann vs Harvard vs Modified Harvard Interactive SVG
+         ====================================================================== */
+      const archCaptions = {
+        vn: '<strong>Von Neumann Architecture:</strong> Memory واحدة بتشيل الـ Instructions والـ Data، وبيوصلهم بالـ CPU Bus واحد مشترك. لو الـ CPU عايز يعمل Instruction Fetch ويقرأ Data في نفس اللحظة، واحد فيهم لازم يستنى — وده بالظبط الـ <code>Von Neumann Bottleneck</code>.',
+        hv: '<strong>Pure Harvard Architecture:</strong> فصل تام بين <code>Instruction Memory</code> و <code>Data Memory</code> ولكل واحد Bus مستقل. الـ CPU يقدر يسحب Instruction ويقرأ أو يكتب Data في نفس الـ Clock Cycle من غير أي تعارض.',
+        mh: '<strong>Modified Harvard (Modern CPUs):</strong> جوه الشريحة جنب الـ Core بنفصل الـ L1 Cache لنصين (<code>L1 I-Cache</code> للـ Instructions و <code>L1 D-Cache</code> للـ Data) عشان نلغي الـ Bottleneck، وبعدين بنوحدهم في الـ L2/L3 Cache والـ Main RAM لمرونة الـ System.'
+      };
+
+      window.selectArch = function (mode) {
+        ["vn", "hv", "mh"].forEach((k) => {
+          const btn = document.getElementById("arch-btn-" + k);
+          if (btn) btn.classList.toggle("active", k === mode);
+        });
+
+        const svg = document.getElementById("arch-svg");
+        const cap = document.getElementById("arch-caption");
+        cap.innerHTML = archCaptions[mode];
+
+        if (mode === "vn") {
+          svg.innerHTML = `
+            <!-- CPU -->
+            <rect x="40" y="55" width="200" height="140" rx="12" fill="var(--card)" stroke="var(--c1)" stroke-width="2"/>
+            <text x="140" y="95" text-anchor="middle" font-size="16" font-weight="700" class="svg-text-c1">CPU Core</text>
+            <rect x="65" y="112" width="150" height="30" rx="6" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="140" y="132" text-anchor="middle" font-size="12" class="svg-text-primary">Control Unit</text>
+            <rect x="65" y="150" width="150" height="30" rx="6" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="140" y="170" text-anchor="middle" font-size="12" class="svg-text-primary">ALU + Registers</text>
+
+            <!-- Shared Bottleneck Bus -->
+            <line x1="245" y1="125" x2="465" y2="125" stroke="var(--bad)" stroke-width="4.5"/>
+            <polygon points="245,125 258,117 258,133" fill="var(--bad)"/>
+            <polygon points="468,125 455,117 455,133" fill="var(--bad)"/>
+            <rect x="275" y="80" width="165" height="30" rx="6" fill="var(--bad-soft)" stroke="var(--bad)"/>
+            <text x="357" y="100" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-bad">Single Shared Bus</text>
+            <text x="357" y="152" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-bad">⚠ Von Neumann Bottleneck</text>
+            <text x="357" y="170" text-anchor="middle" font-size="10.5" class="svg-text-muted">(Fetch &amp; Data contend here)</text>
+
+            <!-- Unified Memory -->
+            <rect x="475" y="45" width="245" height="160" rx="12" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2"/>
+            <text x="597" y="75" text-anchor="middle" font-size="15" font-weight="700" class="svg-text-primary">Unified Main Memory</text>
+            <rect x="498" y="92" width="199" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--c1)"/>
+            <text x="597" y="119" text-anchor="middle" font-size="12.5" class="svg-text-c1">Program Instructions</text>
+            <rect x="498" y="146" width="199" height="44" rx="8" fill="var(--good-soft)" stroke="var(--c3)"/>
+            <text x="597" y="173" text-anchor="middle" font-size="12.5" class="svg-text-c3">Program Data</text>
+          `;
+        } else if (mode === "hv") {
+          svg.innerHTML = `
+            <!-- Instruction Memory (Left) -->
+            <rect x="30" y="55" width="195" height="140" rx="12" fill="var(--card)" stroke="var(--c1)" stroke-width="2"/>
+            <text x="127" y="95" text-anchor="middle" font-size="14.5" font-weight="700" class="svg-text-c1">Instruction Memory</text>
+            <text x="127" y="122" text-anchor="middle" font-size="11.5" class="svg-text-muted">(Code / ROM / Flash)</text>
+            <rect x="55" y="138" width="145" height="36" rx="6" fill="var(--accent-soft)" stroke="var(--c1)"/>
+            <text x="127" y="160" text-anchor="middle" font-size="11.5" class="svg-text-c1">ADD, LW, BEQ...</text>
+
+            <!-- Instruction Bus -->
+            <line x1="228" y1="125" x2="288" y2="125" stroke="var(--c1)" stroke-width="3.5"/>
+            <polygon points="292,125 280,118 280,132" fill="var(--c1)"/>
+            <text x="258" y="108" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">I-Bus</text>
+
+            <!-- CPU Center -->
+            <rect x="295" y="45" width="170" height="160" rx="12" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2"/>
+            <text x="380" y="82" text-anchor="middle" font-size="16" font-weight="700" class="svg-text-primary">CPU Core</text>
+            <rect x="315" y="100" width="130" height="34" rx="6" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="380" y="121" text-anchor="middle" font-size="11.5" class="svg-text-primary">Control Unit</text>
+            <rect x="315" y="144" width="130" height="34" rx="6" fill="var(--elevated)" stroke="var(--line)"/>
+            <text x="380" y="165" text-anchor="middle" font-size="11.5" class="svg-text-primary">ALU + Registers</text>
+            <text x="380" y="228" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-good">✓ Simultaneous Fetch &amp; Data Access</text>
+
+            <!-- Data Bus -->
+            <line x1="468" y1="125" x2="532" y2="125" stroke="var(--c3)" stroke-width="3.5"/>
+            <polygon points="466,125 478,118 478,132" fill="var(--c3)"/>
+            <polygon points="534,125 522,118 522,132" fill="var(--c3)"/>
+            <text x="500" y="108" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c3">D-Bus</text>
+
+            <!-- Data Memory (Right) -->
+            <rect x="535" y="55" width="195" height="140" rx="12" fill="var(--card)" stroke="var(--c3)" stroke-width="2"/>
+            <text x="632" y="95" text-anchor="middle" font-size="14.5" font-weight="700" class="svg-text-c3">Data Memory</text>
+            <text x="632" y="122" text-anchor="middle" font-size="11.5" class="svg-text-muted">(SRAM / Variables)</text>
+            <rect x="560" y="138" width="145" height="36" rx="6" fill="var(--good-soft)" stroke="var(--c3)"/>
+            <text x="632" y="160" text-anchor="middle" font-size="11.5" class="svg-text-c3">Arrays, Stack, Heap</text>
+          `;
+        } else {
+          svg.innerHTML = `
+            <!-- CPU Core -->
+            <rect x="25" y="55" width="150" height="140" rx="12" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2"/>
+            <text x="100" y="108" text-anchor="middle" font-size="16" font-weight="700" class="svg-text-primary">CPU Core</text>
+            <text x="100" y="132" text-anchor="middle" font-size="11.5" class="svg-text-muted">Pipeline / ALU</text>
+            <text x="100" y="154" text-anchor="middle" font-size="11" class="svg-text-warn">Harvard inside L1</text>
+
+            <!-- Split L1 Lines -->
+            <line x1="175" y1="90" x2="232" y2="82" stroke="var(--c1)" stroke-width="3"/>
+            <line x1="175" y1="160" x2="232" y2="168" stroke="var(--c3)" stroke-width="3"/>
+
+            <!-- L1 I-Cache & L1 D-Cache -->
+            <rect x="235" y="45" width="155" height="68" rx="10" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="2"/>
+            <text x="312" y="74" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text-c1">L1 I-Cache</text>
+            <text x="312" y="95" text-anchor="middle" font-size="11" class="svg-text-muted">Instructions Only</text>
+
+            <rect x="235" y="137" width="155" height="68" rx="10" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="2"/>
+            <text x="312" y="166" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text-c3">L1 D-Cache</text>
+            <text x="312" y="187" text-anchor="middle" font-size="11" class="svg-text-muted">Data Only</text>
+
+            <!-- Merge to Unified L2/L3 -->
+            <line x1="390" y1="79" x2="445" y2="115" stroke="var(--c1)" stroke-width="2.5"/>
+            <line x1="390" y1="171" x2="445" y2="135" stroke="var(--c3)" stroke-width="2.5"/>
+
+            <rect x="448" y="65" width="132" height="120" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+            <text x="514" y="108" text-anchor="middle" font-size="13.5" font-weight="700" class="svg-text-warn">Unified L2/L3</text>
+            <text x="514" y="130" text-anchor="middle" font-size="11" class="svg-text-muted">Shared Cache</text>
+            <text x="514" y="152" text-anchor="middle" font-size="10.5" class="svg-text-muted">(Code + Data)</text>
+
+            <line x1="580" y1="125" x2="615" y2="125" stroke="var(--muted)" stroke-width="2.5"/>
+
+            <!-- Main RAM -->
+            <rect x="618" y="55" width="120" height="140" rx="12" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2"/>
+            <text x="678" y="112" text-anchor="middle" font-size="14" font-weight="700" class="svg-text-primary">Main RAM</text>
+            <text x="678" y="135" text-anchor="middle" font-size="11" class="svg-text-muted">Von Neumann</text>
+            <text x="678" y="154" text-anchor="middle" font-size="10.5" class="svg-text-muted">Unified Space</text>
+          `;
+        }
+      };
+
+      selectArch("vn");
+
+      /* ======================================================================
+         2. Lab 1: CPU A vs CPU B Performance Race
+         ====================================================================== */
+      const cpuEls = {
+        icA: document.getElementById("ic-a"),
+        cpiA: document.getElementById("cpi-a"),
+        fA: document.getElementById("f-a"),
+        icB: document.getElementById("ic-b"),
+        cpiB: document.getElementById("cpi-b"),
+        fB: document.getElementById("f-b")
+      };
+
+      function updateCpuLab() {
+        const icA = parseFloat(cpuEls.icA.value);
+        const cpiA = parseFloat(cpuEls.cpiA.value);
+        const fA = parseFloat(cpuEls.fA.value);
+
+        const icB = parseFloat(cpuEls.icB.value);
+        const cpiB = parseFloat(cpuEls.cpiB.value);
+        const fB = parseFloat(cpuEls.fB.value);
+
+        // Slider labels
+        document.getElementById("val-ic-a").textContent = icA.toFixed(0) + " B";
+        document.getElementById("val-cpi-a").textContent = cpiA.toFixed(1);
+        document.getElementById("val-f-a").textContent = fA.toFixed(1) + " GHz";
+
+        document.getElementById("val-ic-b").textContent = icB.toFixed(0) + " B";
+        document.getElementById("val-cpi-b").textContent = cpiB.toFixed(1);
+        document.getElementById("val-f-b").textContent = fB.toFixed(1) + " GHz";
+
+        // Calculations (IC in 10^9, f in 10^9 Hz -> 10^9 cancels out!)
+        const tClkA = 1 / fA; // ns
+        const tClkB = 1 / fB; // ns
+        const tExecA = (icA * cpiA) / fA; // s
+        const tExecB = (icB * cpiB) / fB; // s
+        const mipsA = (fA * 1000) / cpiA;
+        const mipsB = (fB * 1000) / cpiB;
+
+        document.getElementById("res-texec-a").textContent = tExecA.toFixed(2) + " s";
+        document.getElementById("res-texec-b").textContent = tExecB.toFixed(2) + " s";
+        document.getElementById("res-tclk-a").textContent = "T_clk = " + tClkA.toFixed(3) + " ns";
+        document.getElementById("res-tclk-b").textContent = "T_clk = " + tClkB.toFixed(3) + " ns";
+
+        document.getElementById("res-mips-a").textContent = Math.round(mipsA);
+        document.getElementById("res-mips-b").textContent = Math.round(mipsB);
+        document.getElementById("res-ipc-a").textContent = "IPC = " + (1 / cpiA).toFixed(2);
+        document.getElementById("res-ipc-b").textContent = "IPC = " + (1 / cpiB).toFixed(2);
+
+        // Bars
+        const maxT = Math.max(tExecA, tExecB, 0.01);
+        document.getElementById("bar-fill-a").style.width = ((tExecA / maxT) * 100).toFixed(1) + "%";
+        document.getElementById("bar-fill-b").style.width = ((tExecB / maxT) * 100).toFixed(1) + "%";
+        document.getElementById("bar-label-a").textContent = tExecA.toFixed(2) + " s";
+        document.getElementById("bar-label-b").textContent = tExecB.toFixed(2) + " s";
+
+        // Winner & Interpretation
+        const winnerText = document.getElementById("cpu-winner-text");
+        const pill = document.getElementById("cpu-speedup-pill");
+        const interp = document.getElementById("cpu-interpretation");
+
+        const diff = Math.abs(tExecA - tExecB);
+        if (diff < 0.01) {
+          winnerText.textContent = "تعادل تام! الاتنين CPUs خلصوا الـ Program في نفس الوقت بالظبط.";
+          pill.textContent = "Speedup = 1.00x (Tie)";
+          interp.innerHTML = `<div class="callout-title">Result Analysis</div>رغم اختلاف الأرقام، حاصل ضرب <code>(IC × CPI) / f</code> متساوي في الاتنين (<code>${tExecA.toFixed(2)} s</code>). ده يثبت إن العبرة بالمعادلة كلها مش برقم واحد.`;
+        } else if (tExecB < tExecA) {
+          const speedup = tExecA / tExecB;
+          winnerText.textContent = "CPU B هو الأسرع في إنهاء الـ Program!";
+          pill.textContent = "Speedup (B over A) = " + speedup.toFixed(2) + "x";
+          let reason = "";
+          if (fA > fB) {
+            reason = `خد بالك من النقطة دي: CPU A الـ Frequency بتاعه أعلى (<code>${fA.toFixed(1)} GHz</code> قصاد <code>${fB.toFixed(1)} GHz</code>)، بس خسر السباق عشان الـ CPI أو الـ IC بتاعه أسوأ! `;
+          }
+          reason += `CPU B خلص في <code>${tExecB.toFixed(2)} s</code> مقارنة بـ <code>${tExecA.toFixed(2)} s</code> يعني أسرع بـ <strong><code>${((speedup - 1) * 100).toFixed(1)}%</code></strong>.`;
+          interp.innerHTML = `<div class="callout-title">Result Analysis</div>${reason}`;
+        } else {
+          const speedup = tExecB / tExecA;
+          winnerText.textContent = "CPU A هو الأسرع في إنهاء الـ Program!";
+          pill.textContent = "Speedup (A over B) = " + speedup.toFixed(2) + "x";
+          let reason = "";
+          if (fB > fA) {
+            reason = `رغم إن CPU B الـ Frequency بتاعه أعلى (<code>${fB.toFixed(1)} GHz</code> قصاد <code>${fA.toFixed(1)} GHz</code>)، إلا إن CPU A كسب! `;
+          }
+          reason += `CPU A خلص في <code>${tExecA.toFixed(2)} s</code> قصاد <code>${tExecB.toFixed(2)} s</code>، يعني أسرع بـ <strong><code>${((speedup - 1) * 100).toFixed(1)}%</code></strong>.`;
+          interp.innerHTML = `<div class="callout-title">Result Analysis</div>${reason}`;
+        }
+      }
+
+      window.applyCpuPreset = function (name) {
+        const presets = {
+          ghzTrap: { icA: 20, cpiA: 2.2, fA: 4.4, icB: 20, cpiB: 1.1, fB: 3.0 },
+          riscCisc: { icA: 14, cpiA: 2.4, fA: 3.5, icB: 22, cpiB: 1.1, fB: 3.5 },
+          compiler: { icA: 40, cpiA: 1.6, fA: 3.2, icB: 18, cpiB: 1.4, fB: 3.2 },
+          tie: { icA: 20, cpiA: 1.5, fA: 3.0, icB: 30, cpiB: 1.2, fB: 3.6 }
+        };
+        const p = presets[name];
+        if (!p) return;
+        cpuEls.icA.value = p.icA;
+        cpuEls.cpiA.value = p.cpiA;
+        cpuEls.fA.value = p.fA;
+        cpuEls.icB.value = p.icB;
+        cpuEls.cpiB.value = p.cpiB;
+        cpuEls.fB.value = p.fB;
+        updateCpuLab();
+      };
+
+      Object.values(cpuEls).forEach((el) => el.addEventListener("input", updateCpuLab));
+      updateCpuLab();
+
+      /* ======================================================================
+         3. Lab 2: Dynamic Power & Voltage Scaling
+         ====================================================================== */
+      const pwrEls = {
+        alpha: document.getElementById("pwr-alpha"),
+        cap: document.getElementById("pwr-cap"),
+        vdd: document.getElementById("pwr-vdd"),
+        f: document.getElementById("pwr-f")
+      };
+
+      const BASELINE_POWER = 0.60 * 12.0 * (1.20 * 1.20) * 3.0; // 31.104 W
+
+      function updatePowerLab() {
+        const alpha = parseFloat(pwrEls.alpha.value);
+        const cap = parseFloat(pwrEls.cap.value);
+        const vdd = parseFloat(pwrEls.vdd.value);
+        const f = parseFloat(pwrEls.f.value);
+
+        document.getElementById("val-alpha").textContent = alpha.toFixed(2);
+        document.getElementById("val-cap").textContent = cap.toFixed(1) + " nF";
+        document.getElementById("val-vdd").textContent = vdd.toFixed(2) + " V";
+        document.getElementById("val-pwr-f").textContent = f.toFixed(1) + " GHz";
+
+        const powerW = alpha * cap * (vdd * vdd) * f;
+        const energyPerCycleNJ = alpha * cap * (vdd * vdd); // nF * V^2 = nJ
+        const deltaPct = ((powerW - BASELINE_POWER) / BASELINE_POWER) * 100;
+
+        document.getElementById("res-power-w").textContent = powerW.toFixed(2) + " W";
+        document.getElementById("res-energy-cycle").textContent = energyPerCycleNJ.toFixed(2) + " nJ";
+
+        const deltaEl = document.getElementById("res-power-delta");
+        deltaEl.textContent = (deltaPct >= 0 ? "+" : "") + deltaPct.toFixed(1) + "%";
+        deltaEl.style.color =
+          deltaPct < -5 ? "var(--good)" : deltaPct > 15 ? "var(--bad)" : "var(--accent)";
+
+        // Tier & Bar
+        const maxScale = 180;
+        const pctWidth = Math.min((powerW / maxScale) * 100, 100);
+        const barFill = document.getElementById("power-bar-fill");
+        const tierEl = document.getElementById("res-power-tier");
+        const powerValEl = document.getElementById("res-power-w");
+
+        barFill.style.width = pctWidth.toFixed(1) + "%";
+        document.getElementById("power-bar-label").textContent = powerW.toFixed(2) + " W / " + maxScale + " W scale";
+
+        if (powerW <= 15) {
+          barFill.style.background = "var(--good)";
+          powerValEl.style.color = "var(--good)";
+          tierEl.textContent = "مناسب للـ Mobile / Eco Laptop";
+        } else if (powerW <= 65) {
+          barFill.style.background = "var(--accent)";
+          powerValEl.style.color = "var(--accent)";
+          tierEl.textContent = "Normal Load (Laptop / Desktop)";
+        } else if (powerW <= 115) {
+          barFill.style.background = "var(--warn)";
+          powerValEl.style.color = "var(--warn)";
+          tierEl.textContent = "High Power — محتاج Cooling قوي";
+        } else {
+          barFill.style.background = "var(--bad)";
+          powerValEl.style.color = "var(--bad)";
+          tierEl.textContent = "⚠ Thermal Throttling Risk";
+        }
+
+        const vddRatio = vdd / 1.20;
+        document.getElementById("power-interpretation").innerHTML =
+          `بما إن الـ Voltage متربّع (<code>V_DD²</code>)، قيمة <code>${vdd.toFixed(2)} V</code> عاملة Scaling Factor في الـ Power قدره <code>${(vddRatio * vddRatio).toFixed(2)}x</code> مقارنة بـ <code>1.20 V</code>. لاحظ كمان إن الـ Energy لكل Cycle (<code>${energyPerCycleNJ.toFixed(2)} nJ</code>) مش بتتأثر بالـ Frequency <code>f</code>، بس زيادة <code>f</code> بتزود عدد الـ Cycles في الثانية فبترفع الـ Watts خطيًا.`;
+      }
+
+      window.applyPowerPreset = function (name) {
+        const presets = {
+          baseline: { alpha: 0.60, cap: 12.0, vdd: 1.20, f: 3.0 },
+          drop20: { alpha: 0.60, cap: 12.0, vdd: 0.96, f: 3.0 },
+          eco: { alpha: 0.60, cap: 12.0, vdd: 0.80, f: 1.8 },
+          oc: { alpha: 0.75, cap: 12.0, vdd: 1.45, f: 4.8 }
+        };
+        const p = presets[name];
+        if (!p) return;
+        pwrEls.alpha.value = p.alpha;
+        pwrEls.cap.value = p.cap;
+        pwrEls.vdd.value = p.vdd;
+        pwrEls.f.value = p.f;
+        updatePowerLab();
+      };
+
+      Object.values(pwrEls).forEach((el) => el.addEventListener("input", updatePowerLab));
+      updatePowerLab();
+
+      /* ======================================================================
+         4. Lab 3: Amdahl's Law Speedup Curve
+         ====================================================================== */
+      const pSlider = document.getElementById("amdahl-p");
+      const sSlider = document.getElementById("amdahl-s");
+
+      function niceMaxY(rawMax) {
+        const candidates = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120];
+        for (const c of candidates) {
+          if (c >= rawMax) return c;
+        }
+        return Math.ceil(rawMax / 20) * 20;
+      }
+
+      function updateAmdahlLab() {
+        const pPct = parseInt(pSlider.value, 10);
+        const p = pPct / 100;
+        const serial = 1 - p;
+        const s = parseInt(sSlider.value, 10);
+
+        document.getElementById("val-amdahl-p").textContent = pPct + "% (" + p.toFixed(2) + ")";
+        document.getElementById("val-amdahl-s").textContent = s + "x";
+
+        const S = 1 / (serial + p / s);
+        const Smax = 1 / serial;
+        const pctCeiling = (S / Smax) * 100;
+        const efficiency = (S / s) * 100;
+        const newTimePct = (1 / S) * 100;
+
+        document.getElementById("res-amdahl-s").textContent = S.toFixed(2) + "x";
+        document.getElementById("res-amdahl-time").textContent = "New Time = " + newTimePct.toFixed(1) + "% of baseline";
+        document.getElementById("res-amdahl-max").textContent = Smax.toFixed(2) + "x";
+        document.getElementById("res-amdahl-serial").textContent = "Serial (1 - p) = " + (100 - pPct) + "%";
+        document.getElementById("res-amdahl-pct").textContent = pctCeiling.toFixed(1) + "%";
+        document.getElementById("res-amdahl-eff").textContent = "Parallel Efficiency (S/s) = " + efficiency.toFixed(1) + "%";
+
+        // Update split time bars
+        document.getElementById("split-before-serial").style.width = (serial * 100).toFixed(1) + "%";
+        document.getElementById("split-before-serial").textContent = serial >= 0.12 ? "Serial " + (100 - pPct) + "%" : (100 - pPct) + "%";
+        document.getElementById("split-before-par").style.width = pPct + "%";
+        document.getElementById("split-before-par").textContent = pPct >= 18 ? "Parallel " + pPct + "%" : pPct + "%";
+
+        const afterParPct = (p / s) * 100;
+        const savedPct = Math.max(0, 100 - (serial * 100 + afterParPct));
+        document.getElementById("split-s-label").textContent = "s = " + s + "x";
+        document.getElementById("split-after-serial").style.width = (serial * 100).toFixed(2) + "%";
+        document.getElementById("split-after-serial").textContent = serial >= 0.08 ? (100 - pPct) + "%" : "";
+        document.getElementById("split-after-par").style.width = afterParPct.toFixed(2) + "%";
+        document.getElementById("split-after-par").textContent = afterParPct >= 7 ? afterParPct.toFixed(1) + "%" : "";
+        document.getElementById("split-after-saved").style.width = savedPct.toFixed(2) + "%";
+        document.getElementById("split-after-saved").textContent = savedPct >= 14 ? "Saved " + savedPct.toFixed(1) + "%" : "";
+
+        // Draw SVG Curve
+        const svg = document.getElementById("amdahl-svg");
+        const W = 700, H = 320;
+        const padL = 62, padR = 28, padT = 28, padB = 46;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const yMax = niceMaxY(Math.max(Smax * 1.12, 2));
+        const xToPx = (sv) => padL + ((sv - 1) / 63) * plotW;
+        const yToPy = (yv) => padT + plotH - (yv / yMax) * plotH;
+
+        let out = "";
+
+        // Horizontal grid & Y ticks (5 intervals)
+        for (let i = 0; i <= 5; i++) {
+          const val = (yMax / 5) * i;
+          const py = yToPy(val);
+          out += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>`;
+          out += `<text x="${padL - 8}" y="${(py + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-text-muted">${val % 1 === 0 ? val : val.toFixed(1)}x</text>`;
+        }
+
+        // Vertical grid & X ticks
+        const xTicks = [1, 8, 16, 24, 32, 48, 64];
+        xTicks.forEach((xv) => {
+          const px = xToPx(xv);
+          out += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="var(--line)" stroke-width="1"/>`;
+          out += `<text x="${px.toFixed(1)}" y="${H - padB + 18}" text-anchor="middle" font-size="11" class="svg-text-muted">${xv}</text>`;
+        });
+
+        // Axes
+        out += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1.5"/>`;
+        out += `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1.5"/>`;
+        out += `<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" font-size="12" class="svg-text-primary">Speedup of Parallel Part (s = 1 .. 64)</text>`;
+        out += `<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="12" transform="rotate(-90 16 ${padT + plotH / 2})" class="svg-text-primary">Overall Speedup (S)</text>`;
+
+        // Asymptotic ceiling line
+        const ceilY = yToPy(Smax);
+        out += `<line x1="${padL}" y1="${ceilY.toFixed(1)}" x2="${W - padR}" y2="${ceilY.toFixed(1)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="7 5"/>`;
+        out += `<text x="${W - padR - 4}" y="${Math.max(padT + 12, ceilY - 6).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="700" class="svg-text-bad">Max Ceiling: 1/(1-p) = ${Smax.toFixed(2)}x</text>`;
+
+        // Speedup curve path
+        let d = "";
+        let areaD = `M ${xToPx(1).toFixed(1)} ${yToPy(0).toFixed(1)}`;
+        for (let sv = 1; sv <= 64; sv++) {
+          const sy = 1 / (serial + p / sv);
+          const px = xToPx(sv);
+          const py = yToPy(sy);
+          d += (sv === 1 ? "M " : " L ") + px.toFixed(1) + " " + py.toFixed(1);
+          areaD += ` L ${px.toFixed(1)} ${py.toFixed(1)}`;
+        }
+        areaD += ` L ${xToPx(64).toFixed(1)} ${yToPy(0).toFixed(1)} Z`;
+
+        out += `<path d="${areaD}" fill="var(--accent-soft)" fill-opacity="0.45"/>`;
+        out += `<path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.5"/>`;
+
+        // Current point crosshairs & marker
+        const curX = xToPx(s);
+        const curY = yToPy(S);
+        out += `<line x1="${curX.toFixed(1)}" y1="${curY.toFixed(1)}" x2="${curX.toFixed(1)}" y2="${H - padB}" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        out += `<line x1="${padL}" y1="${curY.toFixed(1)}" x2="${curX.toFixed(1)}" y2="${curY.toFixed(1)}" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        out += `<circle cx="${curX.toFixed(1)}" cy="${curY.toFixed(1)}" r="6.5" fill="var(--c3)" stroke="var(--card)" stroke-width="2"/>`;
+
+        // Label badge near point
+        const badgeW = 128;
+        const badgeX = curX + 12 + badgeW > W - padR ? curX - badgeW - 12 : curX + 12;
+        const badgeY = Math.max(padT + 8, curY - 30);
+        out += `<rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="26" rx="6" fill="var(--card)" stroke="var(--c3)"/>`;
+        out += `<text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 17).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c3">s=${s} → S=${S.toFixed(2)}x</text>`;
+
+        svg.innerHTML = out;
+
+        // Live Egyptian Arabic explanation
+        const s64 = 1 / (serial + p / 64);
+        const gainTo64 = s64 - S;
+        document.getElementById("amdahl-interpretation").innerHTML =
+          `<div class="callout-title">Curve Reading</div>
+          عند <code>p = ${pPct}%</code>، مهما صرفت فلوس وجبت CPU بمليون Core مستحيل تعدي سقف <strong><code>${Smax.toFixed(2)}x</code></strong>.
+          حاليًا عند <code>s = ${s}</code> إنت واصل لـ <strong><code>${pctCeiling.toFixed(1)}%</code></strong> من السقف النظري (Speedup <code>${S.toFixed(2)}x</code>).
+          ${s < 64 ? `حتى لو زودت الـ Cores لحد <code>64x</code> هتكسب بس <code>+${gainTo64.toFixed(2)}x</code> زيادة — وده معنى الـ <code>Diminishing Returns</code>!` : `إنت عند آخر الـ Curve (<code>s = 64</code>) وقربت جدًا من الخط الأحمر المتقطع (<code>${Smax.toFixed(2)}x</code>).`}`;
+      }
+
+      window.applyAmdahlPreset = function (pVal, sVal) {
+        pSlider.value = pVal;
+        sSlider.value = sVal;
+        updateAmdahlLab();
+      };
+
+      pSlider.addEventListener("input", updateAmdahlLab);
+      sSlider.addEventListener("input", updateAmdahlLab);
+      updateAmdahlLab();
+    })();
+  </script>
+</body>
+</html>

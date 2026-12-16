@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISA &amp; Single-Cycle Datapath — إزاي الـ CPU بينفذ الـ Instruction</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific styles using restrained design-system tokens only */
+    .grid-3 > .card {
+      background: var(--bg);
+      margin: 0;
+      padding: 16px 18px;
+    }
+
+    .phase-pills {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .phase-pill {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      text-align: center;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .phase-pill .phase-code {
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+
+    .phase-pill .phase-name {
+      font-size: 0.85rem;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+
+    .phase-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .phase-pill.idle-stage {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .phase-pill.done {
+      border-color: var(--good);
+      background: var(--good-soft);
+    }
+
+    .phase-pill.done .phase-code {
+      color: var(--good);
+    }
+
+    .instr-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .instr-btn {
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .instr-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .instr-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .stepper-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .speed-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 240px;
+      flex: 1;
+      max-width: 340px;
+    }
+
+    .state-inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .state-input-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .state-input-card label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--ink-2);
+      margin-bottom: 6px;
+    }
+
+    .narration-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-inline-start: 4px solid var(--good);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin: 14px 0;
+    }
+
+    .narration-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .stage-badge {
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--good-soft);
+      color: var(--good);
+      border: 1px solid var(--good);
+    }
+
+    .lab-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .lab-split > div:last-child {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .lab-subcard {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .lab-subcard h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    @media (max-width: 920px) {
+      .lab-split,
+      .lab-split > div:last-child {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (max-width: 820px) {
+      .grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* SVG Datapath Styling */
+    .datapath-svg-wrap {
+      padding: 10px;
+      margin: 0;
+    }
+
+    svg#datapath-svg {
+      width: 100%;
+      min-width: 760px;
+      max-width: none;
+      height: auto;
+      display: block;
+    }
+
+    .dp-zone {
+      fill: var(--input);
+      stroke: var(--line);
+      stroke-dasharray: 4 4;
+      rx: 10;
+      transition: stroke 0.2s ease, fill 0.2s ease;
+    }
+
+    .dp-zone.active {
+      fill: var(--accent-soft);
+      stroke: var(--accent);
+      stroke-dasharray: none;
+    }
+
+    .dp-zone-label {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      fill: var(--muted);
+    }
+
+    .dp-zone-label.active {
+      fill: var(--accent);
+    }
+
+    .dp-block {
+      fill: var(--card);
+      stroke: var(--line);
+      stroke-width: 1.6;
+      transition: stroke 0.2s ease, fill 0.2s ease;
+    }
+
+    .dp-block.control-blk {
+      fill: var(--bg);
+      stroke: var(--c4);
+      stroke-dasharray: 4 2;
+    }
+
+    .dp-block.active {
+      stroke: var(--c1);
+      stroke-width: 2.5;
+      fill: var(--card);
+    }
+
+    .dp-block.control-blk.active {
+      stroke: var(--c5);
+      stroke-dasharray: none;
+      fill: var(--warn-soft);
+    }
+
+    .dp-block.write-active {
+      stroke: var(--c3);
+      stroke-width: 2.5;
+      fill: var(--good-soft);
+    }
+
+    .dp-title {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      fill: var(--ink);
+      text-anchor: middle;
+    }
+
+    .dp-title-sm {
+      font-size: 10px;
+    }
+
+    .dp-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      fill: var(--muted);
+      text-anchor: middle;
+    }
+
+    .dp-wire {
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 1.7;
+      opacity: 0.45;
+      transition: stroke 0.2s ease, opacity 0.2s ease;
+    }
+
+    .dp-wire.ctrl-wire {
+      stroke: var(--c4);
+      stroke-dasharray: 4 3;
+      stroke-width: 1.5;
+      opacity: 0.45;
+    }
+
+    .dp-wire.active {
+      stroke: var(--c1);
+      stroke-width: 2.8;
+      opacity: 1;
+    }
+
+    .dp-wire.wb-active {
+      stroke: var(--c3);
+      stroke-width: 2.8;
+      opacity: 1;
+    }
+
+    .dp-wire.ctrl-wire.active {
+      stroke: var(--c5);
+      stroke-width: 2.2;
+      opacity: 1;
+      stroke-dasharray: none;
+    }
+
+    .dp-wire-val {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      fill: var(--c5);
+    }
+
+    /* Control Signals Table */
+    .ctrl-table th,
+    .ctrl-table td {
+      padding: 7px 10px;
+      font-size: 0.84rem;
+    }
+
+    .sig-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+
+    .sig-1 {
+      background: var(--good-soft);
+      color: var(--good);
+      border: 1px solid var(--good);
+    }
+
+    .sig-0 {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+
+    .sig-x {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border: 1px solid var(--warn);
+    }
+
+    .sig-op {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+
+    /* Lab 2: Bit-Field Explorer (Encoding Diagram) */
+    .bitfield-bar {
+      direction: ltr;
+      display: grid;
+      grid-template-columns: repeat(32, 1fr);
+      gap: 4px;
+      margin: 14px 0 10px;
+      background: var(--input);
+      padding: 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      overflow-x: auto;
+    }
+
+    .bf-segment {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      min-width: 0;
+    }
+
+    .bf-segment:hover {
+      border-color: var(--accent);
+    }
+
+    .bf-segment.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .bf-range {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .bf-name {
+      font-family: var(--font-mono);
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    .bf-bits {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-2);
+      margin-top: 4px;
+      letter-spacing: 0.04em;
+      word-break: break-all;
+    }
+
+    .bf-opcode { border-top: 3px solid var(--c2); }
+    .bf-opcode .bf-name { color: var(--c2); }
+
+    .bf-rd     { border-top: 3px solid var(--c3); }
+    .bf-rd .bf-name     { color: var(--c3); }
+
+    .bf-funct3 { border-top: 3px solid var(--c5); }
+    .bf-funct3 .bf-name { color: var(--c5); }
+
+    .bf-rs1    { border-top: 3px solid var(--c1); }
+    .bf-rs1 .bf-name    { color: var(--c1); }
+
+    .bf-rs2    { border-top: 3px solid var(--c4); }
+    .bf-rs2 .bf-name    { color: var(--c4); }
+
+    .bf-funct7 { border-top: 3px solid var(--c4); }
+    .bf-funct7 .bf-name { color: var(--c4); }
+
+    .bf-imm    { border-top: 3px solid var(--c5); }
+    .bf-imm .bf-name    { color: var(--c5); }
+
+    .reg-grid-mini {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .reg-chip {
+      direction: ltr;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .reg-chip.changed {
+      border-color: var(--good);
+      background: var(--good-soft);
+      color: var(--good);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- Clean Editorial Header + TOC -->
+    <header class="top">
+      <div class="kicker">MODULE 02 • ISA &amp; SINGLE-CYCLE DATAPATH</div>
+      <h1>ISA &amp; Single-Cycle CPU Datapath — إزاي الـ CPU بينفذ الـ Instruction</h1>
+      <p>
+        إزاي الكود اللي بتكتبه بيتحول لـ <code>Machine Code</code>، وإزاي الـ Hardware جوه الـ CPU بيمرّر الـ signals خطوة بخطوة من أول ما يجيب الـ Instruction من الـ Memory لحد ما يكتب النتيجة في الـ Register File؟
+      </p>
+      <nav class="toc" aria-label="أقسام الدرس">
+        <a href="#isa-risc-cisc">1 · ISA &amp; RISC vs CISC</a>
+        <a href="#cpu-blocks">2 · CPU Building Blocks</a>
+        <a href="#execution-phases">3 · 5 Execution Phases</a>
+        <a href="#lab1">4 · Datapath Stepper Lab</a>
+        <a href="#lab2">5 · 32-bit Encoding Lab</a>
+        <a href="#tradeoffs">6 · Critical Path &amp; Pitfalls</a>
+        <a href="#quiz">7 · Self-Check</a>
+      </nav>
+    </header>
+
+    <!-- 1. Big Picture: ISA + RISC vs CISC -->
+    <section class="card" id="isa-risc-cisc">
+      <h2>1 · ISA &amp; RISC vs CISC — العقد بين الـ Software والـ Hardware</h2>
+      <p class="sub">Instruction Set Architecture (HW/SW Contract) &amp; Load-Store Philosophy</p>
+
+      <p>
+        تخيل إن فريق الـ Software (والـ Compiler) وفريق تصميم الـ Chip محتاجين لغة موحدة يتفقوا عليها عشان الكود يشتغل على الـ Hardware من غير ما كل واحد يدخل في تفاصيل التاني. العقد ده اسمه <code>ISA</code> (Instruction Set Architecture)، يعني: <b class="en-def">The hardware/software contract defining supported instructions, registers, and memory model.</b>
+      </p>
+      <p>
+        الـ ISA مش هو التصميم الكهربائي نفسه (ده اسمه Microarchitecture زي Single-Cycle أو Pipelined CPU). الفكرة إن نفس الـ ISA — زي <code>RISC-V</code> أو <code>x86</code> — يقدر يتبني بـ Datapath بسيط ورخيص لـ Embedded Chip، أو بـ Datapath سريع جداً لـ Server Processor، وفي الحالتين هيشغلوا نفس الـ Binary من غير تعديل.
+      </p>
+
+      <div class="note">
+        <strong>تشبيه من الواقع:</strong> الـ ISA عامل بالظبط زي ستاندرد فيشة الكهرباء (220V Socket Standard) — شركة الأجهزة وشركة الكهرباء متفقين على شكل الفيشة والـ Voltage؛ مش مهم الكهرباء جاية من محطة غاز أو طاقة شمسية (دي الـ Microarchitecture)، المهم إن نفس الفيشة تركب وتشتغل!
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 255" role="img" aria-label="ISA as the Hardware/Software Contract Layer and RISC Load-Store vs CISC comparison">
+            <defs>
+              <marker id="fig1-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+              </marker>
+            </defs>
+
+            <!-- Left: Abstraction Stack -->
+            <rect x="20" y="16" width="404" height="50" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1.5" />
+            <text x="222" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Application &amp; Compiler (C / Rust / Python)</text>
+            <text x="222" y="56" text-anchor="middle" font-size="11" fill="var(--muted)">Software world — translates source code into Machine Code</text>
+
+            <line x1="222" y1="66" x2="222" y2="88" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+
+            <rect x="20" y="92" width="404" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+            <text x="222" y="116" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--accent)">ISA — Hardware / Software Contract</text>
+            <text x="222" y="135" text-anchor="middle" font-size="11" fill="var(--ink)">Instructions (RV32I)  •  32 Registers (x0–x31)  •  Memory Model</text>
+            <text x="222" y="150" text-anchor="middle" font-size="10.5" fill="var(--muted)">Same binary runs on any compliant implementation</text>
+
+            <line x1="150" y1="158" x2="115" y2="184" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+            <line x1="294" y1="158" x2="329" y2="184" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+
+            <rect x="20" y="188" width="192" height="52" rx="8" fill="var(--card)" stroke="var(--c3)" stroke-width="1.6" />
+            <text x="116" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c3)">Single-Cycle Datapath</text>
+            <text x="116" y="228" text-anchor="middle" font-size="10.5" fill="var(--muted)">Microarchitecture A (Low Area)</text>
+
+            <rect x="232" y="188" width="192" height="52" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="328" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">Pipelined / OoO CPU</text>
+            <text x="328" y="228" text-anchor="middle" font-size="10.5" fill="var(--muted)">Microarchitecture B (High Speed)</text>
+
+            <!-- Right: RISC vs CISC Memory Philosophy -->
+            <rect x="446" y="16" width="294" height="224" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.5" />
+            <text x="593" y="39" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Memory Access Philosophy</text>
+
+            <!-- RISC Load-Store -->
+            <rect x="462" y="54" width="262" height="80" rx="8" fill="var(--bg)" stroke="var(--c3)" stroke-width="1.5" />
+            <text x="593" y="73" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c3)">RISC: Load-Store Architecture</text>
+            <rect x="474" y="86" width="64" height="34" rx="6" fill="var(--card)" stroke="var(--line)" />
+            <text x="506" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Memory</text>
+            <line x1="538" y1="103" x2="562" y2="103" stroke="var(--c3)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+            <text x="550" y="96" text-anchor="middle" font-size="9" fill="var(--c3)">lw/sw</text>
+            <rect x="566" y="86" width="68" height="34" rx="6" fill="var(--card)" stroke="var(--c3)" />
+            <text x="600" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Registers</text>
+            <line x1="634" y1="103" x2="656" y2="103" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+            <rect x="660" y="86" width="52" height="34" rx="6" fill="var(--card)" stroke="var(--c1)" />
+            <text x="686" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">ALU</text>
+
+            <!-- CISC Reg-Mem -->
+            <rect x="462" y="146" width="262" height="80" rx="8" fill="var(--bg)" stroke="var(--c2)" stroke-width="1.5" />
+            <text x="593" y="165" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c2)">CISC: Memory-to-ALU Allowed</text>
+            <rect x="474" y="178" width="64" height="34" rx="6" fill="var(--card)" stroke="var(--line)" />
+            <text x="506" y="199" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Memory</text>
+            <line x1="538" y1="195" x2="574" y2="195" stroke="var(--c2)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+            <text x="556" y="188" text-anchor="middle" font-size="9" fill="var(--c2)">direct</text>
+            <rect x="578" y="178" width="56" height="34" rx="6" fill="var(--card)" stroke="var(--c2)" />
+            <text x="606" y="199" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">ALU</text>
+            <line x1="634" y1="195" x2="656" y2="195" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#fig1-arr)" />
+            <rect x="660" y="178" width="52" height="34" rx="6" fill="var(--card)" stroke="var(--line)" />
+            <text x="686" y="199" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Regs</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 1</span> ISA as the Hardware/Software Contract — الـ ISA بيفصل بين عالم الـ Software والـ Microarchitecture، وبيحدد فلسفة التعامل مع الـ Memory زي Load-Store في RISC.</figcaption>
+      </figure>
+
+      <div class="callout tip">
+        <div class="callout-title"><code>Load-Store Architecture</code> في RISC-V</div>
+        يعني: <b class="en-def">Only load and store instructions access memory; ALU ops work strictly on registers.</b>
+        بالمصري: في RISC-V و MIPS، الـ Arithmetic Instructions زي <code>add</code> أو <code>sub</code> ممنوع تلمس الـ RAM مباشرة! لازم الأول تعمل Load للـ Data من الـ Memory للـ Registers بـ <code>lw</code> (Load Word)، تحسب جوه الـ ALU، وبعدين ترجّع النتيجة للـ Memory بـ <code>sw</code> (Store Word). ده بيخلي الـ Datapath بسيط وسريع.
+      </div>
+
+      <h3 style="margin-top:16px;">RISC vs CISC Comparison</h3>
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th><span class="en">RISC (Reduced Instruction Set Computer)</span></th>
+              <th><span class="en">CISC (Complex Instruction Set Computer)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Design Philosophy</strong></td>
+              <td>Instructions بسيطة وموحدة تتنفذ بسرعة بمساعدة الـ Compiler.</td>
+              <td>Instructions معقدة وقوية؛ الواحدة ممكن تعمل Memory Read + ALU + Write.</td>
+            </tr>
+            <tr>
+              <td><strong>Instruction Length</strong></td>
+              <td>ثابت غالباً: <code class="en">32-bit</code> (<code class="en">4 bytes</code>) في <code class="en">RV32I</code> — أسهل بكتير في الـ Decode.</td>
+              <td>متغير الطول: في <code class="en">x86</code> من <code class="en">1</code> إلى <code class="en">15 bytes</code> — الـ Decode Hardware أعقد.</td>
+            </tr>
+            <tr>
+              <td><strong>Memory Access</strong></td>
+              <td><code class="en">Load-Store</code> فقط: <code class="en">lw / sw</code>؛ كل الـ ALU ops على الـ Registers.</td>
+              <td><code class="en">Memory-to-Memory</code> أو <code class="en">Register-to-Memory</code> مسموح في نفس الـ Instruction.</td>
+            </tr>
+            <tr>
+              <td><strong>Registers &amp; Target CPI</strong></td>
+              <td>عدد كبير من الـ GPRs — <code class="en">32</code> Registers — والهدف <code class="en">CPI ≈ 1</code> مع Pipelining.</td>
+              <td>عدد أقل تاريخياً: في <code class="en">x86-32</code> كان <code class="en">8</code> Registers، والواحدة ممكن تاخد عدة Cycles.</td>
+            </tr>
+            <tr>
+              <td><strong>Real-World Examples</strong></td>
+              <td><code class="en">RISC-V, ARM, MIPS</code> — الموبايلات، Microcontrollers، و <code class="en">Apple Silicon</code>.</td>
+              <td><code class="en">Intel / AMD x86-64</code> — أجهزة الـ Desktop والـ Servers.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">الـ ISA هو الـ Hardware/Software Contract اللي بيحدد الـ Instructions والـ Registers والـ Memory Model؛ ومعماريات RISC بتعتمد على fixed-length instructions وفلسفة Load-Store لتبسيط الـ Datapath.</p>
+    </section>
+
+    <!-- 2. Core CPU Components -->
+    <section class="card" id="cpu-blocks">
+      <h2>2 · CPU Building Blocks — المكونات الأساسية جوه الـ Datapath</h2>
+      <p class="sub">Core Hardware Blocks Inside a Single-Cycle Processor</p>
+
+      <p>
+        الـ <code>Datapath</code> معناه: <b class="en-def">The hardware components and buses through which data and instructions flow inside the CPU.</b>
+        بالمصري: تخيل الـ CPU كأنه مصنع صغير فيه 9 محطات أو Blocks متوصلة بـ Buses، وكل Block ليه شغلانة محددة. مثلاً لو الـ <code>PC = 100</code>، الـ Instruction بتتسحب من الـ Instruction Memory، تتقري منها قيم <code>x1 = 20</code> و <code>x2 = 12</code> من الـ Register File، تتجمع في الـ ALU، وفي نفس الوقت <code>Adder</code> تاني بيجهز <code>PC + 4 = 104</code>.
+      </p>
+
+      <figure class="fig">
+        <img src="../assets/images/cpu-block-diagram.png" class="ext-diagram" alt="CPU Block Diagram showing Instruction Fetcher, Instruction Decoder, Registers, ALU, and Memory Interface" />
+        <figcaption><span class="fig-num">Figure 2</span> CPU Building Blocks &amp; Buses — الـ <code>Instruction Fetcher</code> والـ <code>Decoder</code> والـ <code>Registers</code> والـ <code>ALU</code> والـ <code>Memory Interface</code> (الخطوط المتقطعة هي الـ Control Signals).<span class="fig-src">(Source: Wikimedia Commons)</span></figcaption>
+      </figure>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3><code class="en">PC</code> (Program Counter)</h3>
+          <p><code>32-bit</code> Register شايل عنوان الـ Instruction الحالية. في الطبيعي بيزيد <code>+4</code> bytes عشان يشاور على اللي بعدها، أو يتحدث لعنوان القفز لو فيه <code>Branch</code>.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Instruction Memory</code></h3>
+          <p>Read-only Memory متخزن فيها الـ Program Instructions. بتاخد عنوان الـ <code>PC</code> وتطلع الـ <code>32-bit</code> Instruction في نفس الـ Cycle.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Register File</code> (GPRs)</h3>
+          <p>بنك سريع جداً جوه الـ CPU فيه <code>32</code> Registers (<code class="en">x0..x31</code>) كل واحد <code>32-bit</code>، مع بوابتين قراءة (<code>rs1</code>, <code>rs2</code>) وبوابة كتابة (<code>rd</code>). خلي بالك إن <code>x0</code> قيمته دايماً <code>0</code>.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Control Unit</code></h3>
+          <p>المايسترو بتاع الـ CPU: بياخد الـ <code>opcode</code> (و <code>funct3</code>/<code>funct7</code>) ويطلع Control Signals زي <code>RegWrite</code> و <code>MemRead</code> اللي بتفتح وتقفل المسارات في الـ Datapath.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Imm Gen</code> (Sign Extender)</h3>
+          <p>بياخد الرقم الثابت الصغير جوه الـ Instruction (<code>12-bit</code> Immediate) ويعمل له <code>Sign Extension</code> لـ <code>32-bit</code> مع الحفاظ على إشارة الموجب والسالب عشان الـ ALU يجمعه صح.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">ALU</code> (Arithmetic Logic Unit)</h3>
+          <p>الآلة الحاسبة للـ CPU: بتجمع (لـ <code>add</code> وحساب عنوان <code>lw</code>/<code>sw</code>)، تطرح (لـ <code>beq</code>)، وتطلع إشارة <code>Zero</code> لو النتيجة صفر عشان تحسم الـ Branch.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Data Memory</code></h3>
+          <p>الـ RAM / L1 Data Cache اللي بنقرا منها في <code>lw</code> (لما <code>MemRead=1</code>) أو نكتب فيها في <code>sw</code> (لما <code>MemWrite=1</code>).</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">MUX</code> (Multiplexer)</h3>
+          <p>Selector بيختار مسار واحد من اتنين حسب إشارة التحكم: مثلاً <code>ALUSrc</code> بيختار بين قيمة <code>rs2</code> أو <code>Imm</code>، و<code>MemToReg</code> بيختار ناتج الـ ALU ولا قراءة الـ Memory.</p>
+        </div>
+        <div class="card">
+          <h3><code class="en">Adders &amp; Branch AND Gate</code></h3>
+          <p>Adder مستقل لحساب <code>PC + 4</code>، وAdder تاني لحساب <code>PC + Imm</code>، وبوابة <code>AND</code> بتحسب <code>Branch &amp;&amp; Zero</code> عشان تقرر ناخد الـ Branch Target ولا نكمل عادي.</p>
+        </div>
+      </div>
+
+      <p class="takeaway">كل CPU بيتبني من 9 Hardware Blocks رئيسية: Storage elements (<code>PC</code>, Register File, Memory)، Compute units (<code>ALU</code>, Adders)، وRouting/Control (<code>MUX</code>, Control Unit, Imm Gen).</p>
+    </section>
+
+    <!-- 3. The 5 Execution Phases + Equations -->
+    <section class="card" id="execution-phases">
+      <h2>3 · The 5 Execution Phases — مراحل تنفيذ الـ Instruction ومعادلات الـ Timing</h2>
+      <p class="sub">IF → ID → EX → MEM → WB &amp; Single-Cycle Clock Equations</p>
+
+      <div class="phase-pills">
+        <div class="phase-pill">
+          <div class="phase-code">1. IF</div>
+          <div class="phase-name"><strong>Instruction Fetch</strong><br>جلب الـ Instruction وحساب <code>PC+4</code></div>
+        </div>
+        <div class="phase-pill">
+          <div class="phase-code">2. ID</div>
+          <div class="phase-name"><strong>Instruction Decode</strong><br>Decode + قراءة Registers + <code>Imm</code></div>
+        </div>
+        <div class="phase-pill">
+          <div class="phase-code">3. EX</div>
+          <div class="phase-name"><strong>Execute / Address</strong><br>الحساب أو الـ Address أو المقارنة</div>
+        </div>
+        <div class="phase-pill">
+          <div class="phase-code">4. MEM</div>
+          <div class="phase-name"><strong>Memory Access</strong><br>قراءة/كتابة Data Memory (لـ <code>lw/sw</code>)</div>
+        </div>
+        <div class="phase-pill">
+          <div class="phase-code">5. WB</div>
+          <div class="phase-name"><strong>Write Back</strong><br>كتابة النتيجة النهائية في <code>rd</code></div>
+        </div>
+      </div>
+
+      <p>
+        في الـ <code>Single-Cycle CPU</code>، يعني: <b class="en-def">Every instruction completes all five execution phases in one clock cycle.</b>
+        بالمصري: الخمس مراحل دول بيحصلوا ورا بعض في <strong>1 Clock Cycle</strong> واحدة. يعني حتى لو Instruction زي <code>add</code> مش محتاجة <code>MEM</code>، أو <code>sw</code> مش محتاجة <code>WB</code>، الـ Clock Cycle ما بتخلصش غير لما وقت أطول مسار (<code>lw</code>) يعدّي!
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> افرض أزمنة الـ Blocks هي <code>t_IF = 200 ps</code>، <code>t_ID = 100 ps</code>، <code>t_EX = 200 ps</code>، <code>t_MEM = 200 ps</code>، <code>t_WB = 100 ps</code>. ساعتها أقل Clock Period ممكنة هي <code>800 ps</code> (يعني أقصى تردد <code>1.25 GHz</code>).
+        وده عامل بالظبط زي أتوبيس سياحي ماشي على 5 محطات ومش بيبدأ الرحلة الجديدة غير لما أطول رحلة تخلص، حتى لو آخر راكب نزل في المحطة التالتة!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 225" role="img" aria-label="Five Execution Phases Timeline within One Clock Cycle showing active and idle stages per instruction">
+            <!-- Top Clock Bracket -->
+            <line x1="30" y1="26" x2="730" y2="26" stroke="var(--accent)" stroke-width="2" />
+            <line x1="30" y1="18" x2="30" y2="34" stroke="var(--accent)" stroke-width="2" />
+            <line x1="730" y1="18" x2="730" y2="34" stroke="var(--accent)" stroke-width="2" />
+            <rect x="235" y="12" width="290" height="24" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" />
+            <text x="380" y="28" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">1 Clock Cycle: T_clk ≥ 800 ps (1.25 GHz)</text>
+
+            <!-- 5 Phases Boxes (Proportional widths: 175, 88, 175, 175, 87 = 700px) -->
+            <rect x="30" y="48" width="172" height="62" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.8" />
+            <text x="116" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">1. IF (200 ps)</text>
+            <text x="116" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">IMem + PC+4</text>
+
+            <rect x="206" y="48" width="86" height="62" rx="8" fill="var(--card)" stroke="var(--c4)" stroke-width="1.8" />
+            <text x="249" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c4)">2. ID (100)</text>
+            <text x="249" y="92" text-anchor="middle" font-size="10" fill="var(--muted)">Ctrl + Regs</text>
+
+            <rect x="296" y="48" width="172" height="62" rx="8" fill="var(--card)" stroke="var(--c5)" stroke-width="1.8" />
+            <text x="382" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c5)">3. EX (200 ps)</text>
+            <text x="382" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">ALU / Eff. Addr</text>
+
+            <rect x="472" y="48" width="172" height="62" rx="8" fill="var(--card)" stroke="var(--c2)" stroke-width="1.8" />
+            <text x="558" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c2)">4. MEM (200 ps)</text>
+            <text x="558" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">DMem Read/Write</text>
+
+            <rect x="648" y="48" width="82" height="62" rx="8" fill="var(--card)" stroke="var(--c3)" stroke-width="1.8" />
+            <text x="689" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c3)">5. WB (100)</text>
+            <text x="689" y="92" text-anchor="middle" font-size="10" fill="var(--muted)">Write rd</text>
+
+            <!-- Instruction Activity Matrix -->
+            <text x="30" y="136" font-size="11" font-weight="700" fill="var(--ink)">lw (800 ps)</text>
+            <rect x="115" y="123" width="110" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <rect x="229" y="123" width="70" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c4)" />
+            <rect x="303" y="123" width="165" height="18" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <rect x="472" y="123" width="172" height="18" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" />
+            <rect x="648" y="123" width="82" height="18" rx="4" fill="var(--good-soft)" stroke="var(--c3)" />
+            <text x="420" y="136" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink)">Uses all 5 phases → sets Critical Path</text>
+
+            <text x="30" y="164" font-size="11" font-weight="700" fill="var(--ink)">add (600 ps)</text>
+            <rect x="115" y="151" width="110" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <rect x="229" y="151" width="70" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c4)" />
+            <rect x="303" y="151" width="165" height="18" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <rect x="472" y="151" width="172" height="18" rx="4" fill="var(--bg)" stroke="var(--line)" stroke-dasharray="4 3" />
+            <text x="558" y="164" text-anchor="middle" font-size="9.5" fill="var(--muted)">MEM Bypassed</text>
+            <rect x="648" y="151" width="82" height="18" rx="4" fill="var(--good-soft)" stroke="var(--c3)" />
+
+            <text x="30" y="192" font-size="11" font-weight="700" fill="var(--ink)">sw (700 ps)</text>
+            <rect x="115" y="179" width="110" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <rect x="229" y="179" width="70" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--c4)" />
+            <rect x="303" y="179" width="165" height="18" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <rect x="472" y="179" width="172" height="18" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" />
+            <rect x="648" y="179" width="82" height="18" rx="4" fill="var(--bg)" stroke="var(--line)" stroke-dasharray="4 3" />
+            <text x="689" y="192" text-anchor="middle" font-size="9" fill="var(--muted)">No WB</text>
+
+            <text x="30" y="216" font-size="10.5" fill="var(--muted)">Note: In Single-Cycle, every instruction waits until the end of the 800 ps Clock Cycle before the next PC edge.</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> Five Execution Phases &amp; Cycle Budget — كل Instruction بتعدّي على المراحل اللي محتاجاها جوه نفس الـ Clock Cycle، والـ <code>lw</code> بتحدد الطول الكلي للـ Cycle.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">T_clk(Single-Cycle) &ge; t_IF + t_ID + t_EX + t_MEM + t_WB</div>
+        <div>PC_next = (Branch &amp;&amp; Zero) ? (PC + SignExt(imm)) : (PC + 4)</div>
+        <div>Effective_Address = Reg[rs1] + SignExt(imm)</div>
+        <ul class="var-list">
+          <li><code>T_clk</code> (ps or ns): Minimum Clock Period determined by the slowest instruction (<code>lw</code> uses all 5 phases).</li>
+          <li><code>PC</code> (32-bit byte address): Increments by <code>+4</code> because each RV32I instruction is <code>4 bytes</code> (32 bits).</li>
+          <li><code>SignExt(imm)</code>: 12-bit/13-bit signed immediate extended to 32 bits.</li>
+        </ul>
+      </div>
+
+      <p class="takeaway">تنفيذ أي Instruction بيتقسم لـ 5 phases (<code>IF → ID → EX → MEM → WB</code>)، وفي Single-Cycle CPU كلهم بيتجمعوا في نفس الـ Clock Cycle والـ <code>lw</code> هي اللي بتفرض الـ <code>T_clk</code>.</p>
+    </section>
+
+    <!-- 4. INTERACTIVE LAB 1: Live Single-Cycle Datapath Stepper -->
+    <section class="card" id="lab1">
+      <div class="lab-header">
+        <div>
+          <h2>4 · Interactive Lab 1: Datapath Stepper — محاكي الـ Datapath خطوة بخطوة</h2>
+          <p class="sub" style="margin-bottom:0;">Live Single-Cycle Datapath Stepper &amp; Control Unit Signals</p>
+        </div>
+        <span class="lab-badge">LIVE SVG DATAPATH + CONTROL UNIT</span>
+      </div>
+
+      <!-- Instruction Selector -->
+      <div style="margin-bottom:8px; font-weight:700; font-size:0.94rem;">١) اختار الـ Instruction اللي عايز تتبع مسارها:</div>
+      <div class="instr-btn-group" id="instr-selector">
+        <button type="button" class="instr-btn active" data-instr="ADD">ADD x3, x1, x2</button>
+        <button type="button" class="instr-btn" data-instr="ADDI">ADDI x4, x1, 10</button>
+        <button type="button" class="instr-btn" data-instr="LW">LW x5, 8(x1)</button>
+        <button type="button" class="instr-btn" data-instr="SW">SW x2, 12(x1)</button>
+        <button type="button" class="instr-btn" data-instr="BEQ">BEQ x1, x2, +16</button>
+      </div>
+
+      <!-- Editable Initial State & Presets -->
+      <div class="state-inputs-grid">
+        <div class="state-input-card">
+          <label for="inp-pc"><span>بداية الـ PC</span> <code class="en">PC (Dec)</code></label>
+          <input type="number" id="inp-pc" value="100" step="4" min="0" max="4096" />
+        </div>
+        <div class="state-input-card">
+          <label for="inp-x1"><span>قيمة الـ Register الأول</span> <code class="en">x1 (rs1)</code></label>
+          <input type="number" id="inp-x1" value="20" min="-999" max="9999" />
+        </div>
+        <div class="state-input-card">
+          <label for="inp-x2"><span>قيمة الـ Register التاني</span> <code class="en">x2 (rs2)</code></label>
+          <input type="number" id="inp-x2" value="12" min="-999" max="9999" />
+        </div>
+        <div class="state-input-card">
+          <label for="inp-mem"><span>قيمة في الـ Memory</span> <code class="en">DataMem[x1+8]</code></label>
+          <input type="number" id="inp-mem" value="77" min="-999" max="9999" />
+        </div>
+        <div class="state-input-card">
+          <label><span>تجهيز حالة للـ Branch</span> <code class="en">Presets</code></label>
+          <div class="btn-row" style="margin:0; gap:6px;">
+            <button type="button" class="btn" id="preset-eq" style="padding:6px 9px; font-size:0.78rem;">x1 == x2 (Taken)</button>
+            <button type="button" class="btn" id="preset-neq" style="padding:6px 9px; font-size:0.78rem;">x1 != x2 (Not Taken)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stepper Controls + Speed Slider -->
+      <div class="stepper-toolbar">
+        <div class="btn-row" style="margin:0;">
+          <button type="button" class="btn" id="btn-step-prev">◀ Prev Stage</button>
+          <button type="button" class="btn btn-primary" id="btn-step-next">Next Stage ▶</button>
+          <button type="button" class="btn btn-emerald" id="btn-autoplay">▶ Auto Play</button>
+          <button type="button" class="btn" id="btn-reset">↺ Reset</button>
+        </div>
+
+        <div class="speed-box">
+          <span style="font-size:0.86rem; white-space:nowrap;">سرعة الـ Stepper:</span>
+          <input type="range" id="speed-slider" min="300" max="2000" step="100" value="900" />
+          <span class="slider-value" id="speed-val">900 ms</span>
+        </div>
+      </div>
+
+      <!-- 5 Stage Indicator Pills -->
+      <div class="phase-pills" id="lab-stage-pills">
+        <div class="phase-pill active" data-stage="0"><div class="phase-code">IF</div><div class="phase-name">Fetch</div></div>
+        <div class="phase-pill" data-stage="1"><div class="phase-code">ID</div><div class="phase-name">Decode</div></div>
+        <div class="phase-pill" data-stage="2"><div class="phase-code">EX</div><div class="phase-name">Execute</div></div>
+        <div class="phase-pill" data-stage="3"><div class="phase-code">MEM</div><div class="phase-name">Memory</div></div>
+        <div class="phase-pill" data-stage="4"><div class="phase-code">WB</div><div class="phase-name">Write Back</div></div>
+      </div>
+
+      <!-- Live Narration -->
+      <div class="narration-box" id="narration-box">
+        <div class="narration-head">
+          <strong id="narration-title">1) Instruction Fetch (IF)</strong>
+          <span class="stage-badge" id="narration-badge">STAGE 1 / 5 : IF</span>
+        </div>
+        <div id="narration-text" style="color: var(--ink-2); font-size:0.96rem;"></div>
+      </div>
+
+      <!-- SVG Diagram + Control Signals Table -->
+      <div class="lab-split">
+        <!-- SVG Datapath wrapped in figure.fig -->
+        <figure class="fig" style="margin:0;">
+          <div class="diagram-box datapath-svg-wrap" dir="ltr">
+            <svg id="datapath-svg" viewBox="0 0 980 465" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Single-Cycle RISC-V Datapath Diagram">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <!-- Stage Background Zones -->
+              <rect id="zone-IF"  class="dp-zone active" x="12"  y="12" width="224" height="440" />
+              <text id="ztxt-IF"  class="dp-zone-label active" x="24"  y="30">IF (Fetch)</text>
+
+              <rect id="zone-ID"  class="dp-zone" x="242" y="12" width="182" height="440" />
+              <text id="ztxt-ID"  class="dp-zone-label" x="252" y="30">ID (Decode)</text>
+
+              <rect id="zone-EX"  class="dp-zone" x="430" y="12" width="194" height="440" />
+              <text id="ztxt-EX"  class="dp-zone-label" x="440" y="30">EX (Execute)</text>
+
+              <rect id="zone-MEM" class="dp-zone" x="630" y="12" width="168" height="440" />
+              <text id="ztxt-MEM" class="dp-zone-label" x="640" y="30">MEM (Memory)</text>
+
+              <rect id="zone-WB"  class="dp-zone" x="804" y="12" width="164" height="440" />
+              <text id="ztxt-WB"  class="dp-zone-label" x="814" y="30">WB (Writeback)</text>
+
+              <!-- WIRES (drawn behind blocks) -->
+              <!-- IF wires -->
+              <path id="w-pc-imem" class="dp-wire active" d="M 80 245 L 116 245" />
+              <path id="w-pc-add4" class="dp-wire active" d="M 96 245 L 96 72 L 136 72" />
+              <path id="w-add4-pcmux" class="dp-wire active" d="M 206 72 L 818 72 L 818 52 L 832 52" />
+              <path id="w-pcmux-pc" class="dp-wire" d="M 868 68 L 930 68 L 930 18 L 48 18 L 48 205" />
+
+              <!-- ID wires -->
+              <path id="w-imem-ctrl" class="dp-wire" d="M 228 220 L 248 220 L 248 136 L 266 136" />
+              <path id="w-imem-reg"  class="dp-wire" d="M 228 250 L 274 250" />
+              <path id="w-imem-imm"  class="dp-wire" d="M 248 250 L 248 378 L 284 378" />
+
+              <!-- Control wires -->
+              <path id="w-ctrl-regwrite" class="dp-wire ctrl-wire" d="M 332 164 L 332 198" />
+              <path id="w-ctrl-alusrc"   class="dp-wire ctrl-wire" d="M 392 146 L 466 146 L 466 250" />
+              <path id="w-ctrl-aluop"    class="dp-wire ctrl-wire" d="M 392 135 L 555 135 L 555 212" />
+              <path id="w-ctrl-branch"   class="dp-wire ctrl-wire" d="M 392 124 L 686 124 L 686 68" />
+              <path id="w-ctrl-mem"      class="dp-wire ctrl-wire" d="M 392 155 L 708 155 L 708 206" />
+              <path id="w-ctrl-memtoreg" class="dp-wire ctrl-wire" d="M 392 115 L 866 115 L 866 212" />
+
+              <!-- EX wires -->
+              <path id="w-reg-alu1"   class="dp-wire" d="M 398 232 L 516 232" />
+              <path id="w-reg-alusrc" class="dp-wire" d="M 398 272 L 448 272" />
+              <path id="w-imm-alusrc" class="dp-wire" d="M 388 378 L 434 378 L 434 302 L 448 302" />
+              <path id="w-alusrc-alu" class="dp-wire" d="M 484 286 L 516 286" />
+              <path id="w-pc-bradd"   class="dp-wire" d="M 96 105 L 542 105 L 542 62 L 550 62" />
+              <path id="w-imm-bradd"  class="dp-wire" d="M 434 302 L 434 90 L 534 90 L 534 82 L 550 82" />
+              <path id="w-bradd-pcmux" class="dp-wire" d="M 622 72 L 792 72 L 792 84 L 832 84" />
+
+              <!-- MEM wires -->
+              <path id="w-alu-dmem"   class="dp-wire" d="M 600 264 L 648 264" />
+              <path id="w-reg-dmemw"  class="dp-wire" d="M 416 272 L 416 336 L 636 336 L 636 300 L 648 300" />
+              <path id="w-alu-zero"   class="dp-wire" d="M 596 226 L 620 226 L 620 48 L 686 48" />
+              <path id="w-and-pcmux"  class="dp-wire ctrl-wire" d="M 736 58 L 850 58 L 850 42" />
+
+              <!-- WB wires -->
+              <path id="w-alu-wbmux"  class="dp-wire" d="M 624 264 L 624 360 L 814 360 L 814 274 L 848 274" />
+              <path id="w-dmem-wbmux" class="dp-wire" d="M 772 246 L 848 246" />
+              <path id="w-wb-return"  class="dp-wire" d="M 884 260 L 922 260 L 922 426 L 260 426 L 260 296 L 274 296" />
+
+              <!-- HARDWARE BLOCKS -->
+              <!-- PC -->
+              <rect id="blk-pc" class="dp-block active" x="24" y="205" width="56" height="80" rx="8" />
+              <text class="dp-title" x="52" y="242">PC</text>
+              <text id="lbl-pc" class="dp-sub" x="52" y="260">100</text>
+
+              <!-- PC + 4 Adder -->
+              <rect id="blk-add4" class="dp-block active" x="136" y="45" width="70" height="52" rx="8" />
+              <text class="dp-title" x="171" y="68">Adder</text>
+              <text id="lbl-add4" class="dp-sub" x="171" y="84">PC + 4</text>
+
+              <!-- Instruction Memory -->
+              <rect id="blk-imem" class="dp-block active" x="116" y="192" width="112" height="106" rx="10" />
+              <text class="dp-title" x="172" y="232">Instruction</text>
+              <text class="dp-title" x="172" y="248">Memory</text>
+              <text id="lbl-imem" class="dp-sub" x="172" y="270">ADD x3,x1,x2</text>
+
+              <!-- Control Unit -->
+              <rect id="blk-ctrl" class="dp-block control-blk" x="266" y="106" width="126" height="58" rx="10" />
+              <text class="dp-title" x="329" y="132">Control Unit</text>
+              <text id="lbl-ctrl" class="dp-sub" x="329" y="148">Opcode Decoder</text>
+
+              <!-- Register File -->
+              <rect id="blk-reg" class="dp-block" x="274" y="198" width="124" height="118" rx="10" />
+              <text class="dp-title" x="336" y="232">Register</text>
+              <text class="dp-title" x="336" y="248">File (GPR)</text>
+              <text id="lbl-reg" class="dp-sub" x="336" y="274">rs1, rs2 → rd</text>
+              <text id="lbl-reg2" class="dp-sub" x="336" y="292">32 x 32-bit</text>
+
+              <!-- Imm Gen -->
+              <rect id="blk-imm" class="dp-block" x="284" y="352" width="104" height="52" rx="8" />
+              <text class="dp-title" x="336" y="375">Imm Gen</text>
+              <text id="lbl-imm" class="dp-sub" x="336" y="392">Sign Extend</text>
+
+              <!-- ALUSrc MUX -->
+              <rect id="blk-alusrc" class="dp-block" x="448" y="250" width="36" height="72" rx="12" />
+              <text class="dp-title dp-title-sm" x="466" y="284">MUX</text>
+              <text id="lbl-alusrc" class="dp-sub" x="466" y="302">0 / 1</text>
+
+              <!-- ALU Trapezoid -->
+              <polygon id="blk-alu" class="dp-block" points="516,204 600,232 600,296 516,324 516,276 534,264 516,252" />
+              <text class="dp-title" x="564" y="260">ALU</text>
+              <text id="lbl-alu" class="dp-sub" x="564" y="278">Op</text>
+
+              <!-- Branch Adder -->
+              <rect id="blk-bradd" class="dp-block" x="550" y="45" width="72" height="52" rx="8" />
+              <text class="dp-title" x="586" y="67">Branch</text>
+              <text id="lbl-bradd" class="dp-sub" x="586" y="83">PC+Imm</text>
+
+              <!-- Branch AND Gate -->
+              <path id="blk-and" class="dp-block" d="M 686 42 L 714 42 A 16 16 0 0 1 714 74 L 686 74 Z" />
+              <text class="dp-title dp-title-sm" x="706" y="62">AND</text>
+
+              <!-- PCSrc MUX -->
+              <rect id="blk-pcmux" class="dp-block" x="832" y="40" width="36" height="56" rx="12" />
+              <text class="dp-title dp-title-sm" x="850" y="65">PC</text>
+              <text id="lbl-pcmux" class="dp-sub" x="850" y="80">MUX</text>
+
+              <!-- Data Memory -->
+              <rect id="blk-dmem" class="dp-block" x="648" y="206" width="124" height="114" rx="10" />
+              <text class="dp-title" x="710" y="246">Data</text>
+              <text class="dp-title" x="710" y="262">Memory</text>
+              <text id="lbl-dmem" class="dp-sub" x="710" y="286">Idle</text>
+
+              <!-- MemToReg MUX -->
+              <rect id="blk-wbmux" class="dp-block" x="848" y="220" width="36" height="78" rx="12" />
+              <text class="dp-title dp-title-sm" x="866" y="256">WB</text>
+              <text id="lbl-wbmux" class="dp-sub" x="866" y="274">MUX</text>
+
+              <!-- Dynamic Wire Value Badges -->
+              <text id="val-pc"     class="dp-wire-val" x="98"  y="238">100</text>
+              <text id="val-add4"   class="dp-wire-val" x="220" y="65">104</text>
+              <text id="val-rs1"    class="dp-wire-val" x="415" y="224"></text>
+              <text id="val-rs2"    class="dp-wire-val" x="415" y="265"></text>
+              <text id="val-imm"    class="dp-wire-val" x="394" y="395"></text>
+              <text id="val-alu"    class="dp-wire-val" x="606" y="254"></text>
+              <text id="val-zero"   class="dp-wire-val" x="626" y="42"></text>
+              <text id="val-mem"    class="dp-wire-val" x="780" y="238"></text>
+              <text id="val-wb"     class="dp-wire-val" x="560" y="444"></text>
+            </svg>
+          </div>
+          <figcaption><span class="fig-num">Figure 4</span> Interactive Single-Cycle Datapath — تقدر تتبع الـ active blocks والـ buses والـ control signals لكل Instruction عبر الـ 5 stages.</figcaption>
+        </figure>
+
+        <!-- Control Signals Table & Live Register State -->
+        <div>
+          <div class="lab-subcard">
+            <h3>Control Signals Table (<code class="en">Control Unit</code>)</h3>
+            <div class="table-wrap" style="margin:0;">
+              <table class="comp-table ctrl-table">
+                <thead>
+                  <tr>
+                    <th>Signal</th>
+                    <th>Value</th>
+                    <th>Role with Current Instruction</th>
+                  </tr>
+                </thead>
+                <tbody id="ctrl-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lab-subcard">
+            <h3>Registers Snapshot (<code class="en">GPRs + PC</code>)</h3>
+            <div class="reg-grid-mini" id="reg-snapshot"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="takeaway">كل Instruction بتشغّل subset مختلف من الـ Datapath عن طريق الـ Control Signals (<code>RegWrite</code>, <code>ALUSrc</code>, <code>MemRead</code>, <code>MemWrite</code>, <code>MemToReg</code>, <code>Branch</code>) اللي بيطلعهم الـ Control Unit في <code>ID</code>.</p>
+    </section>
+
+    <!-- 5. INTERACTIVE LAB 2: Instruction Bit-Field Explorer -->
+    <section class="card" id="lab2">
+      <div class="lab-header">
+        <div>
+          <h2>5 · Interactive Lab 2: 32-bit Instruction Encoding — مستكشف تقسيم الـ 32-bit</h2>
+          <p class="sub" style="margin-bottom:0;">RISC-V RV32I Instruction Formats (<code class="en">R / I / S / B</code>)</p>
+        </div>
+        <span class="lab-badge">32-BIT ENCODING EXPLORER</span>
+      </div>
+
+      <p>
+        <code>Instruction Encoding</code> معناه: <b class="en-def">How a 32-bit machine-code word is partitioned into fixed bit fields for opcode, registers, and immediate values.</b>
+        واحدة من أذكى ميزات <code>RISC-V</code> إن خانة الـ <code>opcode</code> دايماً في <code>[6:0]</code>، وخانات <code>rs1</code> <code>[19:15]</code> و <code>rs2</code> <code>[24:20]</code> و <code>rd</code> <code>[11:7]</code> أماكنها ثابتة عشان الـ Register File يبدأ يقرأ بالتوازي مع الـ Control Unit من غير ما يستنى!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 245" role="img" aria-label="RISC-V 32-bit Instruction Formats R, I, S, B showing aligned opcode and register fields">
+            <!-- Bit Ruler -->
+            <text x="95"  y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">31</text>
+            <text x="235" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">25 24</text>
+            <text x="335" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">20 19</text>
+            <text x="435" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">15 14</text>
+            <text x="495" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">12 11</text>
+            <text x="595" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">7 6</text>
+            <text x="735" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)">0</text>
+            <line x1="95" y1="30" x2="735" y2="30" stroke="var(--line-strong)" stroke-width="1.2" />
+
+            <!-- Vertical alignment dashed lines for rs1 and opcode -->
+            <line x1="335" y1="32" x2="335" y2="215" stroke="var(--c1)" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="435" y1="32" x2="435" y2="215" stroke="var(--c1)" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="595" y1="32" x2="595" y2="215" stroke="var(--c2)" stroke-width="1" stroke-dasharray="3 3" />
+
+            <!-- Row 1: R-Type (x=95..735, total 640px = 20px/bit) -->
+            <text x="20" y="63" font-size="12" font-weight="700" fill="var(--ink)">R-Type</text>
+            <rect x="95"  y="42" width="140" height="32" rx="4" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="165" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c4)">funct7 (7)</text>
+            <rect x="235" y="42" width="100" height="32" rx="4" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="285" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c4)">rs2 (5)</text>
+            <rect x="335" y="42" width="100" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="385" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)">rs1 (5)</text>
+            <rect x="435" y="42" width="60"  height="32" rx="4" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="465" y="62" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">f3</text>
+            <rect x="495" y="42" width="100" height="32" rx="4" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.5" />
+            <text x="545" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c3)">rd (5)</text>
+            <rect x="595" y="42" width="140" height="32" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.6" />
+            <text x="665" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c2)">opcode (7)</text>
+
+            <!-- Row 2: I-Type -->
+            <text x="20" y="108" font-size="12" font-weight="700" fill="var(--ink)">I-Type</text>
+            <rect x="95"  y="87" width="240" height="32" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="215" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c5)">imm[11:0] (12)</text>
+            <rect x="335" y="87" width="100" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="385" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)">rs1 (5)</text>
+            <rect x="435" y="87" width="60"  height="32" rx="4" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="465" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">f3</text>
+            <rect x="495" y="87" width="100" height="32" rx="4" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.5" />
+            <text x="545" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c3)">rd (5)</text>
+            <rect x="595" y="87" width="140" height="32" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.6" />
+            <text x="665" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c2)">opcode (7)</text>
+
+            <!-- Row 3: S-Type -->
+            <text x="20" y="153" font-size="12" font-weight="700" fill="var(--ink)">S-Type</text>
+            <rect x="95"  y="132" width="140" height="32" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="165" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c5)">imm[11:5]</text>
+            <rect x="235" y="132" width="100" height="32" rx="4" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="285" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c4)">rs2 (5)</text>
+            <rect x="335" y="132" width="100" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="385" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)">rs1 (5)</text>
+            <rect x="435" y="132" width="60"  height="32" rx="4" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="465" y="152" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">f3</text>
+            <rect x="495" y="132" width="100" height="32" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="545" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c5)">imm[4:0]</text>
+            <rect x="595" y="132" width="140" height="32" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.6" />
+            <text x="665" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c2)">opcode (7)</text>
+
+            <!-- Row 4: B-Type -->
+            <text x="20" y="198" font-size="12" font-weight="700" fill="var(--ink)">B-Type</text>
+            <rect x="95"  y="177" width="140" height="32" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="165" y="197" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">imm[12|10:5]</text>
+            <rect x="235" y="177" width="100" height="32" rx="4" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="285" y="197" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c4)">rs2 (5)</text>
+            <rect x="335" y="177" width="100" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="385" y="197" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)">rs1 (5)</text>
+            <rect x="435" y="177" width="60"  height="32" rx="4" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="465" y="197" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">f3</text>
+            <rect x="495" y="177" width="100" height="32" rx="4" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="545" y="197" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c5)">imm[4:1|11]</text>
+            <rect x="595" y="177" width="140" height="32" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.6" />
+            <text x="665" y="197" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c2)">opcode (7)</text>
+
+            <text x="415" y="232" text-anchor="middle" font-size="10.5" fill="var(--muted)">Fixed field alignment: opcode [6:0], rs1 [19:15], rs2 [24:20] never move → fast parallel Decode &amp; Register Read</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 5</span> RISC-V 32-bit Instruction Formats (R / I / S / B) — ثبات مكان الـ <code>opcode</code> والـ <code>rs1/rs2</code> يخلي الـ Register File يقرأ قبل ما الـ Decode يخلص.</figcaption>
+      </figure>
+
+      <p style="margin-top:0; color:var(--ink-2);">
+        اضغط على أي Format أو أي Bit Field عشان تشوف وظيفته ومثال حقيقي بالـ Hex:
+      </p>
+
+      <div class="btn-row" id="fmt-buttons">
+        <button type="button" class="btn active" data-fmt="R">R-Type (ADD x3, x1, x2)</button>
+        <button type="button" class="btn" data-fmt="I">I-Type (ADDI / LW)</button>
+        <button type="button" class="btn" data-fmt="S">S-Type (SW x2, 12(x1))</button>
+        <button type="button" class="btn" data-fmt="B">B-Type (BEQ x1, x2, +16)</button>
+      </div>
+
+      <div class="bitfield-bar" id="bitfield-bar"></div>
+
+      <div class="lab-subcard" id="bitfield-detail">
+        <h3 id="bf-detail-title" style="margin-bottom:6px;"></h3>
+        <div id="bf-detail-body" style="color:var(--ink-2); font-size:0.95rem;"></div>
+      </div>
+
+      <p class="takeaway">تثبيت أماكن الـ <code>opcode</code> والـ <code>rs1/rs2</code> في الـ 32-bit encoding — حتى لو الـ Immediate اتقسم في <code>S-Type</code> و <code>B-Type</code> — بيبسط الـ Decode Hardware جداً.</p>
+    </section>
+
+    <!-- 6. Trade-offs & Common Pitfalls -->
+    <section class="card" id="tradeoffs">
+      <h2>6 · Trade-offs &amp; Common Pitfalls — مقايضات الـ Single-Cycle وأخطاء شائعة</h2>
+      <p class="sub">Critical Path Bottleneck, Don't Care (X) Signals &amp; Byte Addressing</p>
+
+      <p>
+        الـ <code>Critical Path</code> معناه: <b class="en-def">The longest combinational delay path that sets the minimum clock period.</b>
+        بالمصري: رغم إن الـ Single-Cycle CPU بيحقق <code>CPI = 1</code>، المشكلة إن الـ Clock Period (<code>T_clk</code>) متقيدة بأطول Instruction وهي <code>lw</code> (<code>800 ps</code>). ده معناه إن <code>add</code> (اللي بتخلص في <code>600 ps</code>) بتضيع <code>200 ps</code> فاضية، و<code>beq</code> بتضيع <code>300 ps</code>!
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 215" role="img" aria-label="Single-Cycle Critical Path bar chart comparing lw, sw, add, and beq latencies against T_clk">
+            <!-- Axis / Grid -->
+            <line x1="120" y1="24" x2="120" y2="176" stroke="var(--axis, var(--muted))" stroke-width="1.5" />
+            <line x1="120" y1="176" x2="710" y2="176" stroke="var(--muted)" stroke-width="1.5" />
+            <!-- Scale: 800 ps = 520px (0.65 px/ps), starts at x=120 -> 800ps is at x=640 -->
+            <line x1="640" y1="18" x2="640" y2="180" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3" />
+            <text x="640" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">T_clk = 800 ps (f_max = 1.25 GHz)</text>
+
+            <!-- lw: 800 ps -> 520px -->
+            <text x="110" y="48" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--ink)">lw (5 phases)</text>
+            <rect x="120" y="32" width="520" height="24" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="380" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">800 ps — Critical Path (0 ps slack)</text>
+
+            <!-- sw: 700 ps -> 455px, slack 65px -->
+            <text x="110" y="84" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--ink)">sw (no WB)</text>
+            <rect x="120" y="68" width="455" height="24" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="347" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c1)">700 ps active</text>
+            <rect x="575" y="68" width="65" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-dasharray="3 2" />
+            <text x="607" y="84" text-anchor="middle" font-size="9.5" fill="var(--warn)">100 ps</text>
+
+            <!-- add/addi: 600 ps -> 390px, slack 130px -->
+            <text x="110" y="120" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--ink)">add / addi</text>
+            <rect x="120" y="104" width="390" height="24" rx="4" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.5" />
+            <text x="315" y="120" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c3)">600 ps active (skips MEM)</text>
+            <rect x="510" y="104" width="130" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-dasharray="3 2" />
+            <text x="575" y="120" text-anchor="middle" font-size="10" fill="var(--warn)">200 ps wasted wait</text>
+
+            <!-- beq: 500 ps -> 325px, slack 195px -->
+            <text x="110" y="156" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--ink)">beq (branch)</text>
+            <rect x="120" y="140" width="325" height="24" rx="4" fill="var(--card)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="282" y="156" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4)">500 ps active</text>
+            <rect x="445" y="140" width="195" height="24" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-dasharray="3 2" />
+            <text x="542" y="156" text-anchor="middle" font-size="10" fill="var(--warn)">300 ps wasted wait</text>
+
+            <!-- X-axis ticks -->
+            <text x="120" y="192" text-anchor="middle" font-size="10" fill="var(--muted)">0 ps</text>
+            <text x="380" y="192" text-anchor="middle" font-size="10" fill="var(--muted)">400 ps</text>
+            <text x="640" y="192" text-anchor="middle" font-size="10" fill="var(--muted)">800 ps</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 6</span> Single-Cycle Critical Path — الـ <code>lw</code> بتحدد الـ <code>T_clk</code> بـ <code>800 ps</code>، وباقي الـ Instructions بتضيع وقت مستنية نهاية الـ Clock Cycle.</figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <div class="callout warning" style="margin:0;">
+          <div class="callout-title">ليه الـ Modern CPUs مش Single-Cycle رغم إن <code>CPI = 1</code>؟</div>
+          لأن الـ Critical Path طويل جداً (<code>lw</code> ماشية في الـ 5 stages ورا بعض)، فـ Clock Frequency هتبقى بطيئة جداً، وكمان الـ Hardware بتاع مرحلة زي IF قاعد عطلان باقي الـ Cycle! الحل هو <code>Pipelining</code> اللي بيكسر المسار لـ 5 Stages شغالة بالتوازي على Instructions مختلفة.
+        </div>
+        <div class="callout pitfall" style="margin:0;">
+          <div class="callout-title">Common Pitfalls: <code class="en">Don't Care (X)</code> &amp; <code class="en">PC + 4</code></div>
+          <ul style="margin:6px 0 0; padding-right:18px;">
+            <li>في <code>sw</code> و <code>beq</code>، الـ <code>RegWrite = 0</code>، فـ <code>MemToReg</code> بتبقى <code>X (Don't Care)</code> لأننا مش هنكتب في الـ Register File أصلاً — وده بيدي الـ Synthesis tool حرية تبسط الـ Logic gates.</li>
+            <li>الـ Memory دايماً <code>Byte-Addressable</code>؛ وبما إن الـ Instruction طولها <code>32-bit = 4 Bytes</code>، فـ <code>PC</code> بيزيد <code>+4</code> مش <code>+1</code>!</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="takeaway">الـ Single-Cycle CPU بطيء بسبب الـ Critical Path بتاع <code>lw</code>، عشان كده الـ Processors الحديثة بتستخدم Pipelining؛ وخلي بالك دايماً من <code>Don't Care (X)</code> signals و <code>PC + 4</code> byte-addressing.</p>
+    </section>
+
+    <!-- 7. Quick Interactive Self-Check -->
+    <section class="card" id="quiz">
+      <h2>7 · Quick Self-Check — اختبر فهمك</h2>
+      <p class="sub">Check Your Mental Model Before Moving to Pipelining</p>
+
+      <div class="quiz-box">
+        <div style="font-weight:700; margin-bottom:8px;">
+          Q1: وإحنا بننفذ <code class="en">sw x2, 12(x1)</code>، إيه القيم الصح للـ Control Signals <code class="en">ALUSrc</code> و <code class="en">RegWrite</code> و <code class="en">MemWrite</code>؟
+        </div>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ ركز! في <code>sw</code> إحنا بنجمع <code>x1 + 12</code> (يعني محتاجين الـ Immediate)، ومش بنكتب في أي Register إنما بنكتب في الـ Data Memory.')">
+          أ) <code class="en">ALUSrc = 0, RegWrite = 1, MemWrite = 0</code>
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'مظبوط 100%! <code class=\'en\'>ALUSrc = 1</code> عشان الـ ALU يجمع <code class=\'en\'>x1 + 12</code> ويطلع الـ Effective Address، و <code class=\'en\'>RegWrite = 0</code> لأننا مش بنعدل أي Register، و <code class=\'en\'>MemWrite = 1</code> عشان نكتب قيمة <code class=\'en\'>x2</code> في الـ Data Memory.')">
+          ب) <code class="en">ALUSrc = 1, RegWrite = 0, MemWrite = 1</code>
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'قربت، بس <code class=\'en\'>RegWrite</code> لازم تبقى <code>0</code> لأن <code>sw</code> بتكتب في الـ Data Memory مش في الـ Register File.')">
+          ج) <code class="en">ALUSrc = 1, RegWrite = 1, MemWrite = 1</code>
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box">
+        <div style="font-weight:700; margin-bottom:8px;">
+          Q2: ليه <code class="en">RISC-V</code> بتثبّت طول الـ Instructions (<code class="en">32-bit</code>) وموضع الـ <code class="en">opcode</code> والـ <code class="en">rs1/rs2</code> في نفس الـ bit positions؟
+        </div>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'بالعكس، fixed-length instructions ساعات بتكبر الـ Code Size شوية مقارنة بـ CISC، لكن المكسب الحقيقي في سرعة وبساطة الـ Decode Hardware.')">
+          أ) عشان تقلل حجم الـ Binary في الـ RAM لأقصى درجة ممكنة.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ طبعاً؛ RISC-V فيها 32 General Purpose Registers وبتعتمد عليهم في كل الـ ALU ops.')">
+          ب) عشان تمنع الـ CPU من استخدام الـ General Purpose Registers.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة هندسية ممتازة! طول الـ Instruction الثابت (<code class=\'en\'>32-bit</code>) وثبات أماكن الـ fields بيخلوا الـ Control Unit يعمل Decode بالتوازي مع قراءة الـ Register File في نفس اللحظة بـ Hardware بسيط وسريع.')">
+          ج) عشان تسرّع وتبسّط الـ Instruction Decode وتخلي قراءة الـ Register File تحصل بالتوازي.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Module 02 • ISA &amp; Single-Cycle Datapath — Computer Architecture Interactive Lab
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    (function () {
+      /* =====================================================================
+         LAB 1: SINGLE-CYCLE DATAPATH STEPPER
+         ===================================================================== */
+      const STAGES = ["IF", "ID", "EX", "MEM", "WB"];
+
+      const CONTROL_DEFS = [
+        { key: "RegWrite", desc: "Write result into rd Register" },
+        { key: "ALUSrc",   desc: "0 = rs2 | 1 = SignExt(Imm)" },
+        { key: "MemRead",  desc: "Read from Data Memory" },
+        { key: "MemWrite", desc: "Write into Data Memory" },
+        { key: "MemToReg", desc: "0 = ALU | 1 = Data Memory" },
+        { key: "Branch",   desc: "Enable Branch AND Gate" },
+        { key: "ALUOp",    desc: "ALU Operation Select" }
+      ];
+
+      const INSTR_SPECS = {
+        ADD: {
+          asm: "ADD x3, x1, x2",
+          fmt: "R-Type",
+          rd: "x3", rs1: "x1", rs2: "x2", imm: null,
+          activeStages: [true, true, true, false, true],
+          ctrl: { RegWrite: "1", ALUSrc: "0", MemRead: "0", MemWrite: "0", MemToReg: "0", Branch: "0", ALUOp: "10 (ADD)" }
+        },
+        ADDI: {
+          asm: "ADDI x4, x1, 10",
+          fmt: "I-Type",
+          rd: "x4", rs1: "x1", rs2: null, imm: 10,
+          activeStages: [true, true, true, false, true],
+          ctrl: { RegWrite: "1", ALUSrc: "1", MemRead: "0", MemWrite: "0", MemToReg: "0", Branch: "0", ALUOp: "10 (ADD)" }
+        },
+        LW: {
+          asm: "LW x5, 8(x1)",
+          fmt: "I-Type",
+          rd: "x5", rs1: "x1", rs2: null, imm: 8,
+          activeStages: [true, true, true, true, true],
+          ctrl: { RegWrite: "1", ALUSrc: "1", MemRead: "1", MemWrite: "0", MemToReg: "1", Branch: "0", ALUOp: "00 (ADD)" }
+        },
+        SW: {
+          asm: "SW x2, 12(x1)",
+          fmt: "S-Type",
+          rd: null, rs1: "x1", rs2: "x2", imm: 12,
+          activeStages: [true, true, true, true, false],
+          ctrl: { RegWrite: "0", ALUSrc: "1", MemRead: "0", MemWrite: "1", MemToReg: "X", Branch: "0", ALUOp: "00 (ADD)" }
+        },
+        BEQ: {
+          asm: "BEQ x1, x2, +16",
+          fmt: "B-Type",
+          rd: null, rs1: "x1", rs2: "x2", imm: 16,
+          activeStages: [true, true, true, true, false],
+          ctrl: { RegWrite: "0", ALUSrc: "0", MemRead: "0", MemWrite: "0", MemToReg: "X", Branch: "1", ALUOp: "01 (SUB)" }
+        }
+      };
+
+      let currentInstr = "ADD";
+      let currentStage = 0; // 0..4
+      let autoTimer = null;
+
+      // DOM elements
+      const instrButtons = document.querySelectorAll("#instr-selector .instr-btn");
+      const inpPc = document.getElementById("inp-pc");
+      const inpX1 = document.getElementById("inp-x1");
+      const inpX2 = document.getElementById("inp-x2");
+      const inpMem = document.getElementById("inp-mem");
+      const speedSlider = document.getElementById("speed-slider");
+      const speedVal = document.getElementById("speed-val");
+      const btnPrev = document.getElementById("btn-step-prev");
+      const btnNext = document.getElementById("btn-step-next");
+      const btnAuto = document.getElementById("btn-autoplay");
+      const btnReset = document.getElementById("btn-reset");
+      const stagePills = document.querySelectorAll("#lab-stage-pills .phase-pill");
+      const narrationTitle = document.getElementById("narration-title");
+      const narrationBadge = document.getElementById("narration-badge");
+      const narrationText = document.getElementById("narration-text");
+      const ctrlTbody = document.getElementById("ctrl-tbody");
+      const regSnapshot = document.getElementById("reg-snapshot");
+
+      function getState() {
+        const pc = parseInt(inpPc.value, 10) || 100;
+        const x1 = parseInt(inpX1.value, 10) || 0;
+        const x2 = parseInt(inpX2.value, 10) || 0;
+        const memInit = parseInt(inpMem.value, 10) || 0;
+        return { pc, x1, x2, memInit };
+      }
+
+      function computeSimulation() {
+        const st = getState();
+        const spec = INSTR_SPECS[currentInstr];
+        const pc4 = st.pc + 4;
+        let aluInA = st.x1;
+        let aluInB = 0;
+        let aluOut = 0;
+        let zero = 0;
+        let memReadVal = st.memInit;
+        let memAddr = null;
+        let wbVal = null;
+        let nextPc = pc4;
+        let branchTaken = false;
+
+        if (currentInstr === "ADD") {
+          aluInB = st.x2;
+          aluOut = aluInA + aluInB;
+          wbVal = aluOut;
+        } else if (currentInstr === "ADDI") {
+          aluInB = spec.imm;
+          aluOut = aluInA + aluInB;
+          wbVal = aluOut;
+        } else if (currentInstr === "LW") {
+          aluInB = spec.imm;
+          aluOut = aluInA + aluInB;
+          memAddr = aluOut;
+          wbVal = memReadVal;
+        } else if (currentInstr === "SW") {
+          aluInB = spec.imm;
+          aluOut = aluInA + aluInB;
+          memAddr = aluOut;
+        } else if (currentInstr === "BEQ") {
+          aluInB = st.x2;
+          aluOut = aluInA - aluInB;
+          zero = aluOut === 0 ? 1 : 0;
+          branchTaken = zero === 1;
+          nextPc = branchTaken ? st.pc + spec.imm : pc4;
+        }
+
+        return { ...st, spec, pc4, aluInA, aluInB, aluOut, zero, memReadVal, memAddr, wbVal, nextPc, branchTaken };
+      }
+
+      function clearSvgHighlights() {
+        document.querySelectorAll("#datapath-svg .dp-zone, #datapath-svg .dp-zone-label").forEach((el) => {
+          el.classList.remove("active");
+        });
+        document.querySelectorAll("#datapath-svg .dp-block").forEach((el) => {
+          el.classList.remove("active", "write-active");
+        });
+        document.querySelectorAll("#datapath-svg .dp-wire").forEach((el) => {
+          el.classList.remove("active", "wb-active");
+        });
+      }
+
+      function activateIds(ids, cls = "active") {
+        ids.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add(cls);
+        });
+      }
+
+      function renderDatapath() {
+        const sim = computeSimulation();
+        const stName = STAGES[currentStage];
+        const spec = sim.spec;
+
+        // 1. Update Stage Pills
+        stagePills.forEach((pill, idx) => {
+          pill.classList.remove("active", "done", "idle-stage");
+          if (!spec.activeStages[idx]) {
+            pill.classList.add("idle-stage");
+          }
+          if (idx === currentStage) {
+            pill.classList.add("active");
+          } else if (idx < currentStage) {
+            pill.classList.add("done");
+          }
+        });
+
+        // 2. Update SVG Text Labels & Wire Values
+        document.getElementById("lbl-pc").textContent = sim.pc;
+        document.getElementById("lbl-add4").textContent = sim.pc + " + 4";
+        document.getElementById("lbl-imem").textContent = spec.asm;
+        document.getElementById("lbl-ctrl").textContent = spec.fmt + " Decode";
+        document.getElementById("lbl-reg").textContent =
+          spec.rs2 ? `${spec.rs1}=${sim.x1}, ${spec.rs2}=${sim.x2}` : `${spec.rs1}=${sim.x1}`;
+        document.getElementById("lbl-reg2").textContent = spec.rd ? `rd = ${spec.rd}` : "No rd write";
+        document.getElementById("lbl-imm").textContent = spec.imm !== null ? `Imm = ${spec.imm}` : "Unused";
+        document.getElementById("lbl-alusrc").textContent = spec.ctrl.ALUSrc === "1" ? "Sel=1 (Imm)" : "Sel=0 (rs2)";
+        document.getElementById("lbl-alu").textContent =
+          currentInstr === "BEQ" ? `SUB (Z=${sim.zero})` : "ADD";
+        document.getElementById("lbl-bradd").textContent =
+          currentInstr === "BEQ" ? `${sim.pc}+${spec.imm}=${sim.pc + spec.imm}` : "PC+Imm";
+        document.getElementById("lbl-pcmux").textContent = sim.branchTaken ? "Sel=1" : "Sel=0";
+
+        if (currentInstr === "LW") {
+          document.getElementById("lbl-dmem").textContent = `Read [${sim.memAddr}]`;
+        } else if (currentInstr === "SW") {
+          document.getElementById("lbl-dmem").textContent = `Write [${sim.memAddr}]=${sim.x2}`;
+        } else {
+          document.getElementById("lbl-dmem").textContent = "Bypassed";
+        }
+        document.getElementById("lbl-wbmux").textContent =
+          spec.ctrl.MemToReg === "1" ? "Sel=1 (Mem)" : spec.ctrl.MemToReg === "0" ? "Sel=0 (ALU)" : "X";
+
+        // Dynamic Wire Values (progressive visibility based on stage)
+        document.getElementById("val-pc").textContent = sim.pc;
+        document.getElementById("val-add4").textContent = sim.pc4;
+        document.getElementById("val-rs1").textContent = currentStage >= 1 ? `${spec.rs1}=${sim.x1}` : "";
+        document.getElementById("val-rs2").textContent = currentStage >= 1 && spec.rs2 ? `${spec.rs2}=${sim.x2}` : "";
+        document.getElementById("val-imm").textContent = currentStage >= 1 && spec.imm !== null ? `Imm=${spec.imm}` : "";
+        document.getElementById("val-alu").textContent = currentStage >= 2 ? `ALU=${sim.aluOut}` : "";
+        document.getElementById("val-zero").textContent = currentStage >= 2 && currentInstr === "BEQ" ? `Zero=${sim.zero}` : "";
+        document.getElementById("val-mem").textContent = currentStage >= 3 && currentInstr === "LW" ? `Mem=${sim.memReadVal}` : "";
+        document.getElementById("val-wb").textContent =
+          currentStage >= 4 && spec.rd ? `Write ${spec.rd} = ${sim.wbVal}` : "";
+
+        // 3. Highlight Active SVG Zone, Blocks & Wires
+        clearSvgHighlights();
+        activateIds(["zone-" + stName, "ztxt-" + stName]);
+
+        if (stName === "IF") {
+          activateIds(["blk-pc", "blk-imem", "blk-add4", "w-pc-imem", "w-pc-add4", "w-add4-pcmux"]);
+        } else if (stName === "ID") {
+          activateIds([
+            "blk-ctrl", "blk-reg", "w-imem-ctrl", "w-imem-reg",
+            "w-ctrl-regwrite", "w-ctrl-alusrc", "w-ctrl-aluop", "w-ctrl-branch", "w-ctrl-mem", "w-ctrl-memtoreg"
+          ]);
+          if (spec.imm !== null) {
+            activateIds(["blk-imm", "w-imem-imm"]);
+          }
+        } else if (stName === "EX") {
+          activateIds(["blk-alusrc", "blk-alu", "w-reg-alu1", "w-alusrc-alu", "w-ctrl-alusrc", "w-ctrl-aluop"]);
+          if (spec.ctrl.ALUSrc === "1") {
+            activateIds(["w-imm-alusrc"]);
+          } else {
+            activateIds(["w-reg-alusrc"]);
+          }
+          if (currentInstr === "BEQ") {
+            activateIds(["blk-bradd", "w-pc-bradd", "w-imm-bradd", "w-alu-zero"]);
+          }
+        } else if (stName === "MEM") {
+          if (currentInstr === "LW") {
+            activateIds(["blk-dmem", "w-alu-dmem", "w-ctrl-mem"]);
+          } else if (currentInstr === "SW") {
+            activateIds(["blk-dmem", "w-alu-dmem", "w-reg-dmemw", "w-ctrl-mem"], "write-active");
+            activateIds(["w-alu-dmem", "w-reg-dmemw"]);
+          } else if (currentInstr === "BEQ") {
+            activateIds(["blk-and", "blk-pcmux", "w-ctrl-branch", "w-alu-zero", "w-and-pcmux", "w-pcmux-pc"]);
+            activateIds([sim.branchTaken ? "w-bradd-pcmux" : "w-add4-pcmux"]);
+          } else {
+            // ADD / ADDI bypass memory
+            activateIds(["w-alu-wbmux", "blk-pcmux", "w-add4-pcmux", "w-pcmux-pc"]);
+          }
+        } else if (stName === "WB") {
+          if (spec.rd) {
+            activateIds(["blk-wbmux", "w-ctrl-memtoreg", "w-ctrl-regwrite"]);
+            activateIds(["blk-reg"], "write-active");
+            activateIds(["w-wb-return"], "wb-active");
+            activateIds([spec.ctrl.MemToReg === "1" ? "w-dmem-wbmux" : "w-alu-wbmux"], "wb-active");
+          } else {
+            activateIds(["blk-pcmux", "w-pcmux-pc"]);
+          }
+        }
+
+        // 4. Update Control Signals Table
+        ctrlTbody.innerHTML = CONTROL_DEFS.map((def) => {
+          const val = spec.ctrl[def.key];
+          let cls = "sig-op";
+          if (val === "1") cls = "sig-1";
+          else if (val === "0") cls = "sig-0";
+          else if (val === "X") cls = "sig-x";
+          return `
+            <tr>
+              <td><code class="en">${def.key}</code></td>
+              <td><span class="sig-pill ${cls}" dir="ltr">${val}</span></td>
+              <td style="color:var(--ink-2);" dir="ltr">${def.desc}</td>
+            </tr>
+          `;
+        }).join("");
+
+        // 5. Update Narration in Egyptian Engineer's Voice
+        narrationBadge.textContent = `STAGE ${currentStage + 1} / 5 : ${stName}`;
+        const narr = buildNarration(stName, sim);
+        narrationTitle.textContent = narr.title;
+        narrationText.innerHTML = narr.body;
+
+        // 6. Update Register Snapshot
+        const regs = [
+          { name: "PC", val: currentStage >= 3 ? sim.nextPc : sim.pc, changed: currentStage >= 3 },
+          { name: "x0", val: 0, changed: false },
+          { name: "x1", val: sim.x1, changed: false },
+          { name: "x2", val: sim.x2, changed: false },
+          { name: "x3", val: currentInstr === "ADD" && currentStage === 4 ? sim.wbVal : 0, changed: currentInstr === "ADD" && currentStage === 4 },
+          { name: "x4", val: currentInstr === "ADDI" && currentStage === 4 ? sim.wbVal : 0, changed: currentInstr === "ADDI" && currentStage === 4 },
+          { name: "x5", val: currentInstr === "LW" && currentStage === 4 ? sim.wbVal : 0, changed: currentInstr === "LW" && currentStage === 4 }
+        ];
+        regSnapshot.innerHTML = regs.map((r) => `
+          <div class="reg-chip ${r.changed ? "changed" : ""}">
+            <span>${r.name}</span>
+            <strong>${r.val}</strong>
+          </div>
+        `).join("");
+      }
+
+      function buildNarration(stName, sim) {
+        const spec = sim.spec;
+        if (stName === "IF") {
+          return {
+            title: "1) Instruction Fetch (IF)",
+            body: `الـ <code class="en">PC</code> واقف عند Address <code class="en">${sim.pc}</code>. بيبعته للـ Instruction Memory عشان تطلع <code class="en">${spec.asm}</code>. وفي نفس اللحظة الـ Adder المستقل بيحسب الـ Next Address: <code class="en">PC + 4 = ${sim.pc} + 4 = ${sim.pc4}</code>.`
+          };
+        }
+        if (stName === "ID") {
+          if (currentInstr === "ADD") {
+            return {
+              title: "2) Instruction Decode & Register Read (ID)",
+              body: `الـ Control Unit بيعمل Decode للـ <code class="en">opcode</code> بتاع الـ <code class="en">R-Type</code> ويفعّل <code class="en">RegWrite=1, ALUSrc=0</code>. بالتوازي، الـ Register File بيقرأ <code class="en">x1 = ${sim.x1}</code> و <code class="en">x2 = ${sim.x2}</code>.`
+            };
+          }
+          if (currentInstr === "ADDI" || currentInstr === "LW") {
+            return {
+              title: "2) Decode & Sign-Extend Immediate (ID)",
+              body: `الـ Control Unit بيفعّل <code class="en">ALUSrc=1</code> لأن الطرف التاني للعملية Immediate. الـ Register File بيقرأ <code class="en">x1 = ${sim.x1}</code>، والـ Imm Gen بيعمل Sign-Extend للـ <code class="en">${spec.imm}</code> لـ <code>32-bit</code>.`
+            };
+          }
+          if (currentInstr === "SW") {
+            return {
+              title: "2) Instruction Decode (ID)",
+              body: `بنقرأ حاجتين من الـ Register File: الـ base register <code class="en">x1 = ${sim.x1}</code> لحساب الـ Address، و <code class="en">x2 = ${sim.x2}</code> اللي هنخزن قيمته في الـ Data Memory. والـ Imm Gen بيجهز الـ offset <code class="en">+${spec.imm}</code>. لاحظ إن <code class="en">RegWrite=0</code>.`
+            };
+          }
+          return {
+            title: "2) Instruction Decode (ID)",
+            body: `الـ Control Unit بيفعّل <code class="en">Branch=1</code> و <code class="en">ALUOp=01 (SUB)</code>. الـ Register File بيقرأ <code class="en">x1 = ${sim.x1}</code> و <code class="en">x2 = ${sim.x2}</code>، والـ Imm Gen بيجهز الـ branch offset <code class="en">+${spec.imm}</code>.`
+          };
+        }
+        if (stName === "EX") {
+          if (currentInstr === "ADD") {
+            return {
+              title: "3) Execute (EX)",
+              body: `الـ <code class="en">ALUSrc</code> MUX مختار input <code class="en">0</code> (قيمة <code class="en">x2</code>). الـ <code class="en">ALU</code> بيجمع: <code class="en">${sim.aluInA} + ${sim.aluInB} = ${sim.aluOut}</code>.`
+            };
+          }
+          if (currentInstr === "ADDI") {
+            return {
+              title: "3) Execute (EX)",
+              body: `الـ <code class="en">ALUSrc</code> MUX مختار input <code class="en">1</code> (الـ Immediate <code class="en">${spec.imm}</code>). الـ <code class="en">ALU</code> بيجمع: <code class="en">${sim.aluInA} + ${sim.aluInB} = ${sim.aluOut}</code>.`
+            };
+          }
+          if (currentInstr === "LW" || currentInstr === "SW") {
+            return {
+              title: "3) Effective Address Calculation (EX)",
+              body: `في <code class="en">lw/sw</code>، الـ <code class="en">ALU</code> شغلانته يحسب الـ Effective Address بجمع Base + Offset: <code class="en">${sim.aluInA} + ${sim.aluInB} = ${sim.memAddr}</code>.`
+            };
+          }
+          return {
+            title: "3) Compare & Branch Target (EX)",
+            body: `الـ <code class="en">ALU</code> بيطرح <code class="en">x1 - x2 = ${sim.x1} - ${sim.x2} = ${sim.aluOut}</code>، وإشارة <code class="en">Zero = ${sim.zero}</code>. بالتوازي، الـ Branch Adder بيحسب <code class="en">Branch Target = ${sim.pc} + ${spec.imm} = ${sim.pc + spec.imm}</code>.`
+          };
+        }
+        if (stName === "MEM") {
+          if (currentInstr === "LW") {
+            return {
+              title: "4) Memory Read (MEM)",
+              body: `لأن <code class="en">MemRead = 1</code>، الـ Data Memory بتاخد الـ Address <code class="en">${sim.memAddr}</code> وتطلع القيمة المتخزنة فيه وهي <code class="en">${sim.memReadVal}</code>.`
+            };
+          }
+          if (currentInstr === "SW") {
+            return {
+              title: "4) Memory Write (MEM)",
+              body: `لأن <code class="en">MemWrite = 1</code>، الـ Data Memory بتكتب قيمة <code class="en">x2 (${sim.x2})</code> في الـ Address <code class="en">${sim.memAddr}</code>. وبكده شغلانة <code class="en">sw</code> الفعلية خلصت!`
+            };
+          }
+          if (currentInstr === "BEQ") {
+            const msg = sim.branchTaken
+              ? `الشرط اتحقق (<code class="en">Branch=1 &amp;&amp; Zero=1</code>) ← الـ PC MUX اختار الـ Target Address الجديد <code class="en">${sim.nextPc}</code> (Branch Taken!).`
+              : `الشرط متحققش (<code class="en">Zero=0</code>) ← الـ PC MUX هيكمل عادي عند <code class="en">PC + 4 = ${sim.nextPc}</code> (Not Taken).`;
+            return {
+              title: "4) Branch Resolution & PC Update (MEM)",
+              body: msg
+            };
+          }
+          return {
+            title: "4) Memory Bypassed (MEM)",
+            body: `الـ Instruction <code class="en">${currentInstr}</code> مش بتتعامل مع الـ Data Memory (<code class="en">MemRead=0, MemWrite=0</code>). ناتج الـ <code class="en">ALU (${sim.aluOut})</code> بيعدي مباشرة لـ <code class="en">WB</code>، والـ <code class="en">PC</code> يتحدث لـ <code class="en">${sim.pc4}</code>.`
+          };
+        }
+        // WB
+        if (spec.rd) {
+          return {
+            title: "5) Write Back (WB)",
+            body: `الـ <code class="en">MemToReg</code> MUX بيختار ${spec.ctrl.MemToReg === "1" ? "القيمة الجاية من الـ Data Memory" : "ناتج الـ ALU"} (<code class="en">${sim.wbVal}</code>)، وبفضل <code class="en">RegWrite = 1</code> بتتكتب جوه <code class="en">${spec.rd}</code> عند نهاية الـ Clock Cycle.`
+          };
+        }
+        return {
+          title: "5) Write Back Idle (WB)",
+          body: `لأن <code class="en">RegWrite = 0</code> في <code class="en">${currentInstr}</code>، مفيش أي كتابة في الـ Register File، وكده الـ Clock Cycle الكاملة خلصت والـ Instruction اللي بعدها جاهزة تبدأ من <code class="en">PC = ${sim.nextPc}</code>.`
+        };
+      }
+
+      function stopAutoPlay() {
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+          btnAuto.textContent = "▶ Auto Play";
+          btnAuto.classList.remove("active");
+        }
+      }
+
+      function stepNext() {
+        currentStage = (currentStage + 1) % STAGES.length;
+        renderDatapath();
+      }
+
+      function stepPrev() {
+        currentStage = (currentStage - 1 + STAGES.length) % STAGES.length;
+        renderDatapath();
+      }
+
+      instrButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          stopAutoPlay();
+          instrButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentInstr = btn.dataset.instr;
+          currentStage = 0;
+          renderDatapath();
+        });
+      });
+
+      stagePills.forEach((pill) => {
+        pill.style.cursor = "pointer";
+        pill.addEventListener("click", () => {
+          stopAutoPlay();
+          currentStage = parseInt(pill.dataset.stage, 10);
+          renderDatapath();
+        });
+      });
+
+      btnNext.addEventListener("click", () => { stopAutoPlay(); stepNext(); });
+      btnPrev.addEventListener("click", () => { stopAutoPlay(); stepPrev(); });
+      btnReset.addEventListener("click", () => { stopAutoPlay(); currentStage = 0; renderDatapath(); });
+
+      btnAuto.addEventListener("click", () => {
+        if (autoTimer) {
+          stopAutoPlay();
+        } else {
+          btnAuto.textContent = "⏸ Pause";
+          btnAuto.classList.add("active");
+          const speed = parseInt(speedSlider.value, 10);
+          autoTimer = setInterval(stepNext, speed);
+        }
+      });
+
+      speedSlider.addEventListener("input", () => {
+        speedVal.textContent = speedSlider.value + " ms";
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = setInterval(stepNext, parseInt(speedSlider.value, 10));
+        }
+      });
+
+      [inpPc, inpX1, inpX2, inpMem].forEach((el) => {
+        el.addEventListener("input", renderDatapath);
+      });
+
+      document.getElementById("preset-eq").addEventListener("click", () => {
+        inpX1.value = 16;
+        inpX2.value = 16;
+        renderDatapath();
+      });
+
+      document.getElementById("preset-neq").addEventListener("click", () => {
+        inpX1.value = 20;
+        inpX2.value = 12;
+        renderDatapath();
+      });
+
+      /* =====================================================================
+         LAB 2: INSTRUCTION BIT-FIELD EXPLORER
+         ===================================================================== */
+      const FORMATS = {
+        R: {
+          example: "ADD x3, x1, x2  →  0x002081B3",
+          fields: [
+            { name: "funct7", span: 7, range: "31:25", cls: "bf-funct7", bits: "0000000", desc: "7 bits إضافية بتحدد الـ operation بالظبط مع <code>funct3</code> (مثلاً <code>0000000</code> لـ <code>ADD</code> و <code>0100000</code> لـ <code>SUB</code>)." },
+            { name: "rs2",    span: 5, range: "24:20", cls: "bf-rs2",    bits: "00010",   desc: "Source Register 2: هنا <code>00010</code> يعني <code>x2</code>." },
+            { name: "rs1",    span: 5, range: "19:15", cls: "bf-rs1",    bits: "00001",   desc: "Source Register 1: هنا <code>00001</code> يعني <code>x1</code>." },
+            { name: "funct3", span: 3, range: "14:12", cls: "bf-funct3", bits: "000",     desc: "3 bits بتساعد الـ ALU Control يفرّق بين الـ operations جوه نفس الـ <code>opcode</code>." },
+            { name: "rd",     span: 5, range: "11:7",  cls: "bf-rd",     bits: "00011",   desc: "Destination Register: هنا <code>00011</code> يعني النتيجة هتتكتب في <code>x3</code>." },
+            { name: "opcode", span: 7, range: "6:0",   cls: "bf-opcode", bits: "0110011", desc: "7 bits أساسية بتعرّف الـ Control Unit إن ده <code>R-Type</code> ALU instruction." }
+          ]
+        },
+        I: {
+          example: "LW x5, 8(x1)  →  0x0080A283  |  ADDI x4, x1, 10  →  0x00A08213",
+          fields: [
+            { name: "imm[11:0]", span: 12, range: "31:20", cls: "bf-imm",    bits: "000000001000", desc: "12 bits شايلة الـ Immediate (زي offset <code>+8</code> في <code>lw</code> أو <code>+10</code> في <code>addi</code>)، وبيحصل لها Sign-Extend لـ 32-bit في الـ Imm Gen." },
+            { name: "rs1",       span: 5,  range: "19:15", cls: "bf-rs1",    bits: "00001",        desc: "Base / Source Register 1 في نفس المكان بالظبط <code>[19:15]</code> (<code>x1</code>)." },
+            { name: "funct3",    span: 3,  range: "14:12", cls: "bf-funct3", bits: "010",          desc: "بتحدد حجم الـ Load (<code>010</code> يعني Word = 32-bit) أو نوع العملية في <code>addi</code>." },
+            { name: "rd",        span: 5,  range: "11:7",  cls: "bf-rd",     bits: "00101",        desc: "Destination Register اللي هيتكتب فيه الناتج (<code>x5</code> لـ <code>lw</code> أو <code>x4</code> لـ <code>addi</code>)." },
+            { name: "opcode",    span: 7,  range: "6:0",   cls: "bf-opcode", bits: "0000011",      desc: "<code>0000011</code> لـ Load (<code>lw</code>) و <code>0010011</code> لـ Immediate ALU (<code>addi</code>)." }
+          ]
+        },
+        S: {
+          example: "SW x2, 12(x1)  →  0x0020A623",
+          fields: [
+            { name: "imm[11:5]", span: 7, range: "31:25", cls: "bf-imm",    bits: "0000000", desc: "الجزء العلوي من الـ 12-bit offset. اتقسم عن قصد عشان خانات <code>rs1</code> و <code>rs2</code> تفضل ثابتة!" },
+            { name: "rs2",       span: 5, range: "24:20", cls: "bf-rs2",    bits: "00010",   desc: "Data Register اللي هنكتب قيمته في الـ Data Memory (هنا <code>x2</code>). مكانه ثابت زي <code>R-Type</code>!" },
+            { name: "rs1",       span: 5, range: "19:15", cls: "bf-rs1",    bits: "00001",   desc: "Base Address Register في الـ Data Memory (<code>x1</code>)." },
+            { name: "funct3",    span: 3, range: "14:12", cls: "bf-funct3", bits: "010",     desc: "<code>010</code> يعني Store Word (<code>32-bit</code>)." },
+            { name: "imm[4:0]",  span: 5, range: "11:7",  cls: "bf-imm",    bits: "01100",   desc: "الجزء السفلي من الـ offset (<code>01100 = 12</code>). بيتجمع مع <code>imm[11:5]</code> جوه الـ Imm Gen." },
+            { name: "opcode",    span: 7, range: "6:0",   cls: "bf-opcode", bits: "0100011", desc: "<code>0100011</code> بيعرّف الـ Control Unit إن ده <code>S-Type</code> Store (مفيش <code>rd</code>)." }
+          ]
+        },
+        B: {
+          example: "BEQ x1, x2, +16  →  0x00208863",
+          fields: [
+            { name: "imm[12|10:5]", span: 7, range: "31:25", cls: "bf-imm",    bits: "0000000", desc: "الـ upper bits من الـ branch offset (Bit <code>31</code> دايماً هو الـ Sign Bit)." },
+            { name: "rs2",          span: 5, range: "24:20", cls: "bf-rs2",    bits: "00010",   desc: "الـ Register التاني في المقارنة (<code>x2</code>)." },
+            { name: "rs1",          span: 5, range: "19:15", cls: "bf-rs1",    bits: "00001",   desc: "الـ Register الأول في المقارنة (<code>x1</code>)." },
+            { name: "funct3",       span: 3, range: "14:12", cls: "bf-funct3", bits: "000",     desc: "<code>000</code> يعني <code>beq</code> (Branch if Equal)، و <code>001</code> يعني <code>bne</code>." },
+            { name: "imm[4:1|11]",  span: 5, range: "11:7",  cls: "bf-imm",    bits: "10000",   desc: "الـ lower bits من الـ branch offset. لاحظ إن <code>imm[0]</code> دايماً <code>0</code> لأن العناوين مضاعفات 2/4 bytes، فـ <code>+16</code> بيتخزن كـ <code>+8</code> مضروب في 2." },
+            { name: "opcode",       span: 7, range: "6:0",   cls: "bf-opcode", bits: "1100011", desc: "<code>1100011</code> بيعرّف الـ Control Unit إن ده <code>B-Type</code> conditional branch." }
+          ]
+        }
+      };
+
+      const fmtButtons = document.querySelectorAll("#fmt-buttons .btn");
+      const bitfieldBar = document.getElementById("bitfield-bar");
+      const bfDetailTitle = document.getElementById("bf-detail-title");
+      const bfDetailBody = document.getElementById("bf-detail-body");
+
+      let activeFmt = "R";
+      let activeFieldIdx = 0;
+
+      function renderBitfields() {
+        const spec = FORMATS[activeFmt];
+        bitfieldBar.innerHTML = spec.fields.map((f, idx) => `
+          <div class="bf-segment ${f.cls} ${idx === activeFieldIdx ? "selected" : ""}"
+               style="grid-column: span ${f.span};"
+               data-idx="${idx}">
+            <div class="bf-range">[${f.range}]</div>
+            <div class="bf-name">${f.name}</div>
+            <div class="bf-bits">${f.bits}</div>
+          </div>
+        `).join("");
+
+        const sel = spec.fields[activeFieldIdx];
+        bfDetailTitle.innerHTML = `<span class="en">${activeFmt}-Type: ${sel.name} [${sel.range}]</span> (${sel.span} bits)`;
+        bfDetailBody.innerHTML = `
+          <div style="margin-bottom:6px;"><strong>Example:</strong> <code class="en">${spec.example}</code></div>
+          <div>${sel.desc}</div>
+        `;
+
+        bitfieldBar.querySelectorAll(".bf-segment").forEach((seg) => {
+          seg.addEventListener("click", () => {
+            activeFieldIdx = parseInt(seg.dataset.idx, 10);
+            renderBitfields();
+          });
+        });
+      }
+
+      fmtButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          fmtButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeFmt = btn.dataset.fmt;
+          activeFieldIdx = 0;
+          renderBitfields();
+        });
+      });
+
+      // Initialize both labs
+      renderDatapath();
+      renderBitfields();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Down to Reality: CISC, RISC &amp; Real-World Pipelining | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific restrained styles (CSS variables only — zero hex/rgba/gradients) */
+    .slide-quote {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: var(--ink-2);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 9px 13px;
+      margin: 10px 0 14px;
+    }
+
+    .slide-quote .sq-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-inline-end: 8px;
+    }
+
+    /* Lab 1: Byte Stream Visualizer */
+    .byte-stream-wrap {
+      direction: ltr;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      margin: 12px 0;
+      overflow-x: auto;
+    }
+
+    .byte-grid {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(40px, 1fr));
+      gap: 4px;
+      min-width: 680px;
+    }
+
+    .byte-cell {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 3px;
+      text-align: center;
+      font-family: var(--font-mono);
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .byte-cell .b-idx {
+      font-size: 0.68rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .byte-cell .b-hex {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: block;
+      margin: 2px 0;
+    }
+
+    .byte-cell .b-tag {
+      font-size: 0.66rem;
+      font-weight: 700;
+      display: block;
+    }
+
+    .byte-cell.inst-0 { border-top: 3px solid var(--c1); }
+    .byte-cell.inst-1 { border-top: 3px solid var(--c2); }
+    .byte-cell.inst-2 { border-top: 3px solid var(--c3); }
+    .byte-cell.inst-3 { border-top: 3px solid var(--c4); }
+    .byte-cell.inst-tail { border-top: 3px dashed var(--muted); opacity: 0.72; }
+
+    .byte-cell.inst-0 .b-tag { color: var(--c1); }
+    .byte-cell.inst-1 .b-tag { color: var(--c2); }
+    .byte-cell.inst-2 .b-tag { color: var(--c3); }
+    .byte-cell.inst-3 .b-tag { color: var(--c4); }
+    .byte-cell.inst-tail .b-tag { color: var(--muted); }
+
+    .byte-cell.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .inst-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 4px;
+      direction: ltr;
+    }
+
+    .inst-pill {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .inst-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .inst-detail-bar {
+      margin-top: 10px;
+      padding: 10px 13px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    /* Lab 2 & Lab 3 inner panel contrast */
+    section.card > .lab-panel .metric-box,
+    section.card > .lab-panel .diagram-box,
+    section.card > .lab-panel .slider-control {
+      background: var(--card);
+    }
+
+    /* Lab 3 status pills */
+    .status-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      direction: ltr;
+    }
+
+    .status-pill.commit {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .status-pill.fault {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .status-pill.flush {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .status-pill.defer {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* SVG text helpers */
+    .svg-title { font-weight: 700; fill: var(--ink); }
+    .svg-sub { fill: var(--muted); }
+    .svg-mono { font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <div class="kicker">COMPUTER ARCHITECTURE · MODULE 07</div>
+      <h1>Down to Reality: CISC, RISC &amp; Real-World Pipelining</h1>
+      <p>
+        على الورق، الـ 5-Stage Pipeline شكله بسيط ومثالي ويديك <code>CPI = 1</code>؛ لكن أول ما ننزل للواقع في تصميم CISC و RISC Processors حقيقية، بنخبط في 5 تحديات Hardware صريحة لازم نعرف سببها وحلولها الهندسية.
+      </p>
+      <nav class="toc" aria-label="Page sections">
+        <a href="#big-picture">1 · Big Picture</a>
+        <a href="#decode-format">2 · Fixed vs. Variable Format</a>
+        <a href="#pipeline-latches">3 · Pipeline Latches</a>
+        <a href="#structural-hazard">4 · Memory Structural Hazard</a>
+        <a href="#exceptions-interrupts">5 · Interrupts &amp; Exceptions</a>
+        <a href="#multi-cycle-ops">6 · Variable-Latency Ops</a>
+        <a href="#quiz">7 · Self-Check Quiz</a>
+      </nav>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 1: BIG PICTURE                                              -->
+    <!-- =================================================================== -->
+    <section class="card" id="big-picture">
+      <h2>1 · Big Picture — ليه الـ Ideal Pipeline مش سهل في الواقع؟</h2>
+      <p class="sub">الفرق بين الـ Textbook Pipeline المثالي (<code>CPI = 1</code>) وبين الـ 5 تحديات الحقيقية في أي Processor.</p>
+
+      <p>
+        لما درسنا الـ 5-Stage Pipeline المثالي (<code>IF → ID → EX → MEM → WB</code>)، افترضنا عالم وردي جدًا: كل Instruction عرضها ثابت وسهل تتقرأ، مفيش ضريبة وقت بين الـ Stages، الـ Memory فاضية للكل في نفس الوقت، مفيش حاجة خارجية بتقاطع الـ CPU، وكل عملية حسابية بتخلص في 1 Cycle بالظبط.
+      </p>
+      <p>
+        المعنى العملي للـ <strong>Real-World Pipelining</strong> يعني: <b class="en-def">Maintaining high instruction throughput despite hardware constraints, irregular ISA formats, resource conflicts, asynchronous events, and variable execution latencies.</b>
+      </p>
+      <p>
+        بالمصري كده، أول ما تيجي تبني Processor حقيقي (سواء RISC زي ARM و RISC-V أو CISC زي x86-64)، بتواجه 5 مشاكل واقعية هما اللي بيشكلوا معمارية الـ CPUs الحديثة كلها:
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Real-World Challenge</th>
+              <th>Affected Stage(s)</th>
+              <th>Why Ideal Assumption Breaks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">1</td>
+              <td><strong>Variable-Width Instruction Format</strong></td>
+              <td><code>IF</code>, <code>ID</code></td>
+              <td>في CISC مش عارف فين بداية ونهاية كل Instruction ولا مكان الـ Register fields قبل ما تعمل Decode.</td>
+            </tr>
+            <tr>
+              <td class="mono">2</td>
+              <td><strong>Pipeline Latches Overhead</strong></td>
+              <td>All Stages (<code>IF/ID</code>…<code>MEM/WB</code>)</td>
+              <td>الـ Pipeline Registers نفسها بتاكل جزء من الـ Clock Period (<code>t_clk-q + t_setup + t_skew</code>).</td>
+            </tr>
+            <tr>
+              <td class="mono">3</td>
+              <td><strong>Memory Structural Hazard</strong></td>
+              <td><code>IF</code> vs. <code>MEM</code></td>
+              <td>لو عندك Unified Memory واحدة، الـ Fetch والـ Load/Store هيتخانقوا عليها في نفس الـ Cycle.</td>
+            </tr>
+            <tr>
+              <td class="mono">4</td>
+              <td><strong>Interrupts &amp; Exceptions</strong></td>
+              <td><code>IF</code>, <code>EX</code>, <code>MEM</code>, Control</td>
+              <td>5 Instructions شغالين في نفس اللحظة؛ لو حصل Interrupt أو Error لازم نوقفهم بنظام بدون ما نبوظ الـ State.</td>
+            </tr>
+            <tr>
+              <td class="mono">5</td>
+              <td><strong>Variable-Latency Operations</strong></td>
+              <td><code>EX</code>, <code>WB</code></td>
+              <td>الـ <code>FP DIV</code> بياخد ~24 Cycles بينما الـ <code>INT ADD</code> بياخد 1 Cycle بس!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 300" role="img" aria-label="Map of the 5 real-world pipelining challenges around a 5-stage pipeline">
+            <defs>
+              <marker id="arr-fig1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+              <marker id="arr-fig1-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+              </marker>
+            </defs>
+
+            <!-- Title -->
+            <text x="380" y="20" text-anchor="middle" font-size="13" class="svg-title">5 Real-World Challenges Hitting the Ideal 5-Stage Pipeline</text>
+
+            <!-- Top Challenge Callouts: #1 and #4 -->
+            <rect x="24" y="34" width="240" height="46" rx="7" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="144" y="53" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">1. Variable Format &amp; Decode</text>
+            <text x="144" y="70" text-anchor="middle" font-size="10" class="svg-sub">CISC 1–15B blocks parallel Reg Read</text>
+
+            <rect x="448" y="34" width="286" height="46" rx="7" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="591" y="53" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--bad)">4. Interrupts &amp; Precise Exceptions</text>
+            <text x="591" y="70" text-anchor="middle" font-size="10" class="svg-sub">Must commit older &amp; flush younger in order</text>
+
+            <!-- Pipeline Stages (y=124..176) -->
+            <!-- IF -->
+            <rect x="34" y="124" width="104" height="52" rx="7" fill="var(--card)" stroke="var(--c1)" stroke-width="1.8" />
+            <text x="86" y="147" text-anchor="middle" font-size="13" font-weight="700" class="svg-mono">IF</text>
+            <text x="86" y="164" text-anchor="middle" font-size="10" class="svg-sub">Instr. Fetch</text>
+
+            <!-- Latch IF/ID -->
+            <rect x="150" y="118" width="16" height="64" rx="3" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="158" y="153" text-anchor="middle" font-size="8.5" font-weight="700" class="svg-mono" transform="rotate(-90 158 153)">IF/ID</text>
+
+            <!-- ID -->
+            <rect x="178" y="124" width="104" height="52" rx="7" fill="var(--card)" stroke="var(--c2)" stroke-width="1.8" />
+            <text x="230" y="147" text-anchor="middle" font-size="13" font-weight="700" class="svg-mono">ID</text>
+            <text x="230" y="164" text-anchor="middle" font-size="10" class="svg-sub">Decode + Regs</text>
+
+            <!-- Latch ID/EX -->
+            <rect x="294" y="118" width="16" height="64" rx="3" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="302" y="153" text-anchor="middle" font-size="8.5" font-weight="700" class="svg-mono" transform="rotate(-90 302 153)">ID/EX</text>
+
+            <!-- EX -->
+            <rect x="322" y="124" width="112" height="52" rx="7" fill="var(--card)" stroke="var(--c3)" stroke-width="1.8" />
+            <text x="378" y="147" text-anchor="middle" font-size="13" font-weight="700" class="svg-mono">EX</text>
+            <text x="378" y="164" text-anchor="middle" font-size="10" class="svg-sub">ALU / FP Units</text>
+
+            <!-- Latch EX/MEM -->
+            <rect x="446" y="118" width="16" height="64" rx="3" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="454" y="153" text-anchor="middle" font-size="8.5" font-weight="700" class="svg-mono" transform="rotate(-90 454 153)">EX/M</text>
+
+            <!-- MEM -->
+            <rect x="474" y="124" width="104" height="52" rx="7" fill="var(--card)" stroke="var(--c4)" stroke-width="1.8" />
+            <text x="526" y="147" text-anchor="middle" font-size="13" font-weight="700" class="svg-mono">MEM</text>
+            <text x="526" y="164" text-anchor="middle" font-size="10" class="svg-sub">Data Memory</text>
+
+            <!-- Latch MEM/WB -->
+            <rect x="590" y="118" width="16" height="64" rx="3" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="598" y="153" text-anchor="middle" font-size="8.5" font-weight="700" class="svg-mono" transform="rotate(-90 598 153)">M/WB</text>
+
+            <!-- WB -->
+            <rect x="618" y="124" width="104" height="52" rx="7" fill="var(--card)" stroke="var(--c5)" stroke-width="1.8" />
+            <text x="670" y="147" text-anchor="middle" font-size="13" font-weight="700" class="svg-mono">WB</text>
+            <text x="670" y="164" text-anchor="middle" font-size="10" class="svg-sub">Write Back</text>
+
+            <!-- Stage Connectors -->
+            <line x1="138" y1="150" x2="148" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="166" y1="150" x2="176" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="282" y1="150" x2="292" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="310" y1="150" x2="320" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="434" y1="150" x2="444" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="462" y1="150" x2="472" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="578" y1="150" x2="588" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="606" y1="150" x2="616" y2="150" stroke="var(--ink)" stroke-width="1.6" />
+
+            <!-- Arrows from top boxes -->
+            <path d="M 144 80 L 144 98 L 228 98 L 228 122" fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig1)" />
+            <path d="M 526 80 L 526 122" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig1-c)" />
+            <path d="M 526 98 L 378 98 L 378 122" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig1-c)" />
+
+            <!-- Bottom Challenge Callouts: #3, #2, #5 -->
+            <!-- #3 Memory Structural Hazard linking IF and MEM -->
+            <rect x="24" y="232" width="232" height="52" rx="7" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="140" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--bad)">3. Memory Structural Hazard</text>
+            <text x="140" y="269" text-anchor="middle" font-size="10" class="svg-sub">IF &amp; MEM collide on Unified Memory</text>
+            <path d="M 86 176 L 86 230" fill="none" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#arr-fig1-c)" />
+            <path d="M 526 176 L 526 206 L 160 206 L 160 230" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig1-c)" />
+
+            <!-- #2 Latch Overhead -->
+            <rect x="274" y="232" width="214" height="52" rx="7" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="381" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warn)">2. Pipeline Latch Overhead</text>
+            <text x="381" y="269" text-anchor="middle" font-size="10" class="svg-sub">t_clk-q + t_setup + t_skew per stage</text>
+            <path d="M 302 182 L 302 216 L 360 216 L 360 230" fill="none" stroke="var(--warn)" stroke-width="1.5" marker-end="url(#arr-fig1)" />
+            <path d="M 454 182 L 454 216 L 402 216 L 402 230" fill="none" stroke="var(--warn)" stroke-width="1.5" marker-end="url(#arr-fig1)" />
+
+            <!-- #5 Variable Latency -->
+            <rect x="506" y="232" width="230" height="52" rx="7" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="621" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)">5. Multi-Cycle Operations</text>
+            <text x="621" y="269" text-anchor="middle" font-size="10" class="svg-sub">INT ADD (1 cyc) vs. FP DIV (24 cyc)</text>
+            <path d="M 398 176 L 398 196 L 621 196 L 621 230" fill="none" stroke="var(--good)" stroke-width="1.5" marker-end="url(#arr-fig1)" />
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 1</span> Real-World Pipelining Challenges Map — خريطة الـ 5 مشاكل الواقعية وكل واحدة بتضرب أي Stage في الـ Pipeline.</figcaption>
+      </figure>
+
+      <p class="takeaway">
+        الـ Ideal Pipeline فرضية تعليمية ممتازة، لكن تصميم Processor حقيقي معناه تحل 5 تحديات مترابطة: <strong>Instruction Format &amp; Decode</strong>، <strong>Pipeline Latch Overhead</strong>، <strong>Memory Structural Hazards</strong>، <strong>Interrupts &amp; Precise Exceptions</strong>، و<strong>Variable-Latency Operations</strong>.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 2: FIXED VS VARIABLE INSTRUCTION FORMAT                     -->
+    <!-- =================================================================== -->
+    <section class="card" id="decode-format">
+      <h2>2 · Fixed vs. Variable Instruction Format — ليه الـ Fixed-Width أسهل في الـ Decode والـ Pipeline؟</h2>
+      <p class="sub">التحدي الأول: مقارنة الـ Front-End بين RISC (Fixed-Width 32-bit) و CISC (Variable-Width 1–15 Bytes).</p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE POINT 1</span>
+        "It is easier to decode while reading the registers if the instruction format has fixed field sizes. With a varying width format pipelining is harder."
+      </div>
+
+      <p>
+        في الـ Stage التانية من الـ Pipeline (<code>ID</code>)، الـ Processor محتاج يعمل حاجتين: يفهم إيه الـ Instruction دي (Decode) ويقرأ الـ Source Operands بتوعها من الـ Register File (Register Read). السر هنا في تعريف الـ <strong>Fixed-Width Instruction Format</strong>، يعني: <b class="en-def">Every instruction has the exact same bit length and puts register specifier fields at fixed bit positions.</b>
+      </p>
+      <p>
+        في RISC (زي <code>RISC-V RV32I</code> أو <code>MIPS</code>)، كل Instruction مقاسها ثابت <strong>32 bits (4 Bytes)</strong>، ومكان الـ Source Registers ثابت دايمًا في نفس الـ Bits:
+      </p>
+      <ul>
+        <li><code>rs1</code> دايمًا في <code>bits [19:15]</code> و <code>rs2</code> دايمًا في <code>bits [24:20]</code> و <code>rd</code> في <code>bits [11:7]</code> و <code>opcode</code> في <code>bits [6:0]</code>.</li>
+        <li>عشان كده أول ما الـ 32 bits يوصلوا من <code>IF/ID</code>، الـ Hardware بيبعت <code>bits [19:15]</code> و <code>[24:20]</code> مباشرة على الـ Register File Read Ports <strong>في نفس اللحظة</strong> اللي الـ Control Decoder بيفك فيها الـ <code>opcode</code>! (ولو الـ Instruction طلعت مش محتاجة <code>rs2</code> زي <code>addi</code>، بنرمي القيمة المقروءة بكل بساطة بدون ما نضيع أي وقت).</li>
+        <li>وكمان الـ Fetch لـ 4 Instructions بالتوازي سهل جدًا: بداياتهم معروفة مسبقًا عند <code>PC+0, PC+4, PC+8, PC+12</code>.</li>
+      </ul>
+
+      <p>
+        على العكس تمامًا، في CISC (زي <code>x86-64</code>)، الـ Instruction طولها متغير من <strong>1 Byte</strong> (زي <code>push rbp = 0x55</code>) لحد <strong>15 Bytes</strong> (Prefixes + Opcode + ModR/M + SIB + Displacement + Immediate)! بالتالي الـ Hardware <strong>مايقدرش</strong> يقرأ الـ Register File بالتوازي قبل ما يعمل Decode، ومايقدرش يعرف بداية Instruction #2 غير لما يخلص فحص طول Instruction #1 الأول — يعني عملية <strong>Sequential</strong> بتعمل عنق زجاجة (Bottleneck) في الـ Front-End!
+      </p>
+
+      <div class="callout">
+        <div class="callout-title">Real-World Analogy — قطار عربياته ثابتة vs. شاحنة صناديق بمقاسات مختلفة</div>
+        تخيل عندك رصيف محطة (Front-End) بتفتح فيه أبواب 4 عربيات قطار في نفس الثانية: لو كل عربية طولها <strong>4 متر بالظبط</strong> والباب دايمًا في النص (RISC)، تقدر تفتح الـ 4 أبواب بالتوازي في خطوة واحدة. لكن لو كل صندوق طوله مختلف من 1 لـ 15 متر (CISC)، مش هتعرف الصندوق التاني بيبدأ فين غير لما تقيس الصندوق الأولاني بالمتر الأول!
+      </div>
+
+      <h3>ازاي Intel و AMD حلوا المشكلة دي في الـ Modern x86 Processors؟</h3>
+      <p>
+        السر الهندسي العبقري في الـ Modern x86 CPUs (من أيام Pentium Pro لحد Core و Zen النهارده): الـ ISA من بره لسه <strong>CISC</strong> (للحفاظ على Software Compatibility)، لكن الـ Core من جوه شغال <strong>RISC</strong>! الـ Front-End بيضيف مراحل مخصوصة قبل الـ Execution Pipeline:
+      </p>
+      <ol>
+        <li><strong>Pre-decode &amp; Length Decoder</strong>: بيفحص الـ Byte Stream من الـ I-Cache ويعلم فين بداية ونهاية كل x86 Instruction.</li>
+        <li><strong>Macro-op → <code>µops</code> Translation</strong>: بيحول كل x86 Instruction معقدة (زي <code>add [rax+0x10], rbx</code>) لشوية <strong>Micro-operations (<code>µops</code>)</strong> بسيطة ثابتة العرض (Load µop + Add µop + Store µop) تمشي بسلاسة في الـ Back-End Pipeline.</li>
+        <li><strong><code>µop Cache</code> (Decoded Stream Buffer)</strong>: بدل ما يعيد الـ Decode المكلف في كل Iteration للـ Loop، بيخزن الـ <code>µops</code> الجاهزة في Cache مخصوص، فيوفر Power و Front-End Cycles!</li>
+      </ol>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>RISC (Fixed-Width, e.g. RISC-V / ARM64)</th>
+              <th>CISC (Variable-Width, e.g. x86-64)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Instruction Width</strong></td>
+              <td class="mono">Fixed 32 bits (4 Bytes)</td>
+              <td class="mono">Variable 1 – 15 Bytes</td>
+            </tr>
+            <tr>
+              <td><strong>Decode &amp; Register Read</strong></td>
+              <td>Parallel in the same <code>ID</code> Cycle</td>
+              <td>Sequential (must find Opcode &amp; ModR/M first)</td>
+            </tr>
+            <tr>
+              <td><strong>Multi-Issue Boundary Scan</strong></td>
+              <td>Trivial (<code>PC + 4*n</code>)</td>
+              <td>Hard (serial dependency on prior instruction length)</td>
+            </tr>
+            <tr>
+              <td><strong>Code Density</strong></td>
+              <td>Lower (more bytes per program, mitigated by 16-bit compressed ISA)</td>
+              <td>Higher (compact binary size, better I-Cache footprint)</td>
+            </tr>
+            <tr>
+              <td><strong>Front-End Area &amp; Power</strong></td>
+              <td>Small, simple, low Power</td>
+              <td>Large, complex (Length Decoder + <code>µop</code> Translators + <code>µop Cache</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 285" role="img" aria-label="Side-by-side comparison of RISC fixed 32-bit parallel decode and register read versus CISC variable-width sequential decode and micro-op translation">
+            <defs>
+              <marker id="arr-fig2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <!-- LEFT PANEL: RISC Fixed 32-bit -->
+            <rect x="14" y="12" width="356" height="260" rx="10" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="192" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c1)">RISC Fixed 32-bit (RISC-V R-Type)</text>
+            <text x="192" y="50" text-anchor="middle" font-size="10" class="svg-sub">Fixed bit fields → Parallel Decode + Register Read</text>
+
+            <!-- Bit fields bar -->
+            <rect x="28" y="64" width="60" height="34" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="58" y="80" text-anchor="middle" font-size="10" font-weight="700" class="svg-mono">funct7</text>
+            <text x="58" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">31:25</text>
+
+            <rect x="88" y="64" width="56" height="34" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="116" y="80" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)" class="svg-mono">rs2</text>
+            <text x="116" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">24:20</text>
+
+            <rect x="144" y="64" width="56" height="34" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="172" y="80" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)" class="svg-mono">rs1</text>
+            <text x="172" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">19:15</text>
+
+            <rect x="200" y="64" width="38" height="34" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="219" y="80" text-anchor="middle" font-size="9.5" font-weight="700" class="svg-mono">f3</text>
+            <text x="219" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">14:12</text>
+
+            <rect x="238" y="64" width="52" height="34" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="264" y="80" text-anchor="middle" font-size="10" font-weight="700" class="svg-mono">rd</text>
+            <text x="264" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">11:7</text>
+
+            <rect x="290" y="64" width="66" height="34" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="323" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="var(--c1)" class="svg-mono">opcode</text>
+            <text x="323" y="93" text-anchor="middle" font-size="8.5" class="svg-sub">6:0</text>
+
+            <!-- Parallel arrows down -->
+            <path d="M 116 98 L 116 146" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-fig2)" />
+            <path d="M 172 98 L 172 146" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-fig2)" />
+            <path d="M 323 98 L 323 122 L 288 122 L 288 146" fill="none" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#arr-fig2)" />
+
+            <!-- Parallel Blocks -->
+            <rect x="52" y="148" width="150" height="54" rx="7" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="127" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)">Register File Read</text>
+            <text x="127" y="188" text-anchor="middle" font-size="9.5" class="svg-sub">Reads R[rs1], R[rs2] immediately</text>
+
+            <rect x="218" y="148" width="136" height="54" rx="7" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="286" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">Control Decode</text>
+            <text x="286" y="188" text-anchor="middle" font-size="9.5" class="svg-sub">Generates ALU/Mem ctrls</text>
+
+            <!-- Parallel bracket badge -->
+            <rect x="66" y="218" width="252" height="36" rx="6" fill="var(--bg)" stroke="var(--good)" stroke-dasharray="4 3" />
+            <text x="192" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="var(--good)">1 Cycle (ID): Both run IN PARALLEL</text>
+
+            <!-- RIGHT PANEL: CISC Variable 1-15B -->
+            <rect x="386" y="12" width="360" height="260" rx="10" fill="var(--card)" stroke="var(--c2)" stroke-width="1.5" />
+            <text x="566" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c2)">CISC Variable 1–15 Bytes (x86-64)</text>
+            <text x="566" y="50" text-anchor="middle" font-size="10" class="svg-sub">Sequential boundary scan → µop translation → Reg Read</text>
+
+            <!-- Variable byte stream -->
+            <rect x="402" y="64" width="32" height="34" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.3" />
+            <text x="418" y="80" text-anchor="middle" font-size="9.5" font-weight="700" class="svg-mono">I1</text>
+            <text x="418" y="93" text-anchor="middle" font-size="8" class="svg-sub">1B</text>
+
+            <rect x="436" y="64" width="76" height="34" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.3" />
+            <text x="474" y="80" text-anchor="middle" font-size="9.5" font-weight="700" class="svg-mono">I2 (REX+Op)</text>
+            <text x="474" y="93" text-anchor="middle" font-size="8" class="svg-sub">3B</text>
+
+            <rect x="514" y="64" width="96" height="34" fill="var(--good-soft)" stroke="var(--c3)" stroke-width="1.3" />
+            <text x="562" y="80" text-anchor="middle" font-size="9.5" font-weight="700" class="svg-mono">I3 (ModRM)</text>
+            <text x="562" y="93" text-anchor="middle" font-size="8" class="svg-sub">4B</text>
+
+            <rect x="612" y="64" width="120" height="34" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.3" />
+            <text x="672" y="80" text-anchor="middle" font-size="9.5" font-weight="700" class="svg-mono">I4 (Op+Disp+Imm)</text>
+            <text x="672" y="93" text-anchor="middle" font-size="8" class="svg-sub">7B</text>
+
+            <!-- Serial boundary scan arrows -->
+            <path d="M 418 100 L 418 112 L 474 112 L 474 102" fill="none" stroke="var(--bad)" stroke-width="1.3" marker-end="url(#arr-fig2)" />
+            <path d="M 484 100 L 484 112 L 562 112 L 562 102" fill="none" stroke="var(--bad)" stroke-width="1.3" marker-end="url(#arr-fig2)" />
+            <path d="M 572 100 L 572 112 L 672 112 L 672 102" fill="none" stroke="var(--bad)" stroke-width="1.3" marker-end="url(#arr-fig2)" />
+
+            <!-- Sequential pipeline boxes -->
+            <rect x="402" y="136" width="100" height="58" rx="7" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" />
+            <text x="452" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)">1. Length</text>
+            <text x="452" y="172" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)">Pre-Decode</text>
+            <text x="452" y="187" text-anchor="middle" font-size="8.5" class="svg-sub">Find boundaries</text>
+
+            <line x1="502" y1="165" x2="516" y2="165" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr-fig2)" />
+
+            <rect x="518" y="136" width="102" height="58" rx="7" fill="var(--bad-soft)" stroke="var(--c2)" stroke-width="1.4" />
+            <text x="569" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c2)">2. Decode →</text>
+            <text x="569" y="172" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c2)">RISC µops</text>
+            <text x="569" y="187" text-anchor="middle" font-size="8.5" class="svg-sub">+ µop Cache</text>
+
+            <line x1="620" y1="165" x2="634" y2="165" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr-fig2)" />
+
+            <rect x="636" y="136" width="96" height="58" rx="7" fill="var(--bg)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="684" y="158" text-anchor="middle" font-size="10.5" font-weight="700">3. Register</text>
+            <text x="684" y="172" text-anchor="middle" font-size="10.5" font-weight="700">Read</text>
+            <text x="684" y="187" text-anchor="middle" font-size="8.5" class="svg-sub">After µop ready</text>
+
+            <!-- Bottom summary badge -->
+            <rect x="424" y="218" width="286" height="36" rx="6" fill="var(--bg)" stroke="var(--bad)" stroke-dasharray="4 3" />
+            <text x="567" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">Multi-Cycle Front-End: Serial before µops</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 2</span> Fixed RISC vs. Variable CISC Front-End — في RISC الـ Register Read والـ Decode شغالين مع بعض في نفس الـ Cycle؛ في CISC لازم نعدّي على Pre-Decode وتحويل لـ <code>µops</code> الأول.</figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 1 -->
+      <div class="lab-panel" id="lab-format">
+        <div class="lab-header">
+          <h3>Interactive Lab 1 · Front-End Byte Stream &amp; Decode Simulator</h3>
+          <span class="lab-badge">RISC vs. CISC x86</span>
+        </div>
+        <p class="sub">بدّل بين <code>RISC Fixed 32-bit</code> و <code>CISC Variable 1–15B</code> واضغط على أي Instruction في الـ 16-Byte Fetch Window عشان تشوف الحدود والـ Front-End Timeline.</p>
+
+        <div class="btn-row">
+          <button type="button" class="btn active" id="btn-mode-risc">RISC Fixed 32-bit (RISC-V)</button>
+          <button type="button" class="btn" id="btn-mode-cisc">CISC Variable 1–15B (x86-64)</button>
+        </div>
+
+        <div class="byte-stream-wrap">
+          <div class="byte-grid" id="format-byte-grid"></div>
+        </div>
+
+        <div class="inst-pills" id="format-inst-pills"></div>
+        <div class="inst-detail-bar" id="format-inst-detail"></div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Register Read Overlap</div>
+            <div class="metric-val" id="fmt-overlap">—</div>
+            <div class="metric-sub" id="fmt-overlap-sub">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Boundary Detection</div>
+            <div class="metric-val" id="fmt-boundary">—</div>
+            <div class="metric-sub" id="fmt-boundary-sub">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Front-End Latency</div>
+            <div class="metric-val" id="fmt-cycles">—</div>
+            <div class="metric-sub">Cycles until Ready for EX</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">µops Generated</div>
+            <div class="metric-val" id="fmt-uops">—</div>
+            <div class="metric-sub">For the 4 Instructions</div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg id="fmt-timeline-svg" viewBox="0 0 740 165" role="img" aria-label="Interactive Front-End Decode Timeline"></svg>
+        </div>
+      </div>
+
+      <p class="takeaway">
+        الـ <strong>Fixed-Width Format</strong> في RISC بيسمح بـ <code>Parallel Decode + Register File Read</code> في 1 Cycle وبيسهل الـ Multi-Issue Fetch؛ أما <strong>Variable-Width CISC</strong> بيحتاج Front-End أعقد بـ <code>Length Decoder</code> و <code>µops Translation</code> و <code>µop Cache</code> عشان الـ Back-End يقدر يشتغل كـ RISC Pipeline سريع.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 3: PIPELINE LATCHES OVERHEAD                                -->
+    <!-- =================================================================== -->
+    <section class="card" id="pipeline-latches">
+      <h2>3 · Pipeline Latches Overhead — ضريبة الـ Pipeline Registers على الـ Clock</h2>
+      <p class="sub">التحدي التاني: ليه ما نقدرش نقسم الـ Pipeline لـ 100 Stage وناخد 100× Speedup؟</p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE POINT 2</span>
+        "The pipeline latches add some time overhead."
+      </div>
+
+      <p>
+        بين كل Stage والتانية في الـ Pipeline لازم نحط <strong>Pipeline Registers</strong> (زي <code>IF/ID</code>، <code>ID/EX</code>، <code>EX/MEM</code>، <code>MEM/WB</code>) عشان تحفظ الداتا و Control Signals لكل Instruction وتمنع الـ Instructions من إنها تدخل في بعض.
+      </p>
+      <p>
+        بس الـ Flip-Flops دي مش ببلاش! تعريف الـ <strong>Latch Overhead</strong> يعني: <b class="en-def">The fixed non-computational timing delay added to every pipeline stage by register propagation, setup requirements, and clock skew.</b>
+      </p>
+      <p>
+        بالمصري: في كل Clock Cycle، قبل ما الـ Combinational Logic يلحق يعمل شغله المفيد، في وقت بيتخصم إجباري من الـ Stage عشان الـ Register يطلع الداتا (<code>t_clk-q</code>)، ووقت قبل الـ Clock Edge الجاية عشان الـ Register اللي بعده يلحق يثبت الداتا (<code>t_setup</code>)، زائد فرق وصول الـ Clock بين الـ Flip-Flops على الـ Chip (<code>t_skew</code>).
+      </p>
+
+      <div class="formula-box">
+        <div class="formula-main">
+          T<sub>latch</sub> = t<sub>clk-q</sub> + t<sub>setup</sub> + t<sub>skew</sub><br />
+          T<sub>clk</sub> = (T<sub>comb</sub> / k) + T<sub>latch</sub><br />
+          Latency<sub>pipe</sub> = k · T<sub>clk</sub> = T<sub>comb</sub> + k · T<sub>latch</sub><br />
+          Speedup(k) = T<sub>comb</sub> / ((T<sub>comb</sub> / k) + T<sub>latch</sub>)
+        </div>
+        <ul class="var-list">
+          <li><strong>T<sub>comb</sub></strong> (ps): Total single-cycle combinational logic delay (before pipelining).</li>
+          <li><strong>k</strong> (stages, dimensionless): Number of balanced pipeline stages.</li>
+          <li><strong>T<sub>latch</sub></strong> (ps): Per-stage register &amp; clocking overhead (<code>t_clk-q + t_setup + t_skew</code>).</li>
+          <li><strong>T<sub>clk</sub></strong> (ps): Pipeline clock period; Clock Frequency <code>f_clk = 1000 / T_clk</code> (GHz when <code>T_clk</code> is in ps).</li>
+          <li><strong>Latency<sub>pipe</sub></strong> (ps): Total end-to-end latency of a single instruction through all <code>k</code> stages.</li>
+          <li><strong>Speedup(k)</strong> (x): Ideal throughput speedup (assuming balanced stages and <code>CPI = 1</code>).</li>
+        </ul>
+      </div>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> افرض عندك Datapath مجموع الـ Combinational Logic بتاعه <code>T_comb = 1000 ps</code>، وضريبة الـ Pipeline Latch في كل Stage هي <code>T_latch = 40 ps</code>:
+      </p>
+      <ul>
+        <li>عند <code>k = 1</code> (Single-Cycle، مفيش Pipeline Registers بين الـ Stages): <code>T_clk = 1000 ps</code> (<code>1.0 GHz</code>)، <code>Speedup = 1.0x</code>.</li>
+        <li>عند <code>k = 5</code>: <code>T_clk = (1000 / 5) + 40 = 240 ps</code> (<code>4.17 GHz</code>). لاحظ إن الـ Single-Instruction Latency زاد من <code>1000 ps</code> لـ <code>5 × 240 = 1200 ps</code>! والـ Speedup بقى <code>1000 / 240 = 4.17x</code> بدل <code>5.0x</code> (الـ Latches أكلت <strong>16.7%</strong> من كل Cycle).</li>
+        <li>عند <code>k = 20</code>: <code>T_clk = (1000 / 20) + 40 = 90 ps</code>. هنا <strong>44.4%</strong> من كل Clock Cycle ضايع في Latches بس! الـ Speedup بقى <code>11.1x</code> بس بدل <code>20x</code>، والـ Single-Instruction Latency تضاعف لـ <code>1800 ps</code>!</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-title">Engineering Perspective — درس Intel Pentium 4 (NetBurst) و الـ STA</div>
+        في أوائل الألفينات، Intel زودت الـ Pipeline Depth في <code>Pentium 4 Prescott</code> لـ <strong>31 Stages</strong> عشان توصل لـ Clock Frequency عالي. النتيجة؟ الـ Latch Overhead + Dynamic Power بتاع آلاف الـ Flip-Flops + عقوبة الـ Branch Misprediction (31 Cycles ضايعين!) خليتهم يرجعوا تاني للـ Sweet Spot في Modern CPUs اللي هو <strong>14–19 Stages</strong>. ومن ناحية الـ <code>STA</code> (Static Timing Analysis)، تقليل <code>t_skew</code> بالـ <code>CTS</code> (Clock Tree Synthesis) بيوفر وقت حقيقي في كل Stage!
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 225" role="img" aria-label="Single pipeline stage timing budget showing t_clk-q, combinational logic, t_setup, and t_skew within one clock period T_clk">
+            <defs>
+              <marker id="arr-fig3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <text x="380" y="20" text-anchor="middle" font-size="13" class="svg-title">Single Pipeline Stage Timing Budget (One Clock Period T_clk)</text>
+
+            <!-- Hardware Sketch Top -->
+            <rect x="44" y="38" width="84" height="44" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6" />
+            <text x="86" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)" class="svg-mono">Reg i</text>
+            <text x="86" y="72" text-anchor="middle" font-size="9" class="svg-sub">Launch FF</text>
+
+            <line x1="128" y1="60" x2="188" y2="60" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arr-fig3)" />
+
+            <rect x="190" y="38" width="376" height="44" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="378" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">Combinational Logic (Stage i)</text>
+            <text x="378" y="72" text-anchor="middle" font-size="9.5" class="svg-sub">Useful computation: T_comb / k</text>
+
+            <line x1="566" y1="60" x2="626" y2="60" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#arr-fig3)" />
+
+            <rect x="628" y="38" width="84" height="44" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6" />
+            <text x="670" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)" class="svg-mono">Reg i+1</text>
+            <text x="670" y="72" text-anchor="middle" font-size="9" class="svg-sub">Capture FF</text>
+
+            <!-- Timing Bar (y=116..158) -->
+            <!-- Vertical clock edge guides -->
+            <line x1="86" y1="92" x2="86" y2="196" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 3" />
+            <line x1="670" y1="92" x2="670" y2="196" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 3" />
+            <text x="86" y="106" text-anchor="middle" font-size="10" font-weight="700" class="svg-mono">CLK Edge n</text>
+            <text x="670" y="106" text-anchor="middle" font-size="10" font-weight="700" class="svg-mono">CLK Edge n+1</text>
+
+            <!-- Segment 1: t_clk-q -->
+            <rect x="86" y="118" width="82" height="40" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="127" y="136" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)" class="svg-mono">t_clk-q</text>
+            <text x="127" y="150" text-anchor="middle" font-size="8.5" class="svg-sub">Latch delay</text>
+
+            <!-- Segment 2: Combinational Logic -->
+            <rect x="168" y="118" width="376" height="40" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="356" y="136" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)" class="svg-mono">T_comb / k</text>
+            <text x="356" y="150" text-anchor="middle" font-size="9" class="svg-sub">Useful Logic Work (shrinks as k grows)</text>
+
+            <!-- Segment 3: t_setup -->
+            <rect x="544" y="118" width="72" height="40" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="580" y="136" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)" class="svg-mono">t_setup</text>
+            <text x="580" y="150" text-anchor="middle" font-size="8.5" class="svg-sub">Setup margin</text>
+
+            <!-- Segment 4: t_skew -->
+            <rect x="616" y="118" width="54" height="40" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="643" y="136" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bad)" class="svg-mono">t_skew</text>
+            <text x="643" y="150" text-anchor="middle" font-size="8.5" class="svg-sub">Clock skew</text>
+
+            <!-- Total T_clk arrow -->
+            <line x1="88" y1="184" x2="668" y2="184" stroke="var(--ink)" stroke-width="1.6" marker-start="url(#arr-fig3)" marker-end="url(#arr-fig3)" />
+            <rect x="256" y="172" width="244" height="24" rx="4" fill="var(--bg)" />
+            <text x="378" y="188" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-mono">T_clk = (T_comb / k) + T_latch</text>
+
+            <text x="378" y="214" text-anchor="middle" font-size="10" class="svg-sub">As k → ∞, T_comb / k → 0, so T_clk hits a hard floor at T_latch (Speedup saturates at T_comb / T_latch)</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> Stage Timing Budget — حتى لو قسمت الـ Logic لـ 100 Stage، ضريبة <code>T_latch = t_clk-q + t_setup + t_skew</code> ثابتة وبتعمل حد أقصى للـ Speedup.</figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 2 -->
+      <div class="lab-panel" id="lab-latches">
+        <div class="lab-header">
+          <h3>Interactive Lab 2 · Pipeline Depth &amp; Latch Overhead Explorer</h3>
+          <span class="lab-badge">Diminishing Returns</span>
+        </div>
+        <p class="sub">حرك الـ Sliders وشوف ازاي <code>T_latch</code> بتكسر الـ Ideal Linear Speedup وتزود الـ Single-Instruction Latency كل ما تزود <code>k</code>.</p>
+
+        <div class="btn-row">
+          <button type="button" class="btn" id="btn-preset-5">Classic 5-Stage</button>
+          <button type="button" class="btn" id="btn-preset-14">Modern 14-Stage</button>
+          <button type="button" class="btn" id="btn-preset-20">Deep 20-Stage (High Overhead)</button>
+          <button type="button" class="btn" id="btn-preset-ideal">Ideal (T_latch = 0)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-tcomb">Total Logic <code>T_comb</code></label>
+              <span class="slider-value" id="val-tcomb">1000 ps</span>
+            </div>
+            <input type="range" id="sl-tcomb" min="400" max="2000" step="50" value="1000" />
+          </div>
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-k">Pipeline Depth <code>k</code></label>
+              <span class="slider-value" id="val-k">5 stages</span>
+            </div>
+            <input type="range" id="sl-k" min="1" max="20" step="1" value="5" />
+          </div>
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-tlatch">Latch Overhead <code>T_latch</code></label>
+              <span class="slider-value" id="val-tlatch">40 ps</span>
+            </div>
+            <input type="range" id="sl-tlatch" min="0" max="120" step="5" value="40" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Clock Period <code>T_clk</code></div>
+            <div class="metric-val" id="m-tclk">240 ps</div>
+            <div class="metric-sub">(T_comb / k) + T_latch</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Clock Frequency</div>
+            <div class="metric-val" id="m-fclk">4.17 GHz</div>
+            <div class="metric-sub">1000 / T_clk</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Single-Instr. Latency</div>
+            <div class="metric-val" id="m-lat">1200 ps</div>
+            <div class="metric-sub">k × T_clk</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Real Speedup</div>
+            <div class="metric-val" id="m-speedup">4.17x</div>
+            <div class="metric-sub" id="m-speedup-sub">vs. 5.0x ideal</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Latch Overhead %</div>
+            <div class="metric-val" id="m-ovh">16.7%</div>
+            <div class="metric-sub">T_latch / T_clk</div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg id="latch-chart-svg" viewBox="0 0 760 270" role="img" aria-label="Speedup and Latch Overhead percentage chart versus pipeline depth k from 1 to 20"></svg>
+        </div>
+
+        <div class="callout" id="latch-verdict"></div>
+      </div>
+
+      <p class="takeaway">
+        كل <code>Pipeline Register</code> بيضيف <code>T_latch = t_clk-q + t_setup + t_skew</code> لكل Stage؛ ده بيخلي الـ <strong>Single-Instruction Latency</strong> يزيد بـ <code>k · T_latch</code> وبيعمل <strong>Diminishing Returns</strong> في الـ Speedup لما الـ Pipeline Depth يكبر بزيادة.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 4: STRUCTURAL HAZARD (INSTRUCTION VS DATA MEMORY)           -->
+    <!-- =================================================================== -->
+    <section class="card" id="structural-hazard">
+      <h2>4 · Structural Hazard (Instruction vs. Data Memory) — خناقة الـ IF والـ MEM على نفس الـ Memory</h2>
+      <p class="sub">التحدي التالت: إيه اللي بيحصل في Cycle 4 لما Load Instruction تدخل <code>MEM</code> في نفس لحظة Fetch لـ Instruction جديدة؟</p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE POINT 3</span>
+        "What if we need to access memory for data and for instructions simultaneously? This is a structural hazard."
+      </div>
+
+      <p>
+        تعريف الـ <strong>Structural Hazard</strong> يعني: <b class="en-def">A hardware resource conflict where two or more instructions in the pipeline need the exact same physical unit during the same clock cycle.</b>
+      </p>
+      <p>
+        أشهر مثال كلاسيكي في الـ Pipelining هو <strong>Von Neumann Unified Memory</strong> (Memory واحدة فيها الـ Code والـ Data مع بعض وبـ Read/Write Port واحد). تعالوا نعمل Trace للـ Pipeline خطوة بخطوة:
+      </p>
+      <ul>
+        <li><strong>Cycle 1</strong>: <code>I1 (lw x1, 0(x2))</code> في <code>IF</code> ← بتقرأ الـ Instruction من الـ Memory.</li>
+        <li><strong>Cycle 2</strong>: <code>I1</code> في <code>ID</code>، و <code>I2 (add)</code> في <code>IF</code>.</li>
+        <li><strong>Cycle 3</strong>: <code>I1</code> في <code>EX</code>، <code>I2</code> في <code>ID</code>، <code>I3 (sub)</code> في <code>IF</code>.</li>
+        <li><strong>Cycle 4 — التصادم!</strong> <code>I1 (lw)</code> دخلت <code>MEM</code> ومحتاجة تقرأ Data من الـ Memory، وفي <strong>نفس الـ Cycle بالظبط</strong> <code>I4 (or)</code> داخلة <code>IF</code> ومحتاجة تقرأ الـ Instruction بتاعتها من نفس الـ Memory!</li>
+      </ul>
+
+      <p>
+        <strong>مثال بالأرقام على الضرر:</strong> لو اضطرينا نعمل <code>Stall</code> (نحشر <code>Bubble</code>) كل مرة Load أو Store توصل لـ <code>MEM</code>، وفي البرامج الطبيعية حوالي <strong>30%</strong> من الـ Instructions بتكون <code>lw / sw</code>:
+      </p>
+      <div class="formula-box">
+        <div class="formula-main">
+          CPI<sub>stall</sub> = CPI<sub>ideal</sub> + f<sub>mem</sub> × 1 = 1.0 + 0.30 × 1 = 1.30
+        </div>
+        <ul class="var-list">
+          <li><strong>f<sub>mem</sub></strong>: Fraction of instructions accessing Data Memory (<code>lw</code> / <code>sw</code>, typically 25%–35%).</li>
+          <li>Result: <strong>~23% Performance loss</strong> (<code>1 / 1.30 = 0.77</code>) just from a single shared Memory port!</li>
+        </ul>
+      </div>
+
+      <p>
+        عشان كده مهندسين الـ Hardware قدامهم 3 حلول، والحل التاني هو اللي كسب عالميًا في كل Modern CPUs:
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Hardware Solution</th>
+              <th>CPI Impact</th>
+              <th>Silicon Area &amp; Power</th>
+              <th>Real-World Adoption</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Unified Memory + Stall Bubble</strong></td>
+              <td>High penalty (<code>CPI ≈ 1.30</code>)</td>
+              <td>Lowest (single port)</td>
+              <td>Only tiny ultra-low-cost Microcontrollers</td>
+            </tr>
+            <tr>
+              <td><strong>2. Split L1 <code>I-Cache</code> &amp; <code>D-Cache</code> (Modified Harvard)</strong></td>
+              <td><strong>Zero Stall</strong> (on L1 Hit)</td>
+              <td>Moderate &amp; very efficient</td>
+              <td><strong>Universal standard</strong> in all modern RISC &amp; CISC CPUs (with Unified L2/L3 + DRAM behind them)</td>
+            </tr>
+            <tr>
+              <td><strong>3. Dual-Ported Unified Memory</strong></td>
+              <td>Zero Stall</td>
+              <td>Very High (2× decoders, wordlines, bitlines → ~1.6–2× area &amp; power)</td>
+              <td>Avoided for large Memories; used only for small Register Files</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Important Note — Modified Harvard Architecture</div>
+        الـ CPUs الحديثة مش Pure Harvard (مفيش 2 DRAMs منفصلين على الـ Motherboard!). الـ Main Memory (DRAM) والـ <code>L2 / L3 Cache</code> موحدين (Unified) عشان الـ OS يقدر يحمل برامج في الـ RAM كداتا وبعدين يشغلها كـ Code؛ لكن عند الـ Core نفسه بنفصل الـ L1 لـ <code>L1 I-Cache</code> للـ <code>IF</code> و <code>L1 D-Cache</code> للـ <code>MEM</code>. ده اسمه <strong>Modified Harvard Architecture</strong> وبيدي سرعة الـ Harvard بدون ما يضيع مرونة الـ Von Neumann!
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 285" role="img" aria-label="Cycle 4 memory structural hazard with unified memory causing a stall bubble versus split L1 I-Cache and D-Cache with zero stalls">
+            <!-- TOP: Unified Memory Collision -->
+            <rect x="14" y="10" width="732" height="126" rx="10" fill="var(--card)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="28" y="31" font-size="12" font-weight="700" fill="var(--bad)">A) Unified Single-Port Memory → Structural Hazard at Cycle 4 (Stall Bubble!)</text>
+
+            <!-- Cycle headers -->
+            <g class="svg-mono" font-size="10" fill="var(--muted)">
+              <text x="150" y="50" text-anchor="middle">CC1</text>
+              <text x="218" y="50" text-anchor="middle">CC2</text>
+              <text x="286" y="50" text-anchor="middle">CC3</text>
+              <text x="354" y="50" text-anchor="middle" font-weight="700" fill="var(--bad)">CC4 ⚠</text>
+              <text x="422" y="50" text-anchor="middle">CC5</text>
+              <text x="490" y="50" text-anchor="middle">CC6</text>
+            </g>
+
+            <!-- Vertical conflict highlight -->
+            <rect x="324" y="54" width="60" height="74" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" />
+
+            <!-- Row I1 lw -->
+            <text x="28" y="73" font-size="10.5" font-weight="700" class="svg-mono">I1: lw</text>
+            <rect x="124" y="58" width="52" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="150" y="72" text-anchor="middle" font-size="9.5" class="svg-mono">IF</text>
+            <rect x="192" y="58" width="52" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="218" y="72" text-anchor="middle" font-size="9.5" class="svg-mono">ID</text>
+            <rect x="260" y="58" width="52" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="286" y="72" text-anchor="middle" font-size="9.5" class="svg-mono">EX</text>
+            <rect x="328" y="58" width="52" height="20" rx="4" fill="var(--bad)" /><text x="354" y="72" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--card)" class="svg-mono">MEM</text>
+            <rect x="396" y="58" width="52" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="422" y="72" text-anchor="middle" font-size="9.5" class="svg-mono">WB</text>
+
+            <!-- Row I2, I3 summary -->
+            <text x="28" y="97" font-size="10" class="svg-sub svg-mono">I2..I3</text>
+            <rect x="192" y="83" width="52" height="18" rx="4" fill="var(--bg)" stroke="var(--line)" /><text x="218" y="96" text-anchor="middle" font-size="9" class="svg-sub svg-mono">IF</text>
+            <rect x="260" y="83" width="52" height="18" rx="4" fill="var(--bg)" stroke="var(--line)" /><text x="286" y="96" text-anchor="middle" font-size="9" class="svg-sub svg-mono">ID/IF</text>
+            <rect x="328" y="83" width="52" height="18" rx="4" fill="var(--bg)" stroke="var(--line)" /><text x="354" y="96" text-anchor="middle" font-size="9" class="svg-sub svg-mono">EX/ID</text>
+
+            <!-- Row I4 stalled -->
+            <text x="28" y="121" font-size="10.5" font-weight="700" class="svg-mono">I4: or</text>
+            <rect x="328" y="106" width="52" height="20" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.4" /><text x="354" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--warn)" class="svg-mono">STALL</text>
+            <rect x="396" y="106" width="52" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="422" y="120" text-anchor="middle" font-size="9.5" class="svg-mono">IF</text>
+            <rect x="464" y="106" width="52" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="490" y="120" text-anchor="middle" font-size="9.5" class="svg-mono">ID</text>
+
+            <!-- Side box explaining collision -->
+            <rect x="540" y="48" width="190" height="74" rx="7" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="635" y="69" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">1 Memory Port</text>
+            <text x="635" y="86" text-anchor="middle" font-size="9.5" class="svg-sub">I1 (MEM) wins port</text>
+            <text x="635" y="102" text-anchor="middle" font-size="9.5" class="svg-sub">I4 (IF) delayed 1 cycle</text>
+            <text x="635" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--bad)">Bubble inserted!</text>
+
+            <!-- BOTTOM: Split L1 I-Cache + D-Cache -->
+            <rect x="14" y="150" width="732" height="124" rx="10" fill="var(--card)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="28" y="171" font-size="12" font-weight="700" fill="var(--good)">B) Modified Harvard Split L1 I-Cache &amp; D-Cache → Zero Structural Hazard</text>
+
+            <!-- I1 lw -->
+            <text x="28" y="205" font-size="10.5" font-weight="700" class="svg-mono">I1: lw</text>
+            <rect x="124" y="190" width="52" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" /><text x="150" y="205" text-anchor="middle" font-size="9.5" class="svg-mono">IF</text>
+            <rect x="192" y="190" width="52" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="218" y="205" text-anchor="middle" font-size="9.5" class="svg-mono">ID</text>
+            <rect x="260" y="190" width="52" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="286" y="205" text-anchor="middle" font-size="9.5" class="svg-mono">EX</text>
+            <rect x="328" y="190" width="52" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" /><text x="354" y="205" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--good)" class="svg-mono">MEM</text>
+            <rect x="396" y="190" width="52" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="422" y="205" text-anchor="middle" font-size="9.5" class="svg-mono">WB</text>
+
+            <!-- I4 no stall -->
+            <text x="28" y="243" font-size="10.5" font-weight="700" class="svg-mono">I4: or</text>
+            <rect x="328" y="228" width="52" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5" /><text x="354" y="243" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--c1)" class="svg-mono">IF</text>
+            <rect x="396" y="228" width="52" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="422" y="243" text-anchor="middle" font-size="9.5" class="svg-mono">ID</text>
+            <rect x="464" y="228" width="52" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="490" y="243" text-anchor="middle" font-size="9.5" class="svg-mono">EX</text>
+
+            <!-- Split Cache diagram right -->
+            <rect x="540" y="184" width="90" height="36" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="585" y="206" text-anchor="middle" font-size="10" font-weight="700" fill="var(--c1)" class="svg-mono">L1 I-Cache</text>
+
+            <rect x="640" y="184" width="90" height="36" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="685" y="206" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)" class="svg-mono">L1 D-Cache</text>
+
+            <rect x="540" y="232" width="190" height="30" rx="6" fill="var(--bg)" stroke="var(--line-strong)" />
+            <text x="635" y="251" text-anchor="middle" font-size="10" font-weight="700" class="svg-mono">Unified L2 / L3 + DRAM</text>
+
+            <line x1="585" y1="220" x2="585" y2="232" stroke="var(--muted)" stroke-width="1.4" />
+            <line x1="685" y1="220" x2="685" y2="232" stroke="var(--muted)" stroke-width="1.4" />
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 4</span> Cycle-4 Memory Structural Hazard — في الـ Unified Memory الـ <code>IF</code> بيقف <code>STALL</code> لما <code>lw</code> يدخل <code>MEM</code>؛ فصل L1 لـ <code>I-Cache</code> و <code>D-Cache</code> بيلغي التصادم تمامًا.</figcaption>
+      </figure>
+
+      <p class="takeaway">
+        التصادم بين <code>IF</code> و <code>MEM</code> على نفس الـ Memory هو كلاسيك <strong>Structural Hazard</strong>؛ والحل الهندسي القياسي في كل Processors العالم هو <strong>Modified Harvard</strong> عبر فصل <code>L1 I-Cache</code> عن <code>L1 D-Cache</code> مع الإبقاء على L2/L3 و DRAM موحدين.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 5: INTERRUPTS & PRECISE EXCEPTIONS                          -->
+    <!-- =================================================================== -->
+    <section class="card" id="exceptions-interrupts">
+      <h2>5 · Interrupts &amp; Precise Exceptions — التعامل الصح مع الـ Interrupts والـ Exceptions</h2>
+      <p class="sub">التحدي الرابع: لما يحصل Interrupt خارجي أو Error جوه Pipeline فيه 5 Instructions شغالين مع بعض، نوقف مين ونكمل مين؟</p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE POINT 4</span>
+        "What if a hardware device sends an interrupt to the processor? We must handle exceptions correctly."
+      </div>
+
+      <p>
+        في أي نظام تشغيل حقيقي (Linux / Windows / RTOS)، الـ CPU مش شغال معزول لوحده؛ أحيانًا حاجة غير متوقعة بتحصل وتجبره يسيب البرنامج الحالي ويروح ينفذ كود الـ OS (الـ <strong>Trap Handler</strong> / <strong>ISR</strong>). المهندسين بيفرقوا بدقة بين نوعين أساسيين:
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Hardware Interrupt (External)</th>
+              <th>Exception / Trap (Internal)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Timing</strong></td>
+              <td><strong>Asynchronous</strong> (can arrive at any Clock Cycle)</td>
+              <td><strong>Synchronous</strong> (tied to a specific Instruction)</td>
+            </tr>
+            <tr>
+              <td><strong>Source</strong></td>
+              <td>External I/O Device: Timer, Keyboard, NIC, Disk DMA</td>
+              <td>Inside CPU execution: <code>Divide-by-Zero</code>, <code>Illegal Opcode</code>, <code>Arithmetic Overflow</code>, <code>Page Fault</code>, <code>Syscall</code></td>
+            </tr>
+            <tr>
+              <td><strong>Reproducibility</strong></td>
+              <td>Non-deterministic across runs</td>
+              <td>Deterministic (same input → same PC faults)</td>
+            </tr>
+            <tr>
+              <td><strong>Pipeline Handling</strong></td>
+              <td>Let older in-flight Instructions finish, stop fetching, save <code>PC</code> of next uncompleted Instruction → <code>EPC</code></td>
+              <td>Must pinpoint the exact faulting Instruction, commit older ones, flush faulting &amp; younger ones</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>ليه الـ Pipelining بيخلي الـ Exceptions صعبة جدًا؟</h3>
+      <p>
+        في Single-Cycle CPU، فيه Instruction واحدة بس شغالة في أي لحظة، فالموضوع تافه. لكن في 5-Stage Pipeline، فيه <strong>5 Instructions في الهوا (In-Flight) في نفس اللحظة!</strong> والشرط الذهبي لأي Processor محترم هو <strong>Precise Exceptions</strong>، يعني: <b class="en-def">All instructions preceding the faulting instruction complete and update architectural state, while the faulting instruction and all following instructions have zero effect on registers or memory.</b>
+      </p>
+      <p>
+        عشان الـ Processor يحقق ده، بيستخدم 3 آليات Hardware أساسية:
+      </p>
+      <ul>
+        <li><code>EPC</code> (<strong>Exception Program Counter</strong>): Register مخصوص بيحفظ عنوان الـ Faulting Instruction (أو الـ Next Instruction في حالة الـ Interrupt) عشان الـ OS يقدر يرجع يكمل تنفيذ بـ <code>mret / eret</code> بعد ما يعالج المشكلة.</li>
+        <li><code>Cause</code> Register: بيحفظ كود سبب المشكلة (هل هي <code>Page Fault</code> ولا <code>Overflow</code> ولا <code>Timer IRQ</code>؟).</li>
+        <li><strong>Flushing + Commit-Order Exception Checking</strong>: ودي أخبث نقطة! تخيل إن <code>I1 (lw)</code> في Cycle 4 عملت <strong>MEM Page Fault</strong>، لكن <code>I2 (add)</code> اللي بعدها كانت عملت <strong>IF Page Fault</strong> قبلها بـ 2 Cycles (في Cycle 2)! لو الـ CPU استعجل وعالج <code>I2</code> في Cycle 2 هيبقى خالف الـ Program Order! الحل؟ أي Exception بيحصل في أي Stage بيتسجل بس كـ <strong>Flag جوه الـ Pipeline Register</strong> ويمشي مع الـ Instruction لحد <strong>Commit / MEM Stage</strong>، وهناك الـ Hardware بيفحصهم بالترتيب الصحيح (الأقدم أولًا)!</li>
+      </ul>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 250" role="img" aria-label="Precise exception handling in a 5-stage pipeline showing older instruction committing, faulting instruction saving PC to EPC, and younger instructions flushed to NOP">
+            <defs>
+              <marker id="arr-fig5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <text x="380" y="20" text-anchor="middle" font-size="13" class="svg-title">Precise Exception Handling (Fault Detected on I2 in EX)</text>
+
+            <!-- Pipeline Stages Right to Left (Older -> Younger) -->
+            <!-- WB: I0/I1 Older -> COMMIT -->
+            <rect x="598" y="48" width="136" height="66" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6" />
+            <text x="666" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)" class="svg-mono">WB · I0 (0x100)</text>
+            <text x="666" y="85" text-anchor="middle" font-size="10" class="svg-sub">Older than fault</text>
+            <text x="666" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">✓ COMMITS</text>
+
+            <!-- MEM: I1 Older -> COMMIT -->
+            <rect x="444" y="48" width="136" height="66" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6" />
+            <text x="512" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)" class="svg-mono">MEM · I1 (0x104)</text>
+            <text x="512" y="85" text-anchor="middle" font-size="10" class="svg-sub">Older than fault</text>
+            <text x="512" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">✓ COMPLETES</text>
+
+            <!-- EX: I2 FAULTING -->
+            <rect x="290" y="48" width="136" height="66" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2" />
+            <text x="358" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--bad)" class="svg-mono">EX · I2 (0x108)</text>
+            <text x="358" y="85" text-anchor="middle" font-size="10" class="svg-sub">Overflow Fault!</text>
+            <text x="358" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">✗ ABORT → EPC</text>
+
+            <!-- ID: I3 Younger -> FLUSH -->
+            <rect x="156" y="48" width="116" height="66" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="214" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)" class="svg-mono">ID · I3 (0x10C)</text>
+            <text x="214" y="85" text-anchor="middle" font-size="9.5" class="svg-sub">Younger instr.</text>
+            <text x="214" y="102" text-anchor="middle" font-size="10" font-weight="700" fill="var(--warn)">FLUSH → NOP</text>
+
+            <!-- IF: I4 Younger -> FLUSH -->
+            <rect x="24" y="48" width="116" height="66" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="82" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)" class="svg-mono">IF · I4 (0x110)</text>
+            <text x="82" y="85" text-anchor="middle" font-size="9.5" class="svg-sub">Younger instr.</text>
+            <text x="82" y="102" text-anchor="middle" font-size="10" font-weight="700" fill="var(--warn)">FLUSH → NOP</text>
+
+            <!-- Flow arrow -->
+            <text x="380" y="38" text-anchor="middle" font-size="9.5" class="svg-sub">Younger Instructions (Left) ─────────── Flow Direction ─────────── Older Instructions (Right)</text>
+
+            <!-- Exception Control Unit Box -->
+            <rect x="190" y="156" width="380" height="76" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="380" y="177" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Exception Control Unit &amp; Trap Vector</text>
+            <text x="380" y="198" text-anchor="middle" font-size="11" class="svg-mono">EPC ← 0x108   |   Cause ← EX_OVERFLOW</text>
+            <text x="380" y="218" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)" class="svg-mono">Next PC ← 0x8000_0180 (OS Trap Handler)</text>
+
+            <!-- Connectors -->
+            <path d="M 358 114 L 358 154" fill="none" stroke="var(--bad)" stroke-width="1.8" marker-end="url(#arr-fig5)" />
+            <path d="M 190 194 L 82 194 L 82 116" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig5)" />
+            <path d="M 214 156 L 214 116" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig5)" />
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 5</span> Precise Exception Handling — الـ Instructions الأقدم (<code>I0, I1</code>) بتكمل طبيعي، الـ Faulting Instruction (<code>I2</code>) بيتسجل عنوانها في <code>EPC</code>، والـ Instructions الأحدث (<code>I3, I4</code>) بيتعملها Flush لـ <code>NOP</code>.</figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 3 -->
+      <div class="lab-panel" id="lab-exception">
+        <div class="lab-header">
+          <h3>Interactive Lab 3 · Precise Exception &amp; Interrupt Simulator</h3>
+          <span class="lab-badge">5-Stage Pipeline Snapshot</span>
+        </div>
+        <p class="sub">اختار نوع الـ Event وشوف إيه اللي هيحصل لكل Instruction شغالة في الـ Pipeline وقيم <code>EPC</code> و <code>Cause</code> و <code>Next PC</code>.</p>
+
+        <div class="btn-row" id="exc-btn-row">
+          <button type="button" class="btn active" data-exc="irq">Hardware Timer Interrupt</button>
+          <button type="button" class="btn" data-exc="ex_ovf">EX Overflow on I2</button>
+          <button type="button" class="btn" data-exc="mem_pf">MEM Page Fault on I1</button>
+          <button type="button" class="btn" data-exc="dual">Simultaneous I1 MEM + I2 IF Faults</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title"><code>EPC</code> Register</div>
+            <div class="metric-val" id="exc-epc">—</div>
+            <div class="metric-sub">Saved Return / Fault PC</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><code>Cause</code> Register</div>
+            <div class="metric-val" id="exc-cause" style="font-size:1rem;">—</div>
+            <div class="metric-sub">Exception / IRQ Code</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><code>Next PC</code></div>
+            <div class="metric-val" id="exc-nextpc" style="font-size:1rem;">—</div>
+            <div class="metric-sub">Trap Handler Vector</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Flushed Instructions</div>
+            <div class="metric-val" id="exc-flushed">—</div>
+            <div class="metric-sub">Turned into NOP Bubbles</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>PC</th>
+                <th>Instruction</th>
+                <th>Pipeline Action</th>
+                <th>Architectural State Effect</th>
+              </tr>
+            </thead>
+            <tbody id="exc-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="callout" id="exc-explain"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ <strong>Hardware Interrupt</strong> خارجي و Asynchronous، والـ <strong>Exception</strong> داخلي و Synchronous؛ وعشان نحقق <strong>Precise Exceptions</strong> في Pipeline شغال فيه كذا Instruction مع بعض، بنسجل الـ Exception Flags في الـ Pipeline Registers ونعالجها بالـ <strong>Program Order</strong> مع حفظ <code>EPC</code> و <code>Cause</code> وعمل Flush لكل Instruction أحدث.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 6: VARIABLE-LATENCY INSTRUCTIONS (FP DIV VS INT ADD)        -->
+    <!-- =================================================================== -->
+    <section class="card" id="multi-cycle-ops">
+      <h2>6 · Variable-Latency Instructions (FP Div vs. Int Add) — لما مش كل الـ Instructions تاخد نفس الـ Cycles</h2>
+      <p class="sub">التحدي الخامس: ليه الـ <code>EX</code> Stage في الواقع مش 1 Cycle لكل العمليات، وإيه الـ 3 مشاكل الجديدة اللي بتظهر بسبب ده؟</p>
+
+      <div class="slide-quote">
+        <span class="sq-tag">SLIDE POINT 5</span>
+        "Somethings are not equal: a floating point division takes longer than an integer addition! Some instructions take more cycles."
+      </div>
+
+      <p>
+        في الـ Pipeline البسيط افترضنا إن كل العمليات الحسابية بتخلص في 1 Cycle جوه <code>EX</code>. لكن في الواقع الـ Hardware بتاع <code>FP DIV</code> (قسمة Floating-Point بدقة 64-bit IEEE-754) أعقد بكتير جدًا من <code>INT ADD</code>! شوف الأرقام التقريبية في Processor حقيقي:
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Functional Unit</th>
+              <th>Example Instruction</th>
+              <th><code>EX</code> Latency</th>
+              <th>Pipelined?</th>
+              <th>Initiation Interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Integer ALU</strong></td>
+              <td><code>add x5, x1, x2</code></td>
+              <td class="mono">1 Cycle</td>
+              <td>Yes (Single-Cycle)</td>
+              <td class="mono">1 Cycle</td>
+            </tr>
+            <tr>
+              <td><strong>FP Adder</strong></td>
+              <td><code>fadd.d f4, f1, f2</code></td>
+              <td class="mono">4 Cycles</td>
+              <td>Yes (4 Sub-Stages)</td>
+              <td class="mono">1 Cycle</td>
+            </tr>
+            <tr>
+              <td><strong>FP Multiplier</strong></td>
+              <td><code>fmul.d f6, f2, f3</code></td>
+              <td class="mono">7 Cycles</td>
+              <td>Yes (7 Sub-Stages)</td>
+              <td class="mono">1 Cycle</td>
+            </tr>
+            <tr>
+              <td><strong>FP Divider</strong></td>
+              <td><code>fdiv.d f2, f8, f9</code></td>
+              <td class="mono">24 Cycles</td>
+              <td>No (Iterative Hardware)</td>
+              <td class="mono">24 Cycles</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        <strong>سؤال بديهي:</strong> ليه ما نطوّلش الـ <code>T_clk</code> بحيث حتى <code>FP DIV</code> يخلص في 1 Cycle؟ لأن لو <code>INT ADD</code> بياخد <code>250 ps</code> و <code>FP DIV</code> بياخد <code>6000 ps</code> (24× أطول)، وخلينا الـ Clock Period = <code>6000 ps</code>، إنت كده بطّأت 99% من البرنامج (كل الـ Integer code والـ Branches والـ Loads) <strong>24 مرة!</strong> ده دمار شامل للـ Performance.
+      </p>
+      <p>
+        عشان كده الـ CPUs بتستخدم <strong>Parallel Multi-Cycle Functional Units</strong>: الـ <code>EX</code> Stage بتتفرع لعدة وحدات متوازية (Int ALU سريعة، FP Add/Mul معمولهم Pipeline داخليًا، و FP Divider شغال Iterative لـ 24 Cycles). لكن الحل ده بيولد <strong>3 مشاكل Hardware جديدة</strong> لازم نتعامل معاها:
+      </p>
+
+      <ol>
+        <li>
+          <strong><code>WB</code> Structural Hazard (Write-Port Collision)</strong>: افرض <code>fdiv.d</code> بدأت في Cycle 1 (وهتخلص في Cycle 26)، و <code>fmul.d</code> بدأت في Cycle 18 (وهتخلص في Cycle 26 برضه!)، و <code>add</code> بدأت في Cycle 24 (وهتخلص في Cycle 26!). التلاتة وصلوا لـ <code>WB</code> في <strong>نفس الـ Cycle</strong> وبيتخانقوا على الـ Write Port الوحيد بتاع الـ Register File! الحل: يا إما نوقف واحد بـ Stall في <code>ID/EX</code> (Tracking Shift Register)، يا نضيف Extra Write Ports.
+        </li>
+        <li>
+          <strong><code>WAW</code> (Write-After-Write) Hazard</strong>: تخيل الكود ده:
+          <code class="ltr-block" style="display:block; margin:6px 0; padding:6px 10px;">I1: fdiv.d  f2, f8, f9   // takes 24 cycles → writes f2 at CC28<br/>I2: fadd.d  f2, f4, f6   // takes  4 cycles → writes f2 at CC9!</code>
+          لو سيبنا <code>I2</code> تكتب في <code>f2</code> في Cycle 9 وبعدها بـ 19 Cycle تيجي <code>I1</code> القديمة تكتب فوقها في <code>f2</code>، القيمة النهائية في <code>f2</code> هتبقى غلط (قيمة <code>I1</code> القديمة بدل <code>I2</code> الجديدة)!
+        </li>
+        <li>
+          <strong>Out-of-Order Completion &amp; Imprecise Exceptions</strong>: لما <code>I2</code> السريعة تخلص وتكتب نتيجتها في الـ Register File قبل ما <code>I1 (fdiv.d)</code> البطيئة تكتشف إن فيها <code>Divide-by-Zero Exception</code>، بتكون <code>I2</code> غيرت الـ Architectural State بالفعل — وده يكسر الـ <strong>Precise Exceptions</strong>!
+        </li>
+      </ol>
+
+      <div class="callout">
+        <div class="callout-title">Modern Solution — Scoreboarding &amp; Tomasulo + Reorder Buffer (ROB)</div>
+        عشان نحل الـ <code>WAW</code> و الـ <code>Out-of-Order Completion</code> والـ <code>Imprecise Exceptions</code> مع بعض في الـ Modern High-Performance Processors، بنستخدم <strong>Tomasulo's Algorithm</strong> (اللي بيعمل <code>Register Renaming</code> فيقضي على الـ WAW تمامًا) ومعاه <strong>Reorder Buffer (<code>ROB</code>)</strong>: الـ Instructions ممكن تتنفذ وتخلص Out-of-Order في الـ Functional Units، لكن الـ <strong>Commit</strong> النهائي للـ Registers والـ Memory والـ Exceptions بيحصل <strong>In-Order</strong> فقط من رأس الـ ROB!
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 285" role="img" aria-label="Parallel multi-cycle functional units in EX stage and execution timeline showing FDIV overlapping with younger FADD and causing WAW and WB hazards">
+            <defs>
+              <marker id="arr-fig6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <!-- TOP HALF: Parallel Functional Units -->
+            <text x="380" y="19" text-anchor="middle" font-size="12.5" class="svg-title">A) Parallel Multi-Cycle Functional Units in EX</text>
+
+            <!-- ID stage -->
+            <rect x="22" y="64" width="84" height="58" rx="7" fill="var(--card)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="64" y="90" text-anchor="middle" font-size="12" font-weight="700" class="svg-mono">IF → ID</text>
+            <text x="64" y="106" text-anchor="middle" font-size="9" class="svg-sub">Issue / Dispatch</text>
+
+            <!-- Fan-out lines -->
+            <path d="M 106 82 L 154 44 L 182 44" fill="none" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arr-fig6)" />
+            <path d="M 106 90 L 182 78" fill="none" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arr-fig6)" />
+            <path d="M 106 98 L 182 112" fill="none" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arr-fig6)" />
+            <path d="M 106 106 L 154 146 L 182 146" fill="none" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arr-fig6)" />
+
+            <!-- Unit 1: Int ALU -->
+            <rect x="184" y="30" width="120" height="26" rx="5" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="244" y="47" text-anchor="middle" font-size="10" font-weight="700" fill="var(--c1)" class="svg-mono">Int ALU (1 cyc)</text>
+
+            <!-- Unit 2: FP Add (4 pipelined boxes) -->
+            <rect x="184" y="64" width="52" height="26" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="210" y="81" text-anchor="middle" font-size="9.5" class="svg-mono">A1</text>
+            <rect x="238" y="64" width="52" height="26" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="264" y="81" text-anchor="middle" font-size="9.5" class="svg-mono">A2</text>
+            <rect x="292" y="64" width="52" height="26" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="318" y="81" text-anchor="middle" font-size="9.5" class="svg-mono">A3</text>
+            <rect x="346" y="64" width="52" height="26" rx="4" fill="var(--good-soft)" stroke="var(--c3)" /><text x="372" y="81" text-anchor="middle" font-size="9.5" class="svg-mono">A4</text>
+            <text x="410" y="81" font-size="9.5" fill="var(--c3)" font-weight="700" class="svg-mono">FP Add (4 cyc, pipe)</text>
+
+            <!-- Unit 3: FP Mul (7 pipelined) -->
+            <rect x="184" y="98" width="248" height="26" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" stroke-width="1.4" />
+            <text x="308" y="115" text-anchor="middle" font-size="10" font-weight="700" fill="var(--c5)" class="svg-mono">FP Mul: M1 → M2 → … → M7 (7 cyc, pipe)</text>
+
+            <!-- Unit 4: FP Div (24 unpipelined) -->
+            <rect x="184" y="132" width="332" height="26" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="350" y="149" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bad)" class="svg-mono">FP Divider: 24 Cycles (Unpipelined Iterative)</text>
+
+            <!-- Fan-in to MEM / WB -->
+            <path d="M 304 43 L 552 43 L 574 84" fill="none" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#arr-fig6)" />
+            <path d="M 526 78 L 574 89" fill="none" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#arr-fig6)" />
+            <path d="M 432 111 L 552 111 L 574 96" fill="none" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#arr-fig6)" />
+            <path d="M 516 145 L 556 145 L 574 103" fill="none" stroke="var(--ink)" stroke-width="1.3" marker-end="url(#arr-fig6)" />
+
+            <rect x="576" y="64" width="160" height="58" rx="7" fill="var(--card)" stroke="var(--bad)" stroke-width="1.6" />
+            <text x="656" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--bad)" class="svg-mono">MEM → WB (1 Port)</text>
+            <text x="656" y="105" text-anchor="middle" font-size="9.5" class="svg-sub">WB Collision &amp; WAW Risk!</text>
+
+            <!-- Divider line -->
+            <line x1="20" y1="174" x2="740" y2="174" stroke="var(--line)" stroke-width="1.2" />
+
+            <!-- BOTTOM HALF: Out-of-Order Completion & WAW Timeline -->
+            <text x="380" y="193" text-anchor="middle" font-size="12.5" class="svg-title">B) WAW Hazard Example: Younger FADD Finishes 19 Cycles Before Older FDIV!</text>
+
+            <!-- I1: FDIV F2 -->
+            <text x="22" y="222" font-size="10.5" font-weight="700" class="svg-mono">I1: fdiv f2, f8, f9</text>
+            <rect x="172" y="206" width="38" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="191" y="221" text-anchor="middle" font-size="9" class="svg-mono">IF/ID</text>
+            <rect x="214" y="206" width="390" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.4" />
+            <text x="409" y="221" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bad)" class="svg-mono">FP DIV EX (24 Cycles: CC3 … CC26)</text>
+            <rect x="608" y="206" width="124" height="22" rx="4" fill="var(--bad)" />
+            <text x="670" y="221" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--card)" class="svg-mono">WB f2 (CC28) ⚠</text>
+
+            <!-- I2: FADD F2 -->
+            <text x="22" y="258" font-size="10.5" font-weight="700" class="svg-mono">I2: fadd f2, f4, f6</text>
+            <rect x="194" y="242" width="38" height="22" rx="4" fill="var(--bg)" stroke="var(--line-strong)" /><text x="213" y="257" text-anchor="middle" font-size="9" class="svg-mono">IF/ID</text>
+            <rect x="236" y="242" width="96" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4" />
+            <text x="284" y="257" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--good)" class="svg-mono">FP ADD (4 cyc)</text>
+            <rect x="336" y="242" width="108" height="22" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="390" y="257" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--warn)" class="svg-mono">WB f2 (CC9)!</text>
+
+            <!-- Annotation arrow for WAW -->
+            <path d="M 446 253 L 670 253 L 670 230" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-fig6)" />
+            <rect x="466" y="241" width="194" height="22" rx="4" fill="var(--bg)" />
+            <text x="563" y="256" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--bad)">WAW! Older I1 overwrites I2's f2!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 6</span> Multi-Cycle Functional Units &amp; WAW Hazard — لما <code>fdiv</code> (24 Cycles) يمشي بالتوازي مع <code>fadd</code> (4 Cycles)، الـ Instruction الأحدث بتخلص بدري وتعمل <code>WB</code> Collision أو <code>WAW</code> Hazard لو مفيش <code>ROB / Register Renaming</code>.</figcaption>
+      </figure>
+
+      <p class="takeaway">
+        لأن الـ <code>FP DIV</code> أبطأ بكتير من الـ <code>INT ADD</code>، بنستخدم <strong>Parallel Multi-Cycle Functional Units</strong> بدل ما نبطّأ الـ Clock للكل؛ لكن ده بيخلق <strong>WB Structural Hazards</strong> و <strong>WAW Hazards</strong> و <strong>Imprecise Exceptions</strong>، والحل الحديث ليهم هو <code>Tomasulo + Reorder Buffer (ROB)</code>.
+      </p>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 7: SELF-CHECK QUIZ                                          -->
+    <!-- =================================================================== -->
+    <section class="card" id="quiz">
+      <h2>7 · Self-Check Quiz — اختبر فهمك في الـ 5 تحديات الواقعية</h2>
+      <p class="sub">خريطة مراجعة سريعة (Cheat-Sheet) + 5 أسئلة تغطي كل نقطة من الـ Slide بالترتيب.</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 255" role="img" aria-label="Quick reference cheat-sheet mapping all 5 slide challenges to their hardware cause and real CPU solution">
+            <text x="380" y="20" text-anchor="middle" font-size="13" class="svg-title">Quick Reference: 5 Slide Challenges → Hardware Cause → Real CPU Solution</text>
+
+            <!-- Column Headers -->
+            <rect x="16" y="34" width="218" height="28" rx="5" fill="var(--elevated)" stroke="var(--line-strong)" />
+            <text x="125" y="52" text-anchor="middle" font-size="11" font-weight="700">1. Slide Challenge</text>
+
+            <rect x="244" y="34" width="234" height="28" rx="5" fill="var(--elevated)" stroke="var(--line-strong)" />
+            <text x="361" y="52" text-anchor="middle" font-size="11" font-weight="700">2. Root Hardware Cause</text>
+
+            <rect x="488" y="34" width="256" height="28" rx="5" fill="var(--elevated)" stroke="var(--line-strong)" />
+            <text x="616" y="52" text-anchor="middle" font-size="11" font-weight="700">3. Modern CPU Solution</text>
+
+            <!-- Row 1 -->
+            <rect x="16" y="68" width="218" height="32" rx="5" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="125" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c1)">① Variable Format (CISC)</text>
+            <rect x="244" y="68" width="234" height="32" rx="5" fill="var(--card)" stroke="var(--line)" />
+            <text x="361" y="88" text-anchor="middle" font-size="10" class="svg-sub">Serial boundary &amp; Reg field scan</text>
+            <rect x="488" y="68" width="256" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="616" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)" class="svg-mono">RISC fixed 32b / x86 µops + µop Cache</text>
+
+            <!-- Row 2 -->
+            <rect x="16" y="106" width="218" height="32" rx="5" fill="var(--warn-soft)" stroke="var(--warn)" />
+            <text x="125" y="126" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)">② Pipeline Latch Overhead</text>
+            <rect x="244" y="106" width="234" height="32" rx="5" fill="var(--card)" stroke="var(--line)" />
+            <text x="361" y="126" text-anchor="middle" font-size="10" class="svg-sub">t_clk-q + t_setup + t_skew per stage</text>
+            <rect x="488" y="106" width="256" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="616" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)">Optimal Depth (14–19) + Low-Skew CTS</text>
+
+            <!-- Row 3 -->
+            <rect x="16" y="144" width="218" height="32" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="125" y="164" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--bad)">③ IF vs. MEM Conflict</text>
+            <rect x="244" y="144" width="234" height="32" rx="5" fill="var(--card)" stroke="var(--line)" />
+            <text x="361" y="164" text-anchor="middle" font-size="10" class="svg-sub">Single-port Unified Memory clash</text>
+            <rect x="488" y="144" width="256" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="616" y="164" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)" class="svg-mono">Modified Harvard: L1 I-Cache + D-Cache</text>
+
+            <!-- Row 4 -->
+            <rect x="16" y="182" width="218" height="32" rx="5" fill="var(--bad-soft)" stroke="var(--c2)" />
+            <text x="125" y="202" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c2)">④ Interrupts &amp; Exceptions</text>
+            <rect x="244" y="182" width="234" height="32" rx="5" fill="var(--card)" stroke="var(--line)" />
+            <text x="361" y="202" text-anchor="middle" font-size="10" class="svg-sub">In-flight instrs &amp; OoO fault detection</text>
+            <rect x="488" y="182" width="256" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="616" y="202" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)" class="svg-mono">EPC + Cause + Commit-Order Flush</text>
+
+            <!-- Row 5 -->
+            <rect x="16" y="220" width="218" height="32" rx="5" fill="var(--accent-soft)" stroke="var(--c4)" />
+            <text x="125" y="240" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4)">⑤ Variable Latency (FP Div)</text>
+            <rect x="244" y="220" width="234" height="32" rx="5" fill="var(--card)" stroke="var(--line)" />
+            <text x="361" y="240" text-anchor="middle" font-size="10" class="svg-sub">WB port collision, WAW, OoO finish</text>
+            <rect x="488" y="220" width="256" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="616" y="240" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)" class="svg-mono">Multi-Cycle FUs + Tomasulo + ROB</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 7</span> Complete Cheat-Sheet — ملخص الـ 5 تحديات من الـ Slide، سبب كل واحدة، والحل الفعلي المستخدم في الـ Modern Processors.</figcaption>
+      </figure>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <h4>Q1 (Fixed vs. Variable Format): ليه الـ RISC Fixed-Width Format بيسمح بعمل <code>Register Read</code> بالتوازي مع الـ <code>Decode</code> في نفس الـ Cycle؟</h4>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، حجم الـ Register File مش هو السبب؛ حتى لو عندك 32 Register لازم تعرف الأول فين الـ Bits بتاعة أرقام الـ Registers.')">أ) لأن RISC مفيش فيه غير عدد قليل جدًا من الـ Registers.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح 100%! لأن أماكن الـ Source Register fields (زي rs1 في [19:15] و rs2 في [24:20]) ثابتة دايمًا، فالـ Hardware بيقرأ الـ Register File مباشرة في نفس اللحظة اللي بيفك فيها الـ opcode.')">ب) لأن الـ Register specifier fields (زي <code>rs1</code> و <code>rs2</code>) موجودة دايمًا في نفس مواقع الـ Bits الثابتة في كل Instruction.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، RISC بيحتاج Decode عادي عشان يطلع Control Signals للـ ALU والـ Memory؛ بس الـ Decode والـ Register Read بيشتغلوا بالتوازي مش ورا بعض.')">ج) لأن RISC مش محتاج <code>Decode</code> Stage أصلًا.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <h4>Q2 (Pipeline Latches Overhead): عندك Datapath بـ <code>T_comb = 800 ps</code> و <code>T_latch = 40 ps</code>. لو قسمته لـ <code>k = 8</code> Balanced Stages، الـ <code>T_clk</code> والـ <code>Single-Instruction Latency</code> هيبقوا كام؟</h4>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، إنت كده نسيت تجمع T_latch! كل Stage بتاخد (800/8) + 40 = 140 ps مش 100 ps.')">أ) <code>T_clk = 100 ps</code>، و <code>Latency = 800 ps</code>.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! T_clk = (800 / 8) + 40 = 140 ps، والـ Single-Instruction Latency = 8 × 140 = 1120 ps (زاد بـ 8 × 40 = 320 ps بسبب ضريبة الـ Latches).')">ب) <code>T_clk = 140 ps</code>، و <code>Latency = 1120 ps</code>.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، T_latch بيتجمع على كل Stage، مش بيتقسم على k! لو كان بيتقسم على k مكانش فيه Diminishing Returns.')">ج) <code>T_clk = 105 ps</code>، و <code>Latency = 840 ps</code>.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 3 -->
+      <div class="quiz-box">
+        <h4>Q3 (Memory Structural Hazard): إيه هو الحل القياسي المستخدم في كل الـ Modern Processors لمنع التصادم بين <code>IF</code> و <code>MEM</code> بدون ما ندفع تكلفة Dual-Ported DRAM؟</h4>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، إزالة Load/Store مستحيلة في أي Processor عملي لأن البرامج لازم تقرأ وتكتب في الـ Memory!')">أ) منع الـ <code>lw</code> و <code>sw</code> من الدخول في الـ Pipeline.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ Stall Bubble شغال وظيفيًا بس بيخسرك ~23% من الـ Performance (CPI ≈ 1.30).')">ب) حشر <code>Stall Bubble</code> دايمًا في كل <code>lw / sw</code>.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'بالظبط! ده الـ Modified Harvard Architecture: الـ Core بيشوف L1 I-Cache للـ IF و L1 D-Cache للـ MEM بالتوازي، بينما L2/L3 والـ DRAM بيفضلوا Unified.')">ج) فصل مستوى L1 لـ <code>L1 I-Cache</code> للـ Fetch و <code>L1 D-Cache</code> للـ Data مع الإبقاء على L2/L3 و DRAM موحدين.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 4 -->
+      <div class="quiz-box">
+        <h4>Q4 (Precise Exceptions): لو <code>I2</code> عملت <code>IF Page Fault</code> في Cycle 2، وبعدين <code>I1</code> الأقدم عملت <code>MEM Page Fault</code> في Cycle 4، الـ Hardware لازم يعالج أي Exception الأول عشان يحقق <code>Precise Exceptions</code>؟</h4>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'غلط! معالجة I2 الأول هتكسر الـ Program Order لأن I1 أقدم منها وممكن أصلًا كانت تغير مسار البرنامج أو توقفه قبل ما نوصل لـ I2.')">أ) يعالج <code>I2</code> فورًا في Cycle 2 لأنها حصلت الأول في الزمن.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح جدًا! الـ Pipeline بيحفظ الـ Exception Flag جوه الـ Pipeline Register بتاع I2 ومش بيعالجه غير في الـ Commit Stage بالـ Program Order؛ فبيكتشف إن I1 الأقدم فيها Fault، فيحط I1 في EPC ويعمل Flush لـ I2 وما بعدها.')">ب) يعالج <code>I1</code> الأقدم (<code>MEM Page Fault</code>) الأول عند Commit، ويحفظ <code>PC</code> بتاع <code>I1</code> في <code>EPC</code>، ويعمل Flush لـ <code>I2</code>.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ Hardware مش بيتجاهل Exceptions؛ لازم يوقف عند أول Faulting Instruction بالـ Program Order.')">ج) يتجاهل الـ Two Exceptions ويكمل تنفيذ <code>I3</code>.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 5 -->
+      <div class="quiz-box">
+        <h4>Q5 (Variable-Latency Ops): لما <code>I1: fdiv.d f2, f8, f9</code> (24 Cycles) يجي وراها <code>I2: fadd.d f2, f4, f6</code> (4 Cycles) في Parallel Functional Units، إيه الخطر الأساسي اللي بيحصل لو مفيش <code>Register Renaming / ROB</code>؟</h4>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، ده مش RAW لأن I2 مش بتقرأ f2 — الاتنين بيكتبوا في نفس الـ Destination Register f2!')">أ) <code>RAW (Read-After-Write)</code> Hazard لأن <code>I2</code> بتقرأ ناتج <code>I1</code>.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'برافو! I2 هتخلص بدري وتكتب في f2، وبعدها بـ 19 Cycle هتيجي I1 القديمة تكتب فوقها وتمسح القيمة الجديدة — ده كلاسيك WAW Hazard!')">ب) <code>WAW (Write-After-Write)</code> Hazard لأن <code>I2</code> الأحدث بتكتب في <code>f2</code> الأول، وبعدين <code>I1</code> الأقدم بتكتب فوقها وتبوظ القيمة النهائية.</button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، مفيش Memory Access هنا؛ المشكلة في ترتيب الكتابة على الـ Register f2.')">ج) <code>Memory Structural Hazard</code> بين الـ <code>I-Cache</code> والـ <code>D-Cache</code>.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Computer Architecture Interactive Lab · Module 07 — Down to Reality: CISC, RISC &amp; Real-World Pipelining
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    /* =====================================================================
+       LAB 1: Fixed RISC vs Variable CISC x86 Front-End Simulator
+       ===================================================================== */
+    (function () {
+      const MODES = {
+        risc: {
+          overlap: "YES (Parallel)",
+          overlapSub: "ID decodes & reads Regs together",
+          boundary: "O(1) Parallel",
+          boundarySub: "Fixed PC+0, +4, +8, +12",
+          cycles: "1 Cycle",
+          uops: "4 µops",
+          instructions: [
+            {
+              id: 0,
+              asm: "add x5, x1, x2",
+              bytes: ["B3", "82", "20", "00"],
+              len: 4,
+              uops: 1,
+              fields: "funct7[31:25]=0x00 | rs2[24:20]=x2 | rs1[19:15]=x1 | rd[11:7]=x5 | opcode[6:0]=0x33",
+              note: "أماكن <code>rs1</code> و <code>rs2</code> ثابتة في <code>[19:15]</code> و <code>[24:20]</code> ← قراءة الـ Register File بتبدأ فورًا بالتوازي مع فك الـ <code>opcode</code>."
+            },
+            {
+              id: 1,
+              asm: "lw x6, 8(x3)",
+              bytes: ["03", "A3", "81", "00"],
+              len: 4,
+              uops: 1,
+              fields: "imm[31:20]=8 | rs1[19:15]=x3 | funct3=010 | rd[11:7]=x6 | opcode=0x03",
+              note: "تبدأ بالظبط عند <code>Byte 4</code> بدون ما نستنى <code>I1</code> تخلص Decode! <code>rs1=x3</code> بيتقرأ مباشرة من نفس الـ Fixed Bits."
+            },
+            {
+              id: 2,
+              asm: "sub x7, x5, x4",
+              bytes: ["B3", "83", "42", "40"],
+              len: 4,
+              uops: 1,
+              fields: "funct7=0x20 | rs2[24:20]=x4 | rs1[19:15]=x5 | rd[11:7]=x7 | opcode=0x33",
+              note: "تبدأ بالظبط عند <code>Byte 8</code>؛ كل Instruction بتنتج <code>1 µop</code> مباشر بدون Translator معقد."
+            },
+            {
+              id: 3,
+              asm: "sw x7, 12(x3)",
+              bytes: ["23", "A6", "71", "00"],
+              len: 4,
+              uops: 1,
+              fields: "imm[11:5] | rs2[24:20]=x7 | rs1[19:15]=x3 | imm[4:0] | opcode=0x23",
+              note: "تبدأ عند <code>Byte 12</code>؛ الـ 4 Instructions خلصوا الـ Decode + Register Read في <strong>1 Front-End Cycle</strong> فقط!"
+            }
+          ],
+          tailByte: null
+        },
+        cisc: {
+          overlap: "NO (Serial)",
+          overlapSub: "Must decode Opcode/ModRM first",
+          boundary: "Serial Scan",
+          boundarySub: "Lengths: 1B → 3B → 4B → 7B",
+          cycles: "4 Cycles",
+          uops: "7 µops",
+          instructions: [
+            {
+              id: 0,
+              asm: "push rbp",
+              bytes: ["55"],
+              len: 1,
+              uops: 2,
+              fields: "1-Byte Opcode 0x55 (implicit RSP decrement + memory store)",
+              note: "طولها <strong>1 Byte</strong> بس (Code Density ممتازة!)، لكنها بتتحول جوه الـ Core لـ <code>2 µops</code> (<code>sub rsp, 8</code> + <code>store [rsp], rbp</code>)."
+            },
+            {
+              id: 1,
+              asm: "mov rbp, rsp",
+              bytes: ["48", "89", "E5"],
+              len: 3,
+              uops: 1,
+              fields: "REX.W(48) | Opcode(89) | ModR/M(E5: rbp, rsp)",
+              note: "الـ Length Decoder ماعرفش إنها بتبدأ عند <code>Byte 1</code> غير بعد ما خلص فحص <code>I1</code>! وبعد ما شاف <code>48 89 E5</code> عرف إن طولها <strong>3 Bytes</strong>."
+            },
+            {
+              id: 2,
+              asm: "add [rax+0x10], rbx",
+              bytes: ["48", "01", "58", "10"],
+              len: 4,
+              uops: 3,
+              fields: "REX.W(48) | Opcode(01) | ModR/M(58) | disp8(10)",
+              note: "Memory-ALU CISC Instruction معقدة طولها <strong>4 Bytes</strong>؛ الـ Front-End بيكسرها لـ <strong>3 RISC-like <code>µops</code></strong>: Load + Add + Store!"
+            },
+            {
+              id: 3,
+              asm: "mov dword [rbp-0x10], 0x42",
+              bytes: ["C7", "45", "F0", "42", "00", "00", "00"],
+              len: 7,
+              uops: 1,
+              fields: "Opcode(C7) | ModR/M(45) | disp8(F0) | imm32(00000042)",
+              note: "طولها <strong>7 Bytes</strong> فيها Displacement و 32-bit Immediate؛ الـ Register Specifier مستخبي جوه <code>ModR/M</code> ومستحيل يتقرأ قبل الـ Decode!"
+            }
+          ],
+          tailByte: { hex: "C3", label: "I5?" }
+        }
+      };
+
+      let curMode = "risc";
+      let curInst = 0;
+
+      const btnRisc = document.getElementById("btn-mode-risc");
+      const btnCisc = document.getElementById("btn-mode-cisc");
+      const gridEl = document.getElementById("format-byte-grid");
+      const pillsEl = document.getElementById("format-inst-pills");
+      const detailEl = document.getElementById("format-inst-detail");
+      const svgEl = document.getElementById("fmt-timeline-svg");
+
+      function renderFormatLab() {
+        const cfg = MODES[curMode];
+        btnRisc.classList.toggle("active", curMode === "risc");
+        btnCisc.classList.toggle("active", curMode === "cisc");
+
+        // Build 16-byte stream
+        let byteIdx = 0;
+        let gridHtml = "";
+        cfg.instructions.forEach((ins, idx) => {
+          ins.bytes.forEach((hx, bOff) => {
+            const isSel = idx === curInst ? " selected" : "";
+            const tag = bOff === 0 ? "I" + (idx + 1) + " start" : "I" + (idx + 1);
+            gridHtml += `<div class="byte-cell inst-${idx}${isSel}" data-inst="${idx}" title="${ins.asm}">
+              <span class="b-idx">B${String(byteIdx).padStart(2, "0")}</span>
+              <span class="b-hex">${hx}</span>
+              <span class="b-tag">${tag}</span>
+            </div>`;
+            byteIdx++;
+          });
+        });
+        if (cfg.tailByte) {
+          gridHtml += `<div class="byte-cell inst-tail" title="Next unaligned instruction">
+            <span class="b-idx">B${String(byteIdx).padStart(2, "0")}</span>
+            <span class="b-hex">${cfg.tailByte.hex}</span>
+            <span class="b-tag">${cfg.tailByte.label}</span>
+          </div>`;
+        }
+        gridEl.innerHTML = gridHtml;
+
+        // Bind clicks on byte cells
+        gridEl.querySelectorAll(".byte-cell[data-inst]").forEach((cell) => {
+          cell.addEventListener("click", () => {
+            curInst = Number(cell.getAttribute("data-inst"));
+            renderFormatLab();
+          });
+        });
+
+        // Instruction selector pills
+        pillsEl.innerHTML = cfg.instructions
+          .map(
+            (ins, idx) =>
+              `<button type="button" class="inst-pill${idx === curInst ? " active" : ""}" data-inst="${idx}">I${idx + 1}: ${ins.asm} (${ins.len}B · ${ins.uops} µop${ins.uops > 1 ? "s" : ""})</button>`
+          )
+          .join("");
+        pillsEl.querySelectorAll(".inst-pill").forEach((pill) => {
+          pill.addEventListener("click", () => {
+            curInst = Number(pill.getAttribute("data-inst"));
+            renderFormatLab();
+          });
+        });
+
+        // Selected instruction detail
+        const sel = cfg.instructions[curInst];
+        detailEl.innerHTML = `<strong>I${curInst + 1}:</strong> <code>${sel.asm}</code> — <span class="mono" style="font-size:0.84rem;">${sel.fields}</span><br/>${sel.note}`;
+
+        // Metrics
+        document.getElementById("fmt-overlap").textContent = cfg.overlap;
+        document.getElementById("fmt-overlap-sub").textContent = cfg.overlapSub;
+        document.getElementById("fmt-boundary").textContent = cfg.boundary;
+        document.getElementById("fmt-boundary-sub").textContent = cfg.boundarySub;
+        document.getElementById("fmt-cycles").textContent = cfg.cycles;
+        document.getElementById("fmt-uops").textContent = cfg.uops;
+
+        // Timeline SVG
+        let out = "";
+        if (curMode === "risc") {
+          out += `<text x="370" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">RISC Fixed-Width Front-End Timeline (4 Instructions Decoded in Parallel)</text>`;
+          const cols = ["CC1 (Fetch 16B)", "CC2 (ID: Decode + Reg Read)", "CC3 (EX)"];
+          cols.forEach((c, i) => {
+            const x = 135 + i * 195;
+            out += `<text x="${x + 90}" y="42" text-anchor="middle" font-size="10" fill="var(--muted)" class="svg-mono">${c}</text>`;
+          });
+          cfg.instructions.forEach((ins, idx) => {
+            const y = 52 + idx * 26;
+            const hl = idx === curInst ? `stroke-width="2"` : `stroke-width="1.2"`;
+            out += `<text x="16" y="${y + 15}" font-size="10" font-weight="700" class="svg-mono">I${idx + 1} (4B)</text>`;
+            out += `<rect x="135" y="${y}" width="180" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" ${hl} />`;
+            out += `<text x="225" y="${y + 14}" text-anchor="middle" font-size="9.5" class="svg-mono">IF [B${idx * 4}..B${idx * 4 + 3}]</text>`;
+            out += `<rect x="330" y="${y}" width="180" height="20" rx="4" fill="var(--good-soft)" stroke="var(--good)" ${hl} />`;
+            out += `<text x="420" y="${y + 14}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--good)" class="svg-mono">Decode ∥ Reg Read</text>`;
+            out += `<rect x="525" y="${y}" width="180" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" ${hl} />`;
+            out += `<text x="615" y="${y + 14}" text-anchor="middle" font-size="9.5" class="svg-mono">EX (1 µop)</text>`;
+          });
+        } else {
+          out += `<text x="370" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c2)">CISC Variable-Width Front-End Timeline (Serial Scan + µop Translation)</text>`;
+          const cols = ["CC1: IF", "CC2: Length Scan", "CC3: Pre-Decode", "CC4: µop Gen", "CC5: Reg Read"];
+          cols.forEach((c, i) => {
+            const x = 118 + i * 122;
+            out += `<text x="${x + 56}" y="42" text-anchor="middle" font-size="9.5" fill="var(--muted)" class="svg-mono">${c}</text>`;
+          });
+          cfg.instructions.forEach((ins, idx) => {
+            const y = 52 + idx * 26;
+            const hl = idx === curInst ? `stroke-width="2"` : `stroke-width="1.2"`;
+            out += `<text x="14" y="${y + 15}" font-size="10" font-weight="700" class="svg-mono">I${idx + 1} (${ins.len}B)</text>`;
+            out += `<rect x="118" y="${y}" width="112" height="20" rx="4" fill="var(--bg)" stroke="var(--line-strong)" ${hl} /><text x="174" y="${y + 14}" text-anchor="middle" font-size="9" class="svg-mono">Fetch 16B</text>`;
+            out += `<rect x="240" y="${y}" width="112" height="20" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" ${hl} /><text x="296" y="${y + 14}" text-anchor="middle" font-size="9" fill="var(--warn)" class="svg-mono">Len=${ins.len}B (serial)</text>`;
+            out += `<rect x="362" y="${y}" width="112" height="20" rx="4" fill="var(--bad-soft)" stroke="var(--c2)" ${hl} /><text x="418" y="${y + 14}" text-anchor="middle" font-size="9" fill="var(--c2)" class="svg-mono">Mark Bounds</text>`;
+            out += `<rect x="484" y="${y}" width="112" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--c1)" ${hl} /><text x="540" y="${y + 14}" text-anchor="middle" font-size="9" fill="var(--c1)" class="svg-mono">→ ${ins.uops} µop${ins.uops > 1 ? "s" : ""}</text>`;
+            out += `<rect x="606" y="${y}" width="112" height="20" rx="4" fill="var(--good-soft)" stroke="var(--good)" ${hl} /><text x="662" y="${y + 14}" text-anchor="middle" font-size="9" fill="var(--good)" class="svg-mono">Reg Read</text>`;
+          });
+        }
+        svgEl.innerHTML = out;
+      }
+
+      btnRisc.addEventListener("click", () => {
+        curMode = "risc";
+        curInst = 0;
+        renderFormatLab();
+      });
+      btnCisc.addEventListener("click", () => {
+        curMode = "cisc";
+        curInst = 0;
+        renderFormatLab();
+      });
+      renderFormatLab();
+    })();
+
+    /* =====================================================================
+       LAB 2: Pipeline Depth & Latch Overhead Explorer
+       ===================================================================== */
+    (function () {
+      const slTcomb = document.getElementById("sl-tcomb");
+      const slK = document.getElementById("sl-k");
+      const slTlatch = document.getElementById("sl-tlatch");
+      const svg = document.getElementById("latch-chart-svg");
+      const verdictEl = document.getElementById("latch-verdict");
+
+      function updateLatchLab() {
+        const Tcomb = Number(slTcomb.value);
+        const k = Number(slK.value);
+        const Tlatch = Number(slTlatch.value);
+
+        document.getElementById("val-tcomb").textContent = Tcomb + " ps";
+        document.getElementById("val-k").textContent = k + (k === 1 ? " stage" : " stages");
+        document.getElementById("val-tlatch").textContent = Tlatch + " ps";
+
+        // For k=1 (unpipelined single-cycle baseline), no inter-stage pipeline latches;
+        // Wait: to keep formula continuous & match T_clk = (T_comb/k) + T_latch, show exact formula
+        const effLatch = k === 1 ? 0 : Tlatch;
+        const Tclk = Tcomb / k + effLatch;
+        const fGHz = 1000 / Tclk;
+        const latPipe = k * Tclk;
+        const speedup = Tcomb / Tclk;
+        const ovhPct = (effLatch / Tclk) * 100;
+
+        document.getElementById("m-tclk").textContent = Tclk.toFixed(1) + " ps";
+        document.getElementById("m-fclk").textContent = fGHz.toFixed(2) + " GHz";
+        document.getElementById("m-lat").textContent = latPipe.toFixed(0) + " ps";
+        document.getElementById("m-speedup").textContent = speedup.toFixed(2) + "x";
+        document.getElementById("m-speedup-sub").textContent = `vs. ${k}.0x ideal`;
+        document.getElementById("m-ovh").textContent = ovhPct.toFixed(1) + "%";
+
+        // Plot SVG chart for k = 1..20
+        const W = 760, H = 270;
+        const padL = 56, padR = 56, padT = 26, padB = 42;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxK = 20;
+
+        const xOf = (kv) => padL + ((kv - 1) / (maxK - 1)) * plotW;
+        const ySpOf = (sp) => padT + plotH - (Math.min(sp, maxK) / maxK) * plotH;
+        const yOvOf = (pct) => padT + plotH - (Math.min(pct, 100) / 100) * plotH;
+
+        let out = "";
+        out += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="var(--bg)" stroke="var(--line)" />`;
+
+        // Horizontal gridlines
+        [0, 5, 10, 15, 20].forEach((sv) => {
+          const py = ySpOf(sv);
+          out += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="var(--line)" stroke-width="1" />`;
+          out += `<text x="${padL - 8}" y="${(py + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--c1)" class="svg-mono">${sv}x</text>`;
+        });
+
+        [0, 25, 50, 75, 100].forEach((pv) => {
+          const py = yOvOf(pv);
+          out += `<text x="${W - padR + 8}" y="${(py + 4).toFixed(1)}" text-anchor="start" font-size="10" fill="var(--c2)" class="svg-mono">${pv}%</text>`;
+        });
+
+        // X ticks
+        [1, 5, 10, 15, 20].forEach((kv) => {
+          const px = xOf(kv);
+          out += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="var(--line)" stroke-width="1" />`;
+          out += `<text x="${px.toFixed(1)}" y="${H - padB + 16}" text-anchor="middle" font-size="10" fill="var(--muted)" class="svg-mono">k=${kv}</text>`;
+        });
+
+        // Axis labels
+        out += `<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="700">Pipeline Depth (k stages)</text>`;
+        out += `<text x="15" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c1)" transform="rotate(-90 15 ${padT + plotH / 2})">Speedup (x)</text>`;
+        out += `<text x="${W - 15}" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c2)" transform="rotate(90 ${W - 15} ${padT + plotH / 2})">Latch Overhead (%)</text>`;
+
+        // Ideal Speedup line y = k
+        out += `<line x1="${xOf(1).toFixed(1)}" y1="${ySpOf(1).toFixed(1)}" x2="${xOf(20).toFixed(1)}" y2="${ySpOf(20).toFixed(1)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4" />`;
+
+        // Real Speedup curve & Overhead curve
+        let spPath = "";
+        let ovPath = "";
+        for (let kv = 1; kv <= maxK; kv++) {
+          const l = kv === 1 ? 0 : Tlatch;
+          const tc = Tcomb / kv + l;
+          const sp = Tcomb / tc;
+          const ov = (l / tc) * 100;
+          const px = xOf(kv).toFixed(1);
+          spPath += (kv === 1 ? "M " : " L ") + px + " " + ySpOf(sp).toFixed(1);
+          ovPath += (kv === 1 ? "M " : " L ") + px + " " + yOvOf(ov).toFixed(1);
+        }
+        out += `<path d="${spPath}" fill="none" stroke="var(--c1)" stroke-width="2.5" />`;
+        out += `<path d="${ovPath}" fill="none" stroke="var(--c2)" stroke-width="2.2" />`;
+
+        // Current k vertical cursor + markers
+        const cx = xOf(k);
+        const cySp = ySpOf(speedup);
+        const cyOv = yOvOf(ovhPct);
+        out += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${H - padB}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" />`;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cySp.toFixed(1)}" r="5.5" fill="var(--c1)" stroke="var(--card)" stroke-width="2" />`;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cyOv.toFixed(1)}" r="5.5" fill="var(--c2)" stroke="var(--card)" stroke-width="2" />`;
+
+        // Legend top-left inside plot
+        out += `<rect x="${padL + 10}" y="${padT + 8}" width="318" height="24" rx="5" fill="var(--card)" stroke="var(--line)" />`;
+        out += `<line x1="${padL + 18}" y1="${padT + 20}" x2="${padL + 36}" y2="${padT + 20}" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 3" />`;
+        out += `<text x="${padL + 42}" y="${padT + 24}" font-size="9.5" fill="var(--muted)">Ideal (k)</text>`;
+        out += `<line x1="${padL + 98}" y1="${padT + 20}" x2="${padL + 116}" y2="${padT + 20}" stroke="var(--c1)" stroke-width="2.4" />`;
+        out += `<text x="${padL + 122}" y="${padT + 24}" font-size="9.5" font-weight="700" fill="var(--c1)">Real Speedup</text>`;
+        out += `<line x1="${padL + 206}" y1="${padT + 20}" x2="${padL + 224}" y2="${padT + 20}" stroke="var(--c2)" stroke-width="2.2" />`;
+        out += `<text x="${padL + 230}" y="${padT + 24}" font-size="9.5" font-weight="700" fill="var(--c2)">Overhead %</text>`;
+
+        svg.innerHTML = out;
+
+        // Engineering Verdict
+        if (k === 1) {
+          verdictEl.className = "callout";
+          verdictEl.innerHTML = `<div class="callout-title">Single-Cycle Baseline (k = 1)</div>مفيش Pipeline Registers بين الـ Stages هنا، فالـ Single-Instruction Latency بأقل قيمة ممكنة (<code>${Tcomb} ps</code>)، لكن الـ Throughput بطيء (<code>${fGHz.toFixed(2)} GHz</code>).`;
+        } else if (Tlatch === 0) {
+          verdictEl.className = "callout tip";
+          verdictEl.innerHTML = `<div class="callout-title">Ideal Textbook Pipeline (T_latch = 0 ps)</div>بدون أي Latch Overhead، الـ Speedup بيبقى Linear بالظبط (<code>${speedup.toFixed(1)}x</code>) والـ Single-Instruction Latency مش بيزيد (<code>${latPipe.toFixed(0)} ps</code>) — لكن ده مستحيل فيزيائيًا في الـ Silicon!`;
+        } else if (ovhPct < 25) {
+          verdictEl.className = "callout tip";
+          verdictEl.innerHTML = `<div class="callout-title">Balanced Operating Zone (${ovhPct.toFixed(1)}% Overhead)</div>عند <code>k = ${k}</code>، الـ Latch Overhead معقول (<code>${ovhPct.toFixed(1)}%</code> من كل Clock Cycle)، وإنت واخد Speedup حقيقي <strong><code>${speedup.toFixed(2)}x</code></strong> مع زيادة مقبولة في الـ Single-Instruction Latency (<code>${latPipe.toFixed(0)} ps</code> بدل <code>${Tcomb} ps</code>).`;
+        } else if (ovhPct < 42) {
+          verdictEl.className = "callout warning";
+          verdictEl.innerHTML = `<div class="callout-title">Diminishing Returns Zone (${ovhPct.toFixed(1)}% Overhead)</div>خلي بالك! عند <code>k = ${k}</code>، أكتر من ربع كل Clock Cycle (<strong><code>${ovhPct.toFixed(1)}%</code></strong>) رايح ضريبة Latches مش شغل مفيد. الـ Speedup الحقيقي <code>${speedup.toFixed(2)}x</code> بعيد عن المثالي <code>${k}x</code>، والـ Latency زاد لـ <code>${latPipe.toFixed(0)} ps</code>.`;
+        } else {
+          verdictEl.className = "callout pitfall";
+          verdictEl.innerHTML = `<div class="callout-title">Over-Pipelined! (${ovhPct.toFixed(1)}% Wasted on Latches)</div>فخ الـ Super-Pipelining (زي Pentium 4)! نص وقت الـ Clock تقريبًا (<strong><code>${ovhPct.toFixed(1)}%</code></strong>) ضايع في <code>t_clk-q + t_setup + t_skew</code>، والـ Single-Instruction Latency نط لـ <code>${latPipe.toFixed(0)} ps</code>، وفوق كده Power الـ Flip-Flops وعقوبة الـ Branch Misprediction هتدمر الكفاءة!`;
+        }
+      }
+
+      document.getElementById("btn-preset-5").addEventListener("click", () => {
+        slTcomb.value = 1000; slK.value = 5; slTlatch.value = 40; updateLatchLab();
+      });
+      document.getElementById("btn-preset-14").addEventListener("click", () => {
+        slTcomb.value = 1200; slK.value = 14; slTlatch.value = 35; updateLatchLab();
+      });
+      document.getElementById("btn-preset-20").addEventListener("click", () => {
+        slTcomb.value = 1000; slK.value = 20; slTlatch.value = 60; updateLatchLab();
+      });
+      document.getElementById("btn-preset-ideal").addEventListener("click", () => {
+        slTcomb.value = 1000; slK.value = 10; slTlatch.value = 0; updateLatchLab();
+      });
+
+      slTcomb.addEventListener("input", updateLatchLab);
+      slK.addEventListener("input", updateLatchLab);
+      slTlatch.addEventListener("input", updateLatchLab);
+      updateLatchLab();
+    })();
+
+    /* =====================================================================
+       LAB 3: Precise Exception & Interrupt Simulator
+       ===================================================================== */
+    (function () {
+      const SCENARIOS = {
+        irq: {
+          epc: "0x1008",
+          cause: "IRQ_TIMER (Async)",
+          nextPc: "0x8000_0200",
+          flushed: "3 Instrs (I2, I3, I4)",
+          rows: [
+            { stage: "WB",  pc: "0x1000", asm: "sub x4, x8, x9",   cls: "commit", pill: "COMMIT",      effect: "x4 updated normally (older)" },
+            { stage: "MEM", pc: "0x1004", asm: "lw x6, 0(x10)",    cls: "commit", pill: "COMMIT",      effect: "Allowed to finish WB (older)" },
+            { stage: "EX",  pc: "0x1008", asm: "add x5, x1, x2",   cls: "flush",  pill: "FLUSH → EPC", effect: "Saved as resume PC; re-executed after ISR" },
+            { stage: "ID",  pc: "0x100C", asm: "or x7, x3, x11",   cls: "flush",  pill: "FLUSH (NOP)", effect: "No architectural state change" },
+            { stage: "IF",  pc: "0x1010", asm: "sw x7, 4(x10)",    cls: "flush",  pill: "FLUSH (NOP)", effect: "Fetch redirected to Timer ISR" }
+          ],
+          verdictClass: "callout",
+          explain: `<div class="callout-title">Hardware Timer Interrupt (Asynchronous External Event)</div>الـ Timer بعت Interrupt Signal من بره الـ CPU؛ عشان نحافظ على Precise State، بنسيب الـ Instructions اللي قربت تخلص (<code>I0, I1</code>) تعمل <strong>Commit</strong>، ونعمل Flush لـ <code>I2, I3, I4</code>، ونحفظ عنوان <code>I2 (0x1008)</code> في <code>EPC</code> عشان بعد ما الـ OS يخلص الـ ISR يرجع ينفذها بالظبط كأن مفيش حاجة اتقطعت.`
+        },
+        ex_ovf: {
+          epc: "0x1008",
+          cause: "EX_ARITH_OVERFLOW",
+          nextPc: "0x8000_0180",
+          flushed: "3 Instrs (I2, I3, I4)",
+          rows: [
+            { stage: "WB",  pc: "0x1000", asm: "sub x4, x8, x9",   cls: "commit", pill: "COMMIT",        effect: "x4 updated normally (older)" },
+            { stage: "MEM", pc: "0x1004", asm: "lw x6, 0(x10)",    cls: "commit", pill: "COMMIT",        effect: "Load completes into x6 (older)" },
+            { stage: "EX",  pc: "0x1008", asm: "add x5, x1, x2",   cls: "fault",  pill: "FAULT → EPC",   effect: "ALU Overflow! Write to x5 blocked" },
+            { stage: "ID",  pc: "0x100C", asm: "or x7, x3, x11",   cls: "flush",  pill: "FLUSH (NOP)",   effect: "Squashed before EX" },
+            { stage: "IF",  pc: "0x1010", asm: "sw x7, 4(x10)",    cls: "flush",  pill: "FLUSH (NOP)",   effect: "Squashed; PC jumps to Trap Handler" }
+          ],
+          verdictClass: "callout warning",
+          explain: `<div class="callout-title">Synchronous Arithmetic Overflow on I2 (EX Stage)</div>الـ <code>add</code> في <code>EX</code> عملت Overflow! الـ Hardware بيمنعها تكتب في <code>x5</code>، ويسيب <code>I0, I1</code> الأقدم يكملوا لحد <code>WB</code>، ويعمل Flush لـ <code>I3, I4</code> الأحدث، ويحفظ <code>0x1008</code> في <code>EPC</code> و <code>EX_ARITH_OVERFLOW</code> في <code>Cause</code>.`
+        },
+        mem_pf: {
+          epc: "0x1004",
+          cause: "MEM_PAGE_FAULT",
+          nextPc: "0x8000_0180",
+          flushed: "4 Instrs (I1..I4)",
+          rows: [
+            { stage: "WB",  pc: "0x1000", asm: "sub x4, x8, x9",   cls: "commit", pill: "COMMIT",        effect: "x4 updated normally (older)" },
+            { stage: "MEM", pc: "0x1004", asm: "lw x6, 0(x10)",    cls: "fault",  pill: "FAULT → EPC",   effect: "Page not in RAM! Write to x6 blocked" },
+            { stage: "EX",  pc: "0x1008", asm: "add x5, x1, x2",   cls: "flush",  pill: "FLUSH (NOP)",   effect: "Younger than I1 — squashed!" },
+            { stage: "ID",  pc: "0x100C", asm: "or x7, x3, x11",   cls: "flush",  pill: "FLUSH (NOP)",   effect: "Younger than I1 — squashed!" },
+            { stage: "IF",  pc: "0x1010", asm: "sw x7, 4(x10)",    cls: "flush",  pill: "FLUSH (NOP)",   effect: "Younger than I1 — squashed!" }
+          ],
+          verdictClass: "callout pitfall",
+          explain: `<div class="callout-title">Data Memory Page Fault on I1 (MEM Stage)</div><code>I1 (lw)</code> حاولت تقرأ عنوان مش موجود في الـ Physical RAM (Page Fault). الـ Hardware بيسمح لـ <code>I0</code> بس تعمل Commit، وبيعمل Flush لـ <code>I1</code> ومعاها <code>I2, I3, I4</code>. الـ OS هيحمل الـ Page من الـ Disk للـ RAM وبعدين يرجع يعيد تنفيذ <code>I1 (0x1004)</code> من الـ <code>EPC</code> بنجاح!`
+        },
+        dual: {
+          epc: "0x1004",
+          cause: "MEM_PAGE_FAULT (I1 first!)",
+          nextPc: "0x8000_0180",
+          flushed: "4 Instrs (I1..I4)",
+          rows: [
+            { stage: "WB",  pc: "0x1000", asm: "sub x4, x8, x9",   cls: "commit", pill: "COMMIT",           effect: "x4 updated normally (older)" },
+            { stage: "MEM", pc: "0x1004", asm: "lw x6, 0(x10)",    cls: "fault",  pill: "1st FAULT → EPC",  effect: "Handled FIRST because I1 is older in Program Order!" },
+            { stage: "EX",  pc: "0x1008", asm: "add x5, x1, x2",   cls: "defer",  pill: "DEFERRED → FLUSH", effect: "Had IF Page Fault at CC2, but flushed because older I1 faulted!" },
+            { stage: "ID",  pc: "0x100C", asm: "or x7, x3, x11",   cls: "flush",  pill: "FLUSH (NOP)",      effect: "No architectural state change" },
+            { stage: "IF",  pc: "0x1010", asm: "sw x7, 4(x10)",    cls: "flush",  pill: "FLUSH (NOP)",      effect: "No architectural state change" }
+          ],
+          verdictClass: "callout tip",
+          explain: `<div class="callout-title">Out-of-Order Fault Detection Solved by Commit-Order Checking!</div>ده أصعب سيناريو في الامتحانات وفي الـ Real CPUs: <code>I2</code> اكتشفت <code>IF Page Fault</code> في Cycle 2 (بدري)، بينما <code>I1</code> الأقدم اكتشفت <code>MEM Page Fault</code> في Cycle 4 (متأخر)! لأن الـ Hardware <strong>ما استعجلش</strong> وسجل Flag الـ Exception بتاع <code>I2</code> جوه الـ Pipeline Register واستنى لحد الـ Commit Stage، قدر يكتشف إن <code>I1</code> أقدم في الـ <strong>Program Order</strong>، فعمل Trap لـ <code>I1 (0x1004)</code> الأول وعمل Flush لـ <code>I2</code> (ولما نرجع بعد حل <code>I1</code>، ساعتها <code>I2</code> هتتجاب تاني وتعالج الـ Page Fault بتاعها بالترتيب الصح!).`
+        }
+      };
+
+      const btnRow = document.getElementById("exc-btn-row");
+      const tbody = document.getElementById("exc-table-body");
+      const explainEl = document.getElementById("exc-explain");
+
+      function renderExcLab(key) {
+        const sc = SCENARIOS[key];
+        btnRow.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-exc") === key);
+        });
+        document.getElementById("exc-epc").textContent = sc.epc;
+        document.getElementById("exc-cause").textContent = sc.cause;
+        document.getElementById("exc-nextpc").textContent = sc.nextPc;
+        document.getElementById("exc-flushed").textContent = sc.flushed;
+
+        tbody.innerHTML = sc.rows
+          .map(
+            (r) => `<tr>
+              <td class="mono"><strong>${r.stage}</strong></td>
+              <td class="mono">${r.pc}</td>
+              <td class="mono">${r.asm}</td>
+              <td><span class="status-pill ${r.cls}">${r.pill}</span></td>
+              <td>${r.effect}</td>
+            </tr>`
+          )
+          .join("");
+
+        explainEl.className = sc.verdictClass;
+        explainEl.innerHTML = sc.explain;
+      }
+
+      btnRow.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => renderExcLab(b.getAttribute("data-exc")));
+      });
+      renderExcLab("irq");
+    })();
+  </script>
+</body>
+</html>

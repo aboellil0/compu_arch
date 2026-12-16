@@ -1,0 +1,18 @@
+# Ignore everything at the workspace root by default
+/*
+
+# Keep Git & GitHub Pages config files
+!.gitignore
+!.nojekyll
+
+# Keep only the HTML learning site and its required sub-pages & assets
+!index.html
+!pages/
+!assets/
+
+# Ignore OS / editor temporary files anywhere
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp

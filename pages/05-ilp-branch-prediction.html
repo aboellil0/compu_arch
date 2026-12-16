@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Module 05 · ILP, Branch Prediction &amp; Out-of-Order Execution</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .arch-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .arch-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+    }
+
+    .arch-card.highlight-ooo {
+      border-color: var(--good);
+      background: var(--good-soft);
+    }
+
+    .arch-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+    }
+
+    .tag-accent { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .tag-warn   { background: var(--warn-soft);   color: var(--warn);   border-color: var(--warn); }
+    .tag-good   { background: var(--good-soft);   color: var(--good);   border-color: var(--good); }
+    .tag-bad    { background: var(--bad-soft);    color: var(--bad);    border-color: var(--bad); }
+
+    /* Branch Lab */
+    .seq-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      direction: ltr;
+      margin: 12px 0;
+      padding: 10px 12px;
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    .seq-chip {
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.9rem;
+      background: var(--elevated);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .seq-chip.current {
+      border: 2px solid var(--warn);
+      background: var(--warn-soft);
+      transform: scale(1.08);
+      color: var(--ink);
+    }
+
+    .seq-chip.done-ok {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .seq-chip.done-miss {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .fsm-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: start;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 860px) {
+      .fsm-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .fsm-svg-wrap {
+      margin: 0;
+      text-align: center;
+    }
+
+    .step-table-wrap {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    .badge-ok {
+      color: var(--good);
+      font-weight: 700;
+    }
+
+    .badge-miss {
+      color: var(--bad);
+      font-weight: 700;
+    }
+
+    /* Register Renaming Toggle Box */
+    .rename-panel {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin: 18px 0 0;
+    }
+
+    .asm-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 840px) {
+      .asm-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .asm-list {
+      direction: ltr;
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: var(--font-mono);
+    }
+
+    .asm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      border: 1px solid var(--line);
+    }
+
+    .asm-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .asm-instr {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .reg-hi-raw   { color: var(--warn); }
+    .reg-hi-false { color: var(--bad); }
+    .reg-hi-phys  { color: var(--good); }
+
+    .dep-box {
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .dep-item {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--accent);
+      background: var(--card);
+    }
+
+    .dep-item.dep-raw    { border-inline-start-color: var(--warn); }
+    .dep-item.dep-false  { border-inline-start-color: var(--bad); }
+    .dep-item.dep-solved { border-inline-start-color: var(--good); }
+
+    /* Stacked Cycle Bar in Lab 2 */
+    .stacked-bar {
+      display: flex;
+      width: 100%;
+      height: 22px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--input);
+      border: 1px solid var(--line);
+      margin: 10px 0;
+      direction: ltr;
+    }
+
+    .seg-useful {
+      background: var(--good);
+      transition: width 0.2s ease;
+    }
+
+    .seg-flush {
+      background: var(--bad);
+      transition: width 0.2s ease;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.85rem;
+      color: var(--ink-2);
+      margin-bottom: 8px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-inline-end: 6px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <!-- HEADER & TABLE OF CONTENTS -->
+    <header class="top">
+      <div class="kicker">Module 05 • ILP, Branch Prediction &amp; Out-of-Order Execution</div>
+      <h1>ILP, Branch Prediction &amp; Out-of-Order Execution — إزاي بنعدي حاجز الـ <code>IPC = 1</code></h1>
+      <p>
+        إزاي الـ CPUs الحديثة كسرت سقف <code>IPC &le; 1</code>؟ رحلة هندسية من In-Order Scalar لحد
+        Superscalar وDynamic Branch Prediction وRegister Renaming وOut-of-Order (OoO) Execution.
+      </p>
+      <nav class="toc" aria-label="Page sections">
+        <a href="#big-picture">1 · ILP &amp; Superscalar</a>
+        <a href="#branch-prediction">2 · Branch Prediction &amp; BTB</a>
+        <a href="#lab1">3 · Lab 1: Predictor FSM</a>
+        <a href="#ooo-renaming">4 · OoO &amp; Register Renaming</a>
+        <a href="#lab2">5 · Lab 2: Effective IPC</a>
+        <a href="#tradeoffs">6 · Trade-offs &amp; ILP Wall</a>
+        <a href="#quiz">7 · Quick Check</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1: BIG PICTURE -->
+    <section class="card" id="big-picture">
+      <h2>1 · ILP &amp; Superscalar — إزاي نكسر حاجز <code>IPC &le; 1</code>؟</h2>
+      <p class="sub">Big Picture — من In-Order Scalar لـ Superscalar وOut-of-Order Execution</p>
+
+      <h3>سقف الـ Scalar Pipeline وليه احتجنا <code>ILP</code></h3>
+      <p>
+        في الـ 5-Stage In-Order Scalar Pipeline الكلاسيكي، حتى لو عملنا Forwarding مظبوط ومفيش أي Stalls، أقصى Throughput نظري هو Instruction واحدة في كل Clock Cycle، يعني <code>IPC &le; 1</code>.
+        عشان نسرّع الـ Program أكتر من كده من غير ما نرفع الـ Clock Frequency جامد ونصطدم بالـ Power Wall، بنستغل الـ <code>ILP</code> (Instruction-Level Parallelism)، يعني:
+        <b class="en-def">Finding and executing multiple independent instructions simultaneously from the same instruction stream</b>.
+      </p>
+      <p>
+        وكمان بنبني Hardware يدعم <code>Superscalar</code>، يعني:
+        <b class="en-def">Fetching, decoding, and issuing multiple instructions per clock cycle using duplicated execution units</b>.
+        بس الـ Superscalar لوحده مش كفاية، فالهندسة اتطورت على ٣ مراحل:
+      </p>
+
+      <div class="arch-compare-grid">
+        <div class="arch-card">
+          <span class="arch-tag tag-accent">1. In-Order Scalar</span>
+          <p>
+            بيسحب وينفذ Instruction واحدة بس في كل Cycle بالترتيب (<code>Issue Width = 1</code>). لو واحدة وقفت مستنية Cache Miss أو Division طويلة، كل الـ Instructions اللي بعدها بتقف وتعمل Stall.
+          </p>
+          <div class="en mono" style="font-size: 0.85rem; color: var(--accent);">
+            Max Theoretical IPC = 1.0
+          </div>
+        </div>
+
+        <div class="arch-card">
+          <span class="arch-tag tag-warn">2. In-Order Superscalar</span>
+          <p>
+            بنضاعف الـ Execution Units (مثلاً ٢ أو ٤ ALU) ونعمل Issue لأكتر من Instruction في نفس الـ Cycle (<code>Issue Width = W &gt; 1</code>). بس لو التانية معتمدة على الأولى أو حصل Stall، الطابور كله بيقف ومبنقدرش نتخطاها.
+          </p>
+          <div class="en mono" style="font-size: 0.85rem; color: var(--warn);">
+            Max IPC = W (but limited by stalls)
+          </div>
+        </div>
+
+        <div class="arch-card highlight-ooo">
+          <span class="arch-tag tag-good">3. OoO Superscalar + Speculation</span>
+          <p>
+            الـ Processor بيبص على Instruction Window كبيرة، ينط فوق أي Instruction عطلانة وينفذ المستقلين اللي بعدها <strong>Out-of-Order</strong>، وكمان بيعمل Speculative Execution بعد الـ Branches، وفي الآخر يثبت النتائج بالترتيب الأصلي (In-Order Commit).
+          </p>
+          <div class="en mono" style="font-size: 0.85rem; color: var(--good);">
+            Breaks IPC = 1 barrier consistently
+          </div>
+        </div>
+      </div>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> تخيل عندك 4 Instructions: <code>I1</code> بتعمل Load وبتاخد 2 Cycles، <code>I2</code> معتمدة على نتيجة <code>I1</code>، بينما <code>I3</code> و<code>I4</code> مستقلين تماماً.
+        على <code>In-Order Scalar</code> هيخلصوا في 5 Cycles (<code>IPC = 0.80</code>).
+        على <code>2-Way In-Order Superscalar</code> برضه هيستنوا <code>I1</code> ويخلصوا في 4 Cycles (<code>IPC = 1.00</code>).
+        أما على <code>2-Way OoO Superscalar</code>، الـ CPU بيشغل <code>I3</code> و<code>I4</code> بدري أثناء انتظار <code>I1</code>، فيخلصوا الـ 4 في <strong>3 Cycles</strong> (<code>IPC = 1.33</code>)!
+      </p>
+
+      <p>
+        <strong>تشبيه من الواقع:</strong> تخيل شباكين حساب في سوبرماركت (<code>2-Way Superscalar</code>). في نظام In-Order، لو الزبون التاني مستني الزبون الأولاني يفتكر الرقم السري بتاع الكارت، الصف التاني كله بيقف يتفرج عليه. في نظام OoO، أي زبون فلوسه جاهزة بيعدي يحاسب في الشباك الفاضي فوراً، وفي الآخر الفواتير بتتطبع في السيستم بالترتيب الأصلي.
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 860 255" role="img" aria-label="Scalar vs 2-Way In-Order Superscalar vs OoO Superscalar execution comparison">
+            <text x="15" y="24" fill="var(--muted)" font-family="var(--font-mono)" font-size="13" font-weight="700">Architecture (W=2)</text>
+            <text x="275" y="24" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">Cycle 1</text>
+            <text x="400" y="24" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">Cycle 2</text>
+            <text x="525" y="24" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">Cycle 3</text>
+            <text x="650" y="24" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">Cycle 4</text>
+            <text x="775" y="24" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">Cycle 5</text>
+
+            <!-- Row 1: In-Order Scalar -->
+            <text x="15" y="72" fill="var(--c1)" font-family="var(--font-mono)" font-size="13" font-weight="700">In-Order Scalar</text>
+            <rect x="220" y="45" width="110" height="42" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="275" y="70" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12">I1 (Load)</text>
+
+            <rect x="345" y="45" width="110" height="42" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="4 3" />
+            <text x="400" y="70" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12">STALL (Wait I1)</text>
+
+            <rect x="470" y="45" width="110" height="42" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="525" y="70" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12">I2 (Uses I1)</text>
+
+            <rect x="595" y="45" width="110" height="42" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="650" y="70" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12">I3 (Indep.)</text>
+
+            <rect x="720" y="45" width="110" height="42" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="775" y="70" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12">I4 (Indep.)</text>
+
+            <!-- Row 2: In-Order Superscalar -->
+            <text x="15" y="145" fill="var(--c5)" font-family="var(--font-mono)" font-size="13" font-weight="700">In-Order Superscalar</text>
+            <rect x="220" y="110" width="110" height="24" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="275" y="126" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I1 (Load)</text>
+            <rect x="220" y="138" width="110" height="24" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="4 3" />
+            <text x="275" y="154" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11">Slot Idle (I2 dep)</text>
+
+            <rect x="345" y="110" width="110" height="52" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="4 3" />
+            <text x="400" y="140" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11">Both Slots Stall!</text>
+
+            <rect x="470" y="110" width="110" height="24" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="525" y="126" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I2 (Uses I1)</text>
+            <rect x="470" y="138" width="110" height="24" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="525" y="154" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I3 (Indep.)</text>
+
+            <rect x="595" y="110" width="110" height="24" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="650" y="126" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I4 (Indep.)</text>
+
+            <!-- Row 3: OoO Superscalar -->
+            <text x="15" y="218" fill="var(--c3)" font-family="var(--font-mono)" font-size="13" font-weight="700">OoO Superscalar</text>
+            <rect x="220" y="185" width="110" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)" />
+            <text x="275" y="201" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I1 (Load)</text>
+            <rect x="220" y="213" width="110" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)" />
+            <text x="275" y="229" text-anchor="middle" fill="var(--c3)" font-family="var(--font-mono)" font-size="11">I3 (OoO Early!)</text>
+
+            <rect x="345" y="185" width="110" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)" />
+            <text x="400" y="201" text-anchor="middle" fill="var(--c3)" font-family="var(--font-mono)" font-size="11">I4 (OoO Early!)</text>
+            <rect x="345" y="213" width="110" height="24" rx="5" fill="var(--elevated)" stroke="var(--line-strong)" stroke-dasharray="3 3" />
+            <text x="400" y="229" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">I2 waiting I1</text>
+
+            <rect x="470" y="185" width="110" height="24" rx="5" fill="var(--good-soft)" stroke="var(--c3)" />
+            <text x="525" y="201" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11">I2 (Ready!)</text>
+            <rect x="470" y="213" width="110" height="24" rx="5" fill="var(--accent-soft)" stroke="var(--c4)" />
+            <text x="525" y="229" text-anchor="middle" fill="var(--c4)" font-family="var(--font-mono)" font-size="11">Done in 3 cycles!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 1</span> Scalar vs 2-Way In-Order Superscalar vs OoO Superscalar — الفرق بين الـ 3 Architectures لما I1 تتأخر في Load.</figcaption>
+      </figure>
+
+      <p>
+        بس ليه مينفعش نخلي <code>W = 16</code> ونشغل ١٦ Instruction مع بعض وخلاص؟ عشان فيه حاجزين بيوقفوا الـ <code>ILP</code> جوه أي Program:
+        <strong>Data Dependencies</strong> (Instruction مستنية ناتج واحدة قبلها) و<strong>Control Dependencies</strong> (كل ٥–٧ Instructions بنخبط في Branch ومش عارفين هنروح فين بعده).
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 220" role="img" aria-label="Control and Data dependency barriers limiting ILP">
+            <defs>
+              <marker id="arrWarn" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--warn)" />
+              </marker>
+              <marker id="arrAcc" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--c1)" />
+              </marker>
+            </defs>
+
+            <!-- Left Column: Basic Block 1 -->
+            <text x="150" y="22" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="12" font-weight="700">Basic Block (Sequential Stream)</text>
+
+            <rect x="30" y="36" width="240" height="34" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="150" y="57" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I1: ADD R1, R2, R3</text>
+
+            <rect x="30" y="88" width="240" height="34" rx="6" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="150" y="109" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I2: SUB R4, R1, R5</text>
+
+            <path d="M 270 53 L 296 53 L 296 105 L 273 105" fill="none" stroke="var(--warn)" stroke-width="2" marker-end="url(#arrWarn)" />
+            <text x="304" y="83" fill="var(--warn)" font-family="var(--font-mono)" font-size="11" font-weight="700">RAW Data Dep (R1)</text>
+
+            <rect x="30" y="140" width="240" height="38" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2" />
+            <text x="150" y="163" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">I3: BEQ R4, x0, Target</text>
+
+            <!-- Control Barrier Line -->
+            <line x1="20" y1="194" x2="360" y2="194" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 4" />
+            <text x="190" y="210" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="700">Control Dependency Barrier (Only ~4-6 instrs per block!)</text>
+
+            <!-- Arrow from Branch to Speculative Window -->
+            <path d="M 270 159 L 415 110" fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrAcc)" />
+            <text x="342" y="120" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11" font-weight="700">Predict?</text>
+
+            <!-- Right Side: Speculative Window -->
+            <rect x="420" y="34" width="320" height="156" rx="10" fill="var(--accent-soft)" fill-opacity="0.35" stroke="var(--c1)" stroke-dasharray="5 4" />
+            <text x="580" y="56" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="12" font-weight="700">Beyond Branch: Speculative ILP Window</text>
+
+            <rect x="445" y="72" width="270" height="34" rx="6" fill="var(--card)" stroke="var(--c3)" stroke-width="1.5" />
+            <text x="580" y="93" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I4: LW R6, 0(R7)  [Indep. of I1-I3!]</text>
+
+            <rect x="445" y="124" width="270" height="34" rx="6" fill="var(--card)" stroke="var(--c5)" stroke-width="1.5" />
+            <text x="580" y="145" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I5: AND R8, R6, R9  [RAW on R6]</text>
+
+            <path d="M 715 89 L 732 89 L 732 141 L 718 141" fill="none" stroke="var(--warn)" stroke-width="1.8" marker-end="url(#arrWarn)" />
+            <text x="580" y="178" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">Needs Branch Prediction + OoO to cross the barrier</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 2</span> Control &amp; Data Dependency Barriers — الـ Branch بيحجم الـ Basic Block لـ 4–6 Instructions بس، فلازم Speculation وOoO عشان نجيب ILP أعلى.</figcaption>
+      </figure>
+
+      <div class="formula-box">
+        <div class="formula-main">IPC = Instructions<sub>committed</sub> / Total_Cycles &le; min(ILP<sub>program</sub>, W)</div>
+        <ul class="var-list">
+          <li><code>Instructions<sub>committed</sub></code> = Total retired instructions in program order [instructions]</li>
+          <li><code>Total_Cycles</code> = Total execution clock cycles [cycles]</li>
+          <li><code>W</code> = Processor issue width (max instructions issued per cycle) [instructions/cycle]</li>
+          <li><code>ILP<sub>program</sub></code> = Average independent instructions available per cycle in the instruction window [instructions/cycle]</li>
+        </ul>
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Architecture</th>
+              <th>Issue Width (W)</th>
+              <th>Stall Behavior</th>
+              <th>Typical IPC</th>
+              <th>Hardware Complexity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>In-Order Scalar</code></td>
+              <td><code>1</code></td>
+              <td>Any stall blocks the entire pipeline</td>
+              <td><code>0.5 – 0.9</code></td>
+              <td>Low (simple Fetch/Decode/WB)</td>
+            </tr>
+            <tr>
+              <td><code>In-Order Superscalar</code></td>
+              <td><code>2 – 4</code></td>
+              <td>Dependent instruction blocks younger independent ones</td>
+              <td><code>1.0 – 1.8</code></td>
+              <td>Medium (multiple ALUs, simple scoreboard)</td>
+            </tr>
+            <tr>
+              <td><code>OoO Superscalar</code></td>
+              <td><code>4 – 8</code></td>
+              <td>Skips stalled instructions; executes ready ones OoO</td>
+              <td><code>2.0 – 5.0+</code></td>
+              <td>High (RAT, RS, ROB, CDB, Branch Predictor)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Important Engineering Note:</div>
+        الـ <code>OoO Superscalar</code> مش مجرد زيادة ALUs وخلاص — ده تغيير كامل في طريقة التنفيذ: أي Instruction الـ Operands بتاعتها جاهزة بتدخل Execute فوراً من غير ما تستنى اللي قبلها العطلانة، وبعدين بنرتب النتايج عند الـ Commit.
+      </div>
+
+      <p class="takeaway">
+        الـ <code>ILP</code> معناه <b class="en-def">Executing independent instructions in parallel</b>، والـ <code>Superscalar</code> هو <b class="en-def">Issuing multiple instructions per cycle</b>، وعشان نوصل لـ <code>IPC &gt; 1</code> بجد لازم نكسر حواجز الـ Data والـ Control Dependencies بالـ OoO والـ Branch Prediction.
+      </p>
+    </section>
+
+    <!-- SECTION 2: BRANCH PREDICTION DEEP DIVE -->
+    <section class="card" id="branch-prediction">
+      <h2>2 · Branch Prediction &amp; BTB — إزاي نتفادى عقوبة الـ <code>Flush</code>؟</h2>
+      <p class="sub">Control Hazards, BTB &amp; 1-Bit vs 2-Bit Saturating Counter</p>
+
+      <h3>مشكلة الـ Control Hazard وعقوبة الـ Pipeline Flush</h3>
+      <p>
+        في أغلب البرامج، حوالي ١ من كل ٥ إلى ٧ Instructions بيكون <code>Branch</code> (زي <code>if / else</code> أو <code>for / while</code>).
+        في مرحلة الـ <code>IF</code> (Instruction Fetch)، الـ CPU لسه ميعرفش أصلاً هل الـ Instruction دي <code>Branch</code> ولا لأ، ولو كانت <code>Branch</code> مش هيعرف نتيجتها (<code>Taken</code> ولا <code>Not Taken</code>) ولا الـ <code>Target PC</code> غير بعد ١٢ لـ ٢٠ Stage في الـ Deep Pipelines الحديثة!
+      </p>
+      <p>
+        عشان مانوقفش الـ Fetch طابور، بنستخدم <code>Branch Prediction</code>، يعني:
+        <b class="en-def">Guessing the branch direction (Taken or Not Taken) and target PC in the IF stage before execution resolves</b>.
+        لو الـ Predictor خمن غلط (<code>Misprediction</code>)، الـ Processor بيضطر يرمي كل الـ Instructions اللي اتسحبت غلط بعد الـ Branch — وده اسمه <strong>Pipeline Flush</strong>!
+      </p>
+
+      <p>
+        <strong>مثال بالأرقام:</strong> في <code>4-Wide Superscalar</code> بـ Pipeline عمقه <code>15 Stages</code>، كل <code>Misprediction</code> واحدة بتضيع <code>15 Clock Cycles</code> = ضياع لغاية <code>15 &times; 4 = 60</code> Instruction issue slots!
+      </p>
+
+      <p>
+        <strong>تشبيه من الواقع:</strong> تخيل قطر سريع ماشي على مفرق سكة حديد ومش هيقدر يقف يشوف الإشارة من قريب. السواق لازم يخمن قبلها بمسافة (<code>IF Stage</code>) هيدخل يمين ولا طوالي ويكمل بأقصى سرعة. لو خمن صح (<code>Prediction Hit</code>)، القطر مبيوقفش لحظة (0-Cycle Bubble). لو خمن غلط (<code>Misprediction</code>)، القطر كله بيرجع بضهره لحد المفرق وده بيضيع وقت رهيب (<code>Pipeline Flush</code>).
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 250" role="img" aria-label="BTB hit zero-cycle bubble vs 15-stage misprediction flush timeline">
+            <!-- Top: BTB Hit -->
+            <text x="16" y="24" fill="var(--c3)" font-family="var(--font-mono)" font-size="12" font-weight="700">Case A: BTB Hit + Correct Prediction (0-Cycle Bubble)</text>
+
+            <rect x="20" y="36" width="120" height="44" rx="6" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="80" y="55" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">IF: PC Lookup</text>
+            <text x="80" y="71" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="10">PC = 0x1004</text>
+
+            <line x1="140" y1="58" x2="174" y2="58" stroke="var(--ink)" stroke-width="1.6" />
+            <polygon points="174,54 182,58 174,62" fill="var(--ink)" />
+
+            <rect x="182" y="34" width="248" height="48" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="306" y="53" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">BTB Entry: [Tag | Target PC | 2-Bit]</text>
+            <text x="306" y="70" text-anchor="middle" fill="var(--c3)" font-family="var(--font-mono)" font-size="10">Hit! Target=0x2000 &amp; Predict=Taken</text>
+
+            <line x1="430" y1="58" x2="464" y2="58" stroke="var(--good)" stroke-width="2" />
+            <polygon points="464,54 472,58 464,62" fill="var(--good)" />
+
+            <rect x="472" y="36" width="268" height="44" rx="6" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="606" y="55" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700">Next Cycle IF fetches 0x2000</text>
+            <text x="606" y="71" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Continuous flow — Zero Cycles Wasted!</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="100" x2="744" y2="100" stroke="var(--line)" stroke-dasharray="4 4" />
+
+            <!-- Bottom: Misprediction Flush Timeline -->
+            <text x="16" y="122" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">Case B: Misprediction in Deep 15-Stage Pipeline (15-Cycle Flush Penalty)</text>
+
+            <rect x="20" y="138" width="66" height="36" rx="5" fill="var(--accent-soft)" stroke="var(--c1)" />
+            <text x="53" y="155" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">Branch</text>
+            <text x="53" y="168" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="9">IF (C1)</text>
+
+            <rect x="92" y="138" width="320" height="36" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="4 3" />
+            <text x="252" y="155" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="11" font-weight="700">Wrong-Path Instrs (C2 .. C15) — FLUSHED!</text>
+            <text x="252" y="169" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10">14-15 Cycles of fetched work thrown away</text>
+
+            <!-- Resolve Marker -->
+            <line x1="422" y1="130" x2="422" y2="210" stroke="var(--bad)" stroke-width="2" />
+            <rect x="348" y="182" width="148" height="24" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="422" y="198" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10" font-weight="700">EX Resolves: Mispredict!</text>
+
+            <line x1="422" y1="156" x2="462" y2="156" stroke="var(--good)" stroke-width="2" />
+            <polygon points="462,152 470,156 462,160" fill="var(--good)" />
+
+            <rect x="470" y="138" width="270" height="36" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="605" y="155" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11" font-weight="700">Restart IF at Correct Target PC (C16)</text>
+            <text x="605" y="169" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Effective IPC drops sharply!</text>
+
+            <text x="380" y="236" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="11">Flush Penalty (P_flush) grows directly with Pipeline depth from IF to Branch Resolve stage.</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> BTB Zero-Cycle Hit vs 15-Stage Misprediction Flush — الـ BTB بيدينا الـ Target PC في الـ IF، بس لو الـ Prediction غلط بنرمي شغل 15 Cycle.</figcaption>
+      </figure>
+
+      <div class="formula-box">
+        <div class="formula-main">CPI<sub>branch_stall</sub> = f<sub>branch</sub> &times; (1 &minus; Accuracy) &times; P<sub>flush</sub></div>
+        <ul class="var-list">
+          <li><code>CPI<sub>branch_stall</sub></code> = Average wasted cycles per instruction due to branch mispredictions [cycles/instruction]</li>
+          <li><code>f<sub>branch</sub></code> = Fraction of instructions that are branches (e.g., <code>0.20</code> = 20%) [dimensionless]</li>
+          <li><code>Accuracy</code> = Fraction of branches predicted correctly (<code>1 &minus; Accuracy</code> = Misprediction Rate) [dimensionless]</li>
+          <li><code>P<sub>flush</sub></code> = Misprediction flush penalty in clock cycles [cycles/misprediction]</li>
+        </ul>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div class="callout" style="margin: 0;">
+          <div class="callout-title">إيه هو الـ <code>BTB</code> (Branch Target Buffer)؟</div>
+          عشان مانستناش حتى الـ Decode عشان نعرف الـ Target Address، بنحط Cache صغير في مرحلة الـ <code>IF</code> اسمه <code>BTB</code> بيشتغل بالـ <code>PC</code> ويخزن:
+          <ul style="margin: 6px 0 0; padding-right: 18px;">
+            <li><code>Tag</code>: عشان نتأكد إن الـ <code>PC</code> ده فعلاً Branch شفناه قبل كده.</li>
+            <li><code>Target PC</code>: الـ Address اللي هننط له لو الـ Prediction طلع <code>Taken</code>.</li>
+            <li><code>Prediction Bits</code> (أو بنربطه بـ <code>BHT</code> — Branch History Table): هل نعمل Branch ولا نكمل <code>PC + 4</code>.</li>
+          </ul>
+        </div>
+
+        <div class="callout warning" style="margin: 0;">
+          <div class="callout-title">ليه <code>2-Bit Saturating Counter</code> أحسن من <code>1-Bit Predictor</code> في الـ Nested Loops؟</div>
+          <p style="margin: 4px 0 6px;">
+            الـ <code>2-Bit Saturating Counter</code> يعني: <b class="en-def">A 4-state FSM with hysteresis requiring two consecutive mistakes to reverse its prediction</b>.
+          </p>
+          تخيل Inner Loop بتلف ٥ مرات (<code>T, T, T, T, N</code>) جوه Outer Loop بتكررها:
+          <ul style="margin: 6px 0 0; padding-right: 18px;">
+            <li><strong>في الـ <code>1-Bit Predictor</code>:</strong> عند الخروج (<code>N</code>) بيغلط ويقلب فوراً لـ <code>0 (Predict N)</code>. ولما ندخل الـ Loop تاني في اللفة الجاية، أول خطوة بتكون <code>T</code> فيغلط <strong>تاني</strong>! (غلطتين في كل لفة).</li>
+            <li><strong>في الـ <code>2-Bit Counter</code>:</strong> الحالات ٤ (<code>00</code> Strongly NT، <code>01</code> Weakly NT، <code>10</code> Weakly T، <code>11</code> Strongly T). لما نخرج بـ <code>N</code> بينزل من <code>11</code> لـ <code>10 (Weakly T)</code> — لسه بيعمل Predict لـ <code>T</code>! فلما ندخل الـ Loop تاني بيعمل Predict لـ <code>T</code> صح من أول مرة (غلطة واحدة بس بدل اتنين).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top: 14px;">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Predictor Type</th>
+              <th>State Bits / Entry</th>
+              <th>Inner Loop (T,T,T,T,N) Mispredicts</th>
+              <th>Key Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Static: Always NT</code></td>
+              <td><code>0 bits</code></td>
+              <td>4 misses per loop (80% miss!)</td>
+              <td>Always fetches <code>PC + 4</code>; fails badly on loops</td>
+            </tr>
+            <tr>
+              <td><code>1-Bit Predictor</code></td>
+              <td><code>1 bit</code></td>
+              <td>2 misses per loop (exit &amp; re-entry)</td>
+              <td>Flips immediately on a single <code>N</code> outcome</td>
+            </tr>
+            <tr>
+              <td><code>2-Bit Saturating Counter</code></td>
+              <td><code>2 bits</code></td>
+              <td>1 miss per loop (exit only)</td>
+              <td>Hysteresis protects strong bias across loop boundaries</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>BTB</code> بيجيب الـ Target PC في مرحلة الـ <code>IF</code>، والـ <code>2-Bit Saturating Counter</code> بيمنع التذبذب عند خروج الـ Nested Loops بفضل الـ Hysteresis (غلطتين عشان يغير رأيه بدل غلطة واحدة).
+      </p>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE LAB 1 - BRANCH PREDICTOR FSM SANDBOX -->
+    <section class="card" id="lab1">
+      <h2>3 · Lab 1: Branch Predictor FSM — جرّب الـ <code>2-Bit</code> قصاد الـ <code>1-Bit</code></h2>
+      <p class="sub">Interactive Lab 1: Branch Predictor FSM Sandbox — جرّب أنماط الـ Branches خطوة بخطوة وقارن الـ Accuracy</p>
+
+      <div class="lab-header">
+        <h3>Branch Predictor Simulator (Step-by-Step)</h3>
+        <span class="lab-badge" id="l1-mode-badge">Mode: 2-Bit Saturating Counter</span>
+      </div>
+
+      <div class="controls-grid">
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l1-mode">نوع الـ Predictor (<code>Mode</code>):</label>
+          </div>
+          <select id="l1-mode">
+            <option value="2bit" selected>2-Bit Saturating Counter</option>
+            <option value="1bit">1-Bit Predictor (0 / 1)</option>
+            <option value="always_nt">Static: Always Not Taken</option>
+          </select>
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l1-preset">أنماط جاهزة (<code>Preset Patterns</code>):</label>
+          </div>
+          <select id="l1-preset">
+            <option value="TTTTNTTTTN" selected>Nested Loop: TTTTNTTTTN</option>
+            <option value="TNTNTNTNTN">Alternating: TNTNTNTNTN</option>
+            <option value="TTTTNNNN">Phase Change: TTTTNNNN</option>
+            <option value="TTTTTTTTNT">Long Loop: TTTTTTTTNT</option>
+            <option value="custom">Custom Sequence</option>
+          </select>
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l1-seq-input">تسلسل الـ Branch Outcomes (<code>T = Taken, N = Not Taken</code>):</label>
+          </div>
+          <input type="text" id="l1-seq-input" dir="ltr" value="TTTTNTTTTN" maxlength="24" placeholder="e.g. TTTTNTTTTN" />
+          <div id="l1-seq-warn" style="font-size: 0.8rem; color: var(--bad); margin-top: 4px; display: none;"></div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="l1-step-btn">Step (خطوة واحدة)</button>
+        <button type="button" class="btn btn-emerald" id="l1-run-btn">Run All (تشغيل الكل)</button>
+        <button type="button" class="btn" id="l1-reset-btn">Reset (إعادة ضبط)</button>
+      </div>
+
+      <!-- Visual Sequence Strip -->
+      <div class="seq-strip" id="l1-seq-strip" aria-label="Branch outcome sequence"></div>
+
+      <!-- Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-title">Current Step</div>
+          <div class="metric-val" id="l1-m-step">0 / 10</div>
+          <div class="metric-sub" id="l1-m-state">Initial: 01 (Weakly NT)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Correct Predictions</div>
+          <div class="metric-val" style="color: var(--good);" id="l1-m-correct">0</div>
+          <div class="metric-sub">0-Cycle Bubble (No Flush)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Mispredictions</div>
+          <div class="metric-val" style="color: var(--bad);" id="l1-m-miss">0</div>
+          <div class="metric-sub">Triggers Pipeline Flush</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Prediction Accuracy</div>
+          <div class="metric-val" style="color: var(--warn);" id="l1-m-acc">0.0%</div>
+          <div class="bar-track" style="margin-top: 6px;">
+            <div class="bar-fill" id="l1-m-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FSM SVG + Live Trace Table -->
+      <div class="fsm-layout">
+        <figure class="fig fsm-svg-wrap">
+          <div style="font-size: 0.88rem; color: var(--ink-2); margin-bottom: 6px;" id="l1-fsm-caption">
+            <strong>2-Bit Saturating Counter FSM</strong> — الـ State المضيئة هي النشطة دلوقتي
+          </div>
+          <div class="scroll">
+            <svg id="l1-fsm-svg" viewBox="0 0 640 310" role="img" aria-label="2-Bit Saturating Counter Finite State Machine">
+              <defs>
+                <marker id="fsmArrowT" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--good)" />
+                </marker>
+                <marker id="fsmArrowN" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--bad)" />
+                </marker>
+                <marker id="fsmArrowDim" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)" />
+                </marker>
+              </defs>
+
+              <!-- 2-Bit FSM Layer -->
+              <g id="fsm-2bit-group">
+                <rect x="14" y="18" width="295" height="274" rx="14" fill="var(--bad-soft)" fill-opacity="0.35" stroke="var(--bad)" stroke-opacity="0.45" stroke-dasharray="5 4" />
+                <text x="161" y="40" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">Predict: NOT TAKEN (N)</text>
+
+                <rect x="331" y="18" width="295" height="274" rx="14" fill="var(--good-soft)" fill-opacity="0.35" stroke="var(--good)" stroke-opacity="0.45" stroke-dasharray="5 4" />
+                <text x="478" y="40" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">Predict: TAKEN (T)</text>
+
+                <!-- Self Loops -->
+                <path id="edge-00-N" d="M 55 130 C 20 80, 20 220, 55 170" fill="none" stroke="var(--bad)" stroke-width="2" marker-end="url(#fsmArrowN)" opacity="0.6" />
+                <text x="26" y="154" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">N</text>
+
+                <path id="edge-11-T" d="M 585 130 C 620 80, 620 220, 585 170" fill="none" stroke="var(--good)" stroke-width="2" marker-end="url(#fsmArrowT)" opacity="0.6" />
+                <text x="614" y="154" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">T</text>
+
+                <!-- Forward T edges -->
+                <path id="edge-00-T" d="M 122 122 Q 165 82 208 122" fill="none" stroke="var(--good)" stroke-width="2" marker-end="url(#fsmArrowT)" opacity="0.65" />
+                <text x="165" y="95" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">T</text>
+
+                <path id="edge-01-T" d="M 272 122 Q 320 82 368 122" fill="none" stroke="var(--good)" stroke-width="2" marker-end="url(#fsmArrowT)" opacity="0.65" />
+                <text x="320" y="95" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">T</text>
+
+                <path id="edge-10-T" d="M 432 122 Q 475 82 518 122" fill="none" stroke="var(--good)" stroke-width="2" marker-end="url(#fsmArrowT)" opacity="0.65" />
+                <text x="475" y="95" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">T</text>
+
+                <!-- Backward N edges -->
+                <path id="edge-01-N" d="M 208 178 Q 165 218 122 178" fill="none" stroke="var(--bad)" stroke-width="2" marker-end="url(#fsmArrowN)" opacity="0.65" />
+                <text x="165" y="214" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">N</text>
+
+                <path id="edge-10-N" d="M 368 178 Q 320 218 272 178" fill="none" stroke="var(--bad)" stroke-width="2" marker-end="url(#fsmArrowN)" opacity="0.65" />
+                <text x="320" y="214" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">N</text>
+
+                <path id="edge-11-N" d="M 518 178 Q 475 218 432 178" fill="none" stroke="var(--bad)" stroke-width="2" marker-end="url(#fsmArrowN)" opacity="0.65" />
+                <text x="475" y="214" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">N</text>
+
+                <!-- State Nodes: 00, 01, 10, 11 -->
+                <g id="node-00" transform="translate(90,150)">
+                  <circle r="38" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="16" font-weight="700">00</text>
+                  <text y="15" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Strongly NT</text>
+                </g>
+
+                <g id="node-01" transform="translate(240,150)">
+                  <circle r="38" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="16" font-weight="700">01</text>
+                  <text y="15" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Weakly NT</text>
+                </g>
+
+                <g id="node-10" transform="translate(400,150)">
+                  <circle r="38" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="16" font-weight="700">10</text>
+                  <text y="15" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Weakly T</text>
+                </g>
+
+                <g id="node-11" transform="translate(550,150)">
+                  <circle r="38" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="16" font-weight="700">11</text>
+                  <text y="15" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="10">Strongly T</text>
+                </g>
+
+                <text id="fsm-2bit-footer" x="320" y="274" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">
+                  Active State: 01 (Weakly NT) • Next Prediction: N
+                </text>
+              </g>
+
+              <!-- 1-Bit FSM Layer -->
+              <g id="fsm-1bit-group" style="display: none;">
+                <rect x="40" y="24" width="560" height="260" rx="14" fill="var(--accent-soft)" fill-opacity="0.35" stroke="var(--accent)" stroke-opacity="0.45" />
+                <text x="320" y="52" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="14" font-weight="700">1-Bit Predictor FSM (Flips Immediately on 1 Mistake)</text>
+
+                <path id="edge-1b-0-N" d="M 162 128 C 120 75, 120 225, 162 172" fill="none" stroke="var(--bad)" stroke-width="2.5" marker-end="url(#fsmArrowN)" opacity="0.65" />
+                <text x="122" y="155" fill="var(--bad)" font-family="var(--font-mono)" font-size="13" font-weight="700">N</text>
+
+                <path id="edge-1b-1-T" d="M 478 128 C 520 75, 520 225, 478 172" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#fsmArrowT)" opacity="0.65" />
+                <text x="518" y="155" fill="var(--good)" font-family="var(--font-mono)" font-size="13" font-weight="700">T</text>
+
+                <path id="edge-1b-0-T" d="M 244 122 Q 320 75 396 122" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#fsmArrowT)" opacity="0.7" />
+                <text x="320" y="92" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="13" font-weight="700">Actual = T (Mispredict!)</text>
+
+                <path id="edge-1b-1-N" d="M 396 178 Q 320 225 244 178" fill="none" stroke="var(--bad)" stroke-width="2.5" marker-end="url(#fsmArrowN)" opacity="0.7" />
+                <text x="320" y="218" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="13" font-weight="700">Actual = N (Mispredict!)</text>
+
+                <g id="node-1b-0" transform="translate(205,150)">
+                  <circle r="44" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="18" font-weight="700">0</text>
+                  <text y="17" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="11">Predict N</text>
+                </g>
+
+                <g id="node-1b-1" transform="translate(435,150)">
+                  <circle r="44" fill="var(--card)" stroke="var(--line-strong)" stroke-width="2.5" />
+                  <text y="-4" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="18" font-weight="700">1</text>
+                  <text y="17" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="11">Predict T</text>
+                </g>
+
+                <text id="fsm-1bit-footer" x="320" y="264" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="12">
+                  Active State: 0 (Predict N)
+                </text>
+              </g>
+
+              <!-- Static Always NT Layer -->
+              <g id="fsm-static-group" style="display: none;">
+                <rect x="60" y="40" width="520" height="230" rx="14" fill="var(--warn-soft)" fill-opacity="0.38" stroke="var(--warn)" stroke-opacity="0.5" />
+                <text x="320" y="75" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="15" font-weight="700">Static Predictor: Always Not Taken (N)</text>
+                <g transform="translate(320,155)">
+                  <circle r="52" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="3" />
+                  <text y="-5" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="18" font-weight="700">FIXED: N</text>
+                  <text y="18" text-anchor="middle" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="11">No History State</text>
+                </g>
+                <text x="320" y="242" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="12">
+                  Always assumes sequential PC+4 execution regardless of past T/N outcomes.
+                </text>
+              </g>
+            </svg>
+          </div>
+          <figcaption><span class="fig-num">Figure 4</span> Branch Predictor FSM — الحالة المضيئة بتوريك الـ State والانتقالات الحية خطوة بخطوة.</figcaption>
+        </figure>
+
+        <div class="step-table-wrap">
+          <table class="comp-table ltr-table" id="l1-trace-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Actual</th>
+                <th>Predicted</th>
+                <th>Result</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="l1-trace-body">
+              <tr>
+                <td colspan="5" style="text-align: center; color: var(--muted);">Press "Step" or "Run All" to trace...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="callout tip" id="l1-insight" style="margin-top: 14px;">
+        <div class="callout-title">ملاحظة Lab 1:</div>
+        جرّب نمط <code>TTTTNTTTTN</code> على <code>1-Bit Predictor</code> وبعدين بدّل لـ <code>2-Bit Saturating Counter</code> ولاحظ عند خطوة <code>#6</code>: الـ 2-Bit بيفضل في State <code>10</code> (Weakly Taken) فبيعمل Predict صح لرجوع الـ Loop!
+      </div>
+    </section>
+
+    <!-- SECTION 4: OUT-OF-ORDER EXECUTION & REGISTER RENAMING -->
+    <section class="card" id="ooo-renaming">
+      <h2>4 · Out-of-Order Execution &amp; Register Renaming — التنفيذ من غير انتظار وهمي</h2>
+      <p class="sub">True vs False Dependencies, RAT, Reservation Stations &amp; ROB</p>
+
+      <h3>True vs False Dependencies: ليه الـ <code>ISA</code> Registers بتخنق الـ <code>ILP</code>؟</h3>
+      <p>
+        لما الـ Processor يحاول يشغل Instructions كتير <code>Out-of-Order (OoO) Execution</code>، يعني:
+        <b class="en-def">Dispatching and executing instructions as soon as their operands are ready, then committing results in original program order</b>،
+        مش كل الـ Dependencies بتكون حقيقية! عدد الـ Architectural Registers في الـ ISA قليل (زي <code>32</code> في RISC-V أو <code>16</code> في x86-64)، فالـ Compiler بيعيد استخدام نفس الاسم (زي <code>R1</code>) فيعمل نوعين من الـ False Dependencies:
+      </p>
+
+      <div class="grid-3">
+        <div class="callout warning" style="margin: 0;">
+          <div class="callout-title">1. True Dependence (<code>RAW</code>)</div>
+          <p style="margin: 4px 0 0; font-size: 0.92rem;">
+            <strong>Read After Write</strong>: Instruction بتقرأ Value كتبتها Instruction قبلها. دي <strong>حقيقية</strong> ومستحيل تتلغي بالـ Renaming؛ التانية لازم تستنى الناتج (أو تاخده بالـ Forwarding).
+          </p>
+        </div>
+
+        <div class="callout pitfall" style="margin: 0;">
+          <div class="callout-title">2. Anti-Dependence (<code>WAR</code>)</div>
+          <p style="margin: 4px 0 0; font-size: 0.92rem;">
+            <strong>Write After Read</strong>: Instruction جديدة عايزة تكتب في <code>R1</code> قبل ما Instruction قديمة تقرأ <code>R1</code> القديم! ده صراع على <strong>الاسم</strong> مش الـ Data.
+          </p>
+        </div>
+
+        <div class="callout pitfall" style="margin: 0;">
+          <div class="callout-title">3. Output Dependence (<code>WAW</code>)</div>
+          <p style="margin: 4px 0 0; font-size: 0.92rem;">
+            <strong>Write After Write</strong>: اتنين Instructions بيكتبوا في نفس <code>R1</code>. لو الجديدة خلصت بدري وكتبت، وبعدها القديمة خلصت وكتبت فوقها، هتبوظ الـ Final Value!
+          </p>
+        </div>
+      </div>
+
+      <p style="margin-top: 14px;">
+        <strong>الحل: <code>Register Renaming</code></strong>، يعني:
+        <b class="en-def">Mapping limited architectural registers to a much larger pool of physical registers via a RAT to eliminate WAR and WAW</b>.
+        <strong>تشبيه من الواقع:</strong> تخيل ٣ مهندسين في ورشة كلهم مكتوب في ورقتهم "استخدم علبة <code>R1</code>" — فيضطروا يشتغلوا واحد ورا التاني. مدير الورشة (<code>RAT</code>) يدي كل واحد علبة مرقمة فاضية من المخزن (<code>Free List</code>: <code>P10</code>، <code>P11</code>) فكلهم يشتغلوا مع بعض، وفي الآخر يسلموا الورق بالترتيب على السير (<code>ROB</code>).
+      </p>
+
+      <h3 style="margin-top: 18px;">إزاي ماكينة الـ OoO بتمشي خطوة بخطوة؟ (<code>RAT</code> + <code>RS</code> + <code>ROB</code>)</h3>
+      <ul style="margin: 8px 0 0; padding-right: 20px;">
+        <li>
+          <strong>1. <code>Register Renaming</code> &amp; <code>RAT</code> (Register Alias Table):</strong> جوه الـ Hardware فيه Physical Registers كتير (مثلاً <code>P1..P128</code>). أول ما Instruction تدخل Rename Stage وتكتب في <code>R1</code>، بتاخد Physical Register فاضي من الـ <code>Free List</code> (مثلاً <code>P10</code> للأولى، و<code>P11</code> للتالتة). كده الـ <code>WAR</code> والـ <code>WAW</code> بيتبخروا فوراً!
+        </li>
+        <li>
+          <strong>2. <code>Reservation Stations (RS)</code>:</strong> محطات انتظار بتقعد فيها الـ Instructions بعد الـ Renaming. أول ما الـ Operands (<code>P10</code>, <code>P6</code>...) تجهز، الـ Execution Unit بتسحبها فوراً <strong>Out-of-Order</strong> وتذيع الناتج على الـ <code>CDB</code> (Common Data Bus).
+        </li>
+        <li>
+          <strong>3. <code>ROB</code> (Reorder Buffer) &amp; <code>Precise Exceptions</code>:</strong> القاعدة الذهبية:
+          <strong>"Dispatch &amp; Execute Out-of-Order, Commit In-Order"</strong>.
+          أي نتيجة مبتتكتبش رسمياً في الـ Architectural State غير لما الـ Instruction توصل رأس الـ <code>ROB</code> بالترتيب الأصلي. ده اللي بيضمن <code>Precise Exceptions</code>: لو حصل Page Fault أو Divide by Zero أو Misprediction، بنعمل Flush لكل اللي بعد الـ Instruction الغلط في الـ <code>ROB</code> ونرجع الـ <code>RAT</code> سليم كأن مفيش حاجة اتنفذت بعدها.
+        </li>
+      </ul>
+
+      <figure class="fig">
+        <img src="../assets/images/tomasulo-arch.png" class="ext-diagram" alt="Tomasulo Out-of-Order Execution Architecture showing Instruction Unit, Decoder, Reservation Stations, Functional Units, Register File with Tags, and Common Data Bus" />
+        <figcaption><span class="fig-num">Figure 5</span> Tomasulo Out-of-Order (OoO) Microarchitecture — الـ Register Tags بتشيل الـ False Dependencies، والـ Reservation Stations بتنفذ اللي جاهز، والـ Common Data Bus (CDB) بيذيع النتيجة للكل.<span class="fig-src">(Source: Wikimedia Commons)</span></figcaption>
+      </figure>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 215" role="img" aria-label="Register Renaming mapping Architectural R1 to Physical P10 and P11 to eliminate WAR and WAW">
+            <defs>
+              <marker id="rnArrWarn" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--warn)" />
+              </marker>
+              <marker id="rnArrBad" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--bad)" />
+              </marker>
+              <marker id="rnArrGood" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--good)" />
+              </marker>
+            </defs>
+
+            <!-- Before Renaming -->
+            <text x="165" y="22" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">Before Renaming (Blocked on R1)</text>
+            <rect x="20" y="34" width="290" height="162" rx="8" fill="var(--input)" stroke="var(--line)" />
+
+            <rect x="34" y="48" width="205" height="32" rx="5" fill="var(--card)" stroke="var(--c5)" />
+            <text x="136" y="68" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I1: ADD R1, R2, R3</text>
+
+            <rect x="34" y="98" width="205" height="32" rx="5" fill="var(--card)" stroke="var(--c5)" />
+            <text x="136" y="118" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I2: SUB R4, R1, R5</text>
+
+            <rect x="34" y="148" width="205" height="32" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="136" y="168" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I3: MUL R1, R6, R7</text>
+
+            <!-- Arrows Before -->
+            <path d="M 239 64 L 256 64 L 256 110 L 241 110" fill="none" stroke="var(--warn)" stroke-width="1.8" marker-end="url(#rnArrWarn)" />
+            <text x="278" y="90" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="10" font-weight="700">RAW</text>
+
+            <path d="M 239 118 L 256 118 L 256 160 L 241 160" fill="none" stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="3 2" marker-end="url(#rnArrBad)" />
+            <text x="278" y="143" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10" font-weight="700">WAR</text>
+
+            <path d="M 34 64 L 24 64 L 24 164 L 32 164" fill="none" stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="3 2" marker-end="url(#rnArrBad)" />
+            <text x="64" y="191" fill="var(--bad)" font-family="var(--font-mono)" font-size="10" font-weight="700">WAW on R1!</text>
+
+            <!-- Center RAT -->
+            <rect x="328" y="64" width="104" height="102" rx="8" fill="var(--accent-soft)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="380" y="88" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">RAT +</text>
+            <text x="380" y="105" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">Free List</text>
+            <text x="380" y="128" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5">I1 R1 &rarr; P10</text>
+            <text x="380" y="146" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">I3 R1 &rarr; P11</text>
+
+            <!-- After Renaming -->
+            <text x="595" y="22" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="12" font-weight="700">After Renaming (I3 Runs in Parallel!)</text>
+            <rect x="450" y="34" width="290" height="162" rx="8" fill="var(--input)" stroke="var(--line)" />
+
+            <rect x="464" y="48" width="210" height="32" rx="5" fill="var(--card)" stroke="var(--c3)" />
+            <text x="569" y="68" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I1: ADD P10, P2, P3</text>
+
+            <rect x="464" y="98" width="210" height="32" rx="5" fill="var(--card)" stroke="var(--c5)" />
+            <text x="569" y="118" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I2: SUB P12, P10, P5</text>
+
+            <rect x="464" y="148" width="210" height="32" rx="5" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="569" y="168" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">I3: MUL P11, P6, P7</text>
+
+            <!-- Only RAW remains -->
+            <path d="M 674 64 L 692 64 L 692 114 L 677 114" fill="none" stroke="var(--warn)" stroke-width="1.8" marker-end="url(#rnArrWarn)" />
+            <text x="714" y="92" text-anchor="middle" fill="var(--warn)" font-family="var(--font-mono)" font-size="10" font-weight="700">RAW</text>
+
+            <path d="M 674 164 L 724 164" fill="none" stroke="var(--good)" stroke-width="1.8" marker-end="url(#rnArrGood)" />
+            <text x="605" y="191" text-anchor="middle" fill="var(--good)" font-family="var(--font-mono)" font-size="10" font-weight="700">WAR &amp; WAW eliminated &rarr; I3 executes OoO!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 6</span> Register Renaming (<code>R1 &rarr; P10, P11</code>) — الـ RAT بتفصل أسماء الـ Physical Registers فبتلغي <code>WAR</code> و<code>WAW</code> وتسيب الـ <code>RAW</code> الحقيقي بس.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Hazard Type</th>
+              <th>Meaning</th>
+              <th>True Data Flow?</th>
+              <th>Eliminated by Renaming?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>RAW</code></td>
+              <td>Read After Write</td>
+              <td>Yes (True Dependence)</td>
+              <td>No — must wait or use Forwarding / CDB</td>
+            </tr>
+            <tr>
+              <td><code>WAR</code></td>
+              <td>Write After Read (Anti)</td>
+              <td>No (False / Name conflict)</td>
+              <td>Yes — new destination gets fresh Physical Register</td>
+            </tr>
+            <tr>
+              <td><code>WAW</code></td>
+              <td>Write After Write (Output)</td>
+              <td>No (False / Name conflict)</td>
+              <td>Yes — each write gets its own Physical Register</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Register Renaming Toggle -->
+      <div class="rename-panel">
+        <div class="lab-header">
+          <h3>Interactive Demo: الكود قبل وبعد الـ Register Renaming</h3>
+          <div class="btn-row" style="margin: 0;">
+            <button type="button" class="btn active" id="rn-btn-before">Before Renaming</button>
+            <button type="button" class="btn" id="rn-btn-after">After Renaming (R1 &rarr; P10, P11)</button>
+          </div>
+        </div>
+
+        <div class="asm-grid">
+          <div class="asm-list" id="rn-asm-list">
+            <!-- Populated dynamically by JS -->
+          </div>
+
+          <div class="dep-box" id="rn-dep-box">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+
+      <p class="takeaway">
+        الـ <code>OoO Execution</code> هو <b class="en-def">Execute ready instructions out-of-order, commit in-order</b>، والـ <code>Register Renaming</code> بيفك زحمة الـ <code>WAR</code> والـ <code>WAW</code> بتوزيع Physical Registers جديدة من غير ما يغير الـ <code>RAW</code> الحقيقي.
+      </p>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE LAB 2 - SUPERSCALAR EFFECTIVE IPC -->
+    <section class="card" id="lab2">
+      <h2>5 · Lab 2: Effective IPC — تأثير الـ <code>Misprediction</code> على السرعة الفعلية</h2>
+      <p class="sub">Interactive Lab 2: Superscalar Effective IPC &amp; Speculation Penalty</p>
+
+      <div class="lab-header">
+        <h3>Effective IPC Calculator (Speculative Superscalar)</h3>
+        <span class="lab-badge">Live Architecture Trade-off Lab</span>
+      </div>
+
+      <div class="formula-box">
+        <div class="formula-main">
+          IPC<sub>eff</sub> = 1 / [ (1 / min(IPC<sub>ideal</sub>, W)) + f<sub>branch</sub> &times; (1 &minus; Accuracy) &times; P<sub>flush</sub> ]
+        </div>
+        <ul class="var-list">
+          <li><code>W</code> = Issue Width (max instructions issued per cycle: <code>1 .. 6</code>) [instructions/cycle]</li>
+          <li><code>IPC<sub>ideal</sub></code> = Base Ideal IPC achievable by program ILP (capped at <code>W</code>) [instructions/cycle]</li>
+          <li><code>f<sub>branch</sub></code> = Branch Frequency (fraction of instructions that are branches) [dimensionless]</li>
+          <li><code>Accuracy</code> = Branch Predictor Accuracy (<code>1 &minus; Accuracy</code> = Misprediction Rate) [dimensionless]</li>
+          <li><code>P<sub>flush</sub></code> = Misprediction Flush Penalty [cycles/misprediction]</li>
+        </ul>
+      </div>
+
+      <div class="controls-grid">
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l2-width"><code>Issue Width (W)</code></label>
+            <span class="slider-value" id="l2-v-width">4 instr/cycle</span>
+          </div>
+          <input type="range" id="l2-width" min="1" max="6" step="1" value="4" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l2-ideal"><code>Base Ideal IPC</code></label>
+            <span class="slider-value" id="l2-v-ideal">3.2</span>
+          </div>
+          <input type="range" id="l2-ideal" min="0.5" max="6.0" step="0.1" value="3.2" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l2-bfreq"><code>Branch Frequency</code></label>
+            <span class="slider-value" id="l2-v-bfreq">20%</span>
+          </div>
+          <input type="range" id="l2-bfreq" min="5" max="30" step="1" value="20" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l2-acc"><code>Predictor Accuracy</code></label>
+            <span class="slider-value" id="l2-v-acc">92%</span>
+          </div>
+          <input type="range" id="l2-acc" min="60" max="99" step="0.5" value="92" />
+        </div>
+
+        <div class="slider-control">
+          <div class="slider-label-row">
+            <label for="l2-pen"><code>Misprediction Flush Penalty</code></label>
+            <span class="slider-value" id="l2-v-pen">15 cycles</span>
+          </div>
+          <input type="range" id="l2-pen" min="5" max="25" step="1" value="15" />
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-title">Capped Ideal IPC</div>
+          <div class="metric-val" id="l2-m-capped">3.20</div>
+          <div class="metric-sub" id="l2-m-capped-sub">min(Ideal, Width)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Effective IPC</div>
+          <div class="metric-val" style="color: var(--good);" id="l2-m-eff">1.81</div>
+          <div class="metric-sub" id="l2-m-eff-sub">من أصل 3.20 نظري</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Flush CPI Stall</div>
+          <div class="metric-val" style="color: var(--warn);" id="l2-m-stall">0.240</div>
+          <div class="metric-sub">cycles / instruction</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-title">Wasted Flush Cycles</div>
+          <div class="metric-val" style="color: var(--bad);" id="l2-m-waste">43.4%</div>
+          <div class="metric-sub">of total clock cycles</div>
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <span><span class="legend-dot" style="background: var(--good);"></span>Useful Execution Cycles</span>
+        <span><span class="legend-dot" style="background: var(--bad);"></span>Wasted Flush Cycles</span>
+      </div>
+      <div class="stacked-bar">
+        <div class="seg-useful" id="l2-seg-useful" style="width: 56.6%;"></div>
+        <div class="seg-flush" id="l2-seg-flush" style="width: 43.4%;"></div>
+      </div>
+
+      <div class="callout warning" id="l2-insight">
+        <!-- Dynamic engineering insight in Egyptian Engineer's Voice -->
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 215" role="img" aria-label="Effective IPC collapse as Branch Predictor Accuracy drops from 100% to 80%">
+            <text x="380" y="22" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12.5" font-weight="700">Effective IPC vs Predictor Accuracy (W=4, Ideal=3.20, f_branch=20%, P_flush=15)</text>
+
+            <!-- Grid lines -->
+            <line x1="175" y1="36" x2="175" y2="184" stroke="var(--line-strong)" stroke-width="1.2" />
+            <line x1="305" y1="36" x2="305" y2="184" stroke="var(--line)" stroke-dasharray="3 3" />
+            <line x1="435" y1="36" x2="435" y2="184" stroke="var(--line)" stroke-dasharray="3 3" />
+            <line x1="565" y1="36" x2="565" y2="184" stroke="var(--line)" stroke-dasharray="3 3" />
+            <text x="175" y="199" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10">0.0</text>
+            <text x="305" y="199" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10">1.0</text>
+            <text x="435" y="199" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10">2.0</text>
+            <text x="565" y="199" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10">3.0 IPC</text>
+
+            <!-- Bars: scale 1 IPC = 130px -->
+            <!-- 100%: 3.20 -> 416px -->
+            <text x="165" y="57" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">100% (Ideal)</text>
+            <rect x="175" y="42" width="416" height="20" rx="4" fill="var(--c1)" />
+            <text x="599" y="56" fill="var(--c1)" font-family="var(--font-mono)" font-size="11" font-weight="700">3.20 (0% waste)</text>
+
+            <!-- 98%: 2.68 -> 348px -->
+            <text x="165" y="87" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">98% (TAGE)</text>
+            <rect x="175" y="72" width="348" height="20" rx="4" fill="var(--c3)" />
+            <text x="531" y="86" fill="var(--c3)" font-family="var(--font-mono)" font-size="11" font-weight="700">2.68 (16.1% flush)</text>
+
+            <!-- 96%: 2.31 -> 300px -->
+            <text x="165" y="117" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">96% (Good)</text>
+            <rect x="175" y="102" width="300" height="20" rx="4" fill="var(--c3)" />
+            <text x="483" y="116" fill="var(--c3)" font-family="var(--font-mono)" font-size="11" font-weight="700">2.31 (27.7% flush)</text>
+
+            <!-- 92%: 1.81 -> 235px -->
+            <text x="165" y="147" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">92% (Default)</text>
+            <rect x="175" y="132" width="235" height="20" rx="4" fill="var(--c5)" />
+            <text x="418" y="146" fill="var(--c5)" font-family="var(--font-mono)" font-size="11" font-weight="700">1.81 (43.4% flush)</text>
+
+            <!-- 80%: 1.10 -> 143px -->
+            <text x="165" y="177" text-anchor="end" fill="var(--ink)" font-family="var(--font-mono)" font-size="11" font-weight="700">80% (Weak)</text>
+            <rect x="175" y="162" width="143" height="20" rx="4" fill="var(--c2)" />
+            <text x="326" y="176" fill="var(--c2)" font-family="var(--font-mono)" font-size="11" font-weight="700">1.10 (65.8% flush!)</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 7</span> Effective IPC vs Predictor Accuracy — نزول الـ Accuracy من 98% لـ 80% بيوقع الـ IPC لأكتر من النص بسبب الـ Flush Cycles.</figcaption>
+      </figure>
+
+      <p class="takeaway">
+        كل ما الـ Pipeline يبقى أعمق وأعرض (<code>W</code> كبير و<code>P<sub>flush</sub></code> كبير)، كل ما غلطة واحدة في الـ Branch Prediction تكلفك أكتر — عشان كده <code>96%+ Accuracy</code> مش رفاهية في أي OoO Core.
+      </p>
+    </section>
+
+    <!-- SECTION 6: TRADE-OFFS & ILP WALL -->
+    <section class="card" id="tradeoffs">
+      <h2>6 · Trade-offs &amp; ILP Wall — التكلفة في الـ Power والـ Complexity والأمان</h2>
+      <p class="sub">Hardware Cost, ILP Wall &amp; Speculative Execution Side-Channels</p>
+
+      <h3>إيه هو الـ <code>ILP Wall</code>؟</h3>
+      <p>
+        بعد ما وصلنا لـ 4-Wide و6-Wide OoO Cores، ليه مابنعملش <code>16-Wide</code> أو <code>32-Wide</code> OoO Core؟ لأننا بنخبط في الـ <code>ILP Wall</code>، يعني:
+        <b class="en-def">Diminishing IPC returns compared to quadratic hardware power, area, and clock-frequency complexity</b>.
+        عشان تشغل <code>W</code> Instructions مع بعض، منطق الـ Wake-up والـ Bypass والـ Physical Register File Ports بيكبر تقريباً بـ <code>O(W&sup2;)</code> في الـ Power والـ Area!
+      </p>
+      <p>
+        <strong>مثال بالأرقام:</strong> لو زودت الـ Issue Width والـ ROB من <code>4-Wide</code> لـ <code>8-Wide</code>، مكسب الـ <code>IPC</code> في كود عادي بيبقى يدوب <code>15–25%</code>، لكن الـ Power والـ Area بتاعة الـ Rename/RS/PRF ممكن تتضاعف <code>2.5&times; – 3&times;</code>! عشان كده الصناعة حولت لمضاعفة الـ <strong>Multi-Core</strong> بدل تكبير الـ Core الواحد للأبد.
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 220" role="img" aria-label="ILP Wall diminishing IPC returns vs Power/Complexity and Speculative Side-Channel footprint">
+            <!-- Left Panel: ILP Wall -->
+            <rect x="14" y="14" width="356" height="192" rx="8" fill="var(--input)" stroke="var(--line)" />
+            <text x="192" y="34" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">The ILP Wall (Cost vs Gain)</text>
+
+            <!-- Axes -->
+            <line x1="56" y1="168" x2="344" y2="168" stroke="var(--muted)" stroke-width="1.4" />
+            <line x1="56" y1="48" x2="56" y2="168" stroke="var(--muted)" stroke-width="1.4" />
+            <text x="200" y="190" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Issue Width (W) &amp; ROB Size &rarr;</text>
+            <text x="34" y="112" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" transform="rotate(-90 34 112)">Relative Scale</text>
+
+            <!-- Power / Complexity quadratic curve -->
+            <path d="M 62 162 Q 190 154 334 56" fill="none" stroke="var(--c2)" stroke-width="2.6" />
+            <text x="262" y="64" fill="var(--c2)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">Power &amp; Area (~W²)</text>
+
+            <!-- IPC logarithmic saturation curve -->
+            <path d="M 62 160 Q 130 96 334 92" fill="none" stroke="var(--c1)" stroke-width="2.6" />
+            <text x="268" y="112" fill="var(--c1)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">Effective IPC</text>
+
+            <!-- Sweet spot -->
+            <line x1="184" y1="54" x2="184" y2="168" stroke="var(--c3)" stroke-dasharray="4 3" />
+            <text x="184" y="50" text-anchor="middle" fill="var(--c3)" font-family="var(--font-mono)" font-size="10" font-weight="700">Sweet Spot (W=4..6)</text>
+
+            <!-- Right Panel: Speculative Side-Channel -->
+            <rect x="390" y="14" width="356" height="192" rx="8" fill="var(--input)" stroke="var(--line)" />
+            <text x="568" y="34" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="12" font-weight="700">Speculative Side-Channel (Spectre/Meltdown)</text>
+
+            <rect x="410" y="48" width="316" height="34" rx="5" fill="var(--warn-soft)" stroke="var(--c5)" />
+            <text x="568" y="69" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">1. Mispredicted Branch &rarr; Speculative Secret Load</text>
+
+            <line x1="568" y1="82" x2="568" y2="96" stroke="var(--ink)" stroke-width="1.5" />
+            <polygon points="564,96 572,96 568,103" fill="var(--ink)" />
+
+            <rect x="410" y="103" width="316" height="34" rx="5" fill="var(--bad-soft)" stroke="var(--bad)" />
+            <text x="568" y="124" text-anchor="middle" fill="var(--bad)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">2. ROB Flush wipes Registers, NOT D-Cache State!</text>
+
+            <line x1="568" y1="137" x2="568" y2="151" stroke="var(--ink)" stroke-width="1.5" />
+            <polygon points="564,151 572,151 568,158" fill="var(--ink)" />
+
+            <rect x="410" y="158" width="316" height="34" rx="5" fill="var(--card)" stroke="var(--c4)" />
+            <text x="568" y="179" text-anchor="middle" fill="var(--c4)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">3. Cache Hit/Miss Timing leaks Secret Bit</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 8</span> The ILP Wall &amp; Speculative Side-Channels — الـ Power بتنفجر مع زيادة العرض، والـ Speculation بيسيب أثر في الـ Cache حتى بعد الـ ROB Flush.</figcaption>
+      </figure>
+
+      <div class="callout warning">
+        <div class="callout-title">Security Note — ثغرات الـ Speculative Execution (Spectre &amp; Meltdown):</div>
+        الـ <code>ROB Flush</code> بيرجع الـ Registers والـ Architectural State سليمة لو الـ Prediction طلع غلط، بس <strong>مبيمسحش أثر الـ Speculative Loads من الـ Data Cache</strong>! المهاجم يقدر يقيس Cache Hit vs Miss timing عشان يعرف الـ CPU لمس أنهي Cache Line أثناء الـ Speculation ويسرب Secrets.
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Mechanism</th>
+              <th>Problem Solved</th>
+              <th>Hardware Cost / Trade-off</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>2-Bit Saturating Counter</code></td>
+              <td>Prevents flipping prediction on single exit of Nested Loops</td>
+              <td>2&times; BHT storage vs 1-Bit + 1 extra step to warm up</td>
+            </tr>
+            <tr>
+              <td><code>BTB</code><br><code>Branch Target Buffer</code></td>
+              <td>Provides Branch detection &amp; Target PC right in <code>IF</code> stage</td>
+              <td>Extra critical-path Cache in <code>IF</code> consuming Area &amp; Power</td>
+            </tr>
+            <tr>
+              <td><code>Register Renaming</code></td>
+              <td>Eliminates false <code>WAR</code> &amp; <code>WAW</code> dependencies, unlocking ILP</td>
+              <td>Large Physical Register File + complex <code>RAT</code> &amp; <code>Free List</code></td>
+            </tr>
+            <tr>
+              <td><code>ROB</code><br><code>Reorder Buffer</code></td>
+              <td>Allows <code>OoO Execution</code> with <code>In-Order Commit</code> &amp; Precise Exceptions</td>
+              <td>Large ROB increases Power &amp; Flush complexity; small ROB caps ILP</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout pitfall">
+        <div class="callout-title">Common Pitfall في فهم الـ OoO:</div>
+        ناس كتير بتفتكر إن <code>Register Renaming</code> بيحل كل الـ Data Hazards. لأ! الـ Renaming بيحل <code>WAR</code> و<code>WAW</code> بس (عشان دول خناقة على الاسم)، لكن <strong>مستحيل يحل <code>RAW</code></strong> (True Dependence)؛ لو Instruction محتاجة ناتج Instruction قبلها، لازم تستناه فعلاً!
+      </div>
+
+      <p class="takeaway">
+        الـ <code>ILP Wall</code> معناه <b class="en-def">Diminishing IPC returns against exploding hardware power and complexity</b>، وكمان الـ Speculation بيحتاج حماية ضد الـ Cache Side-Channels (Spectre/Meltdown) لأن الـ <code>ROB Flush</code> مبيمسحش الـ Cache footprint.
+      </p>
+    </section>
+
+    <!-- SECTION 7: QUICK INTERACTIVE SELF-CHECK -->
+    <section class="card" id="quiz">
+      <h2>7 · Quick Check — اختبر فهمك</h2>
+      <p class="sub">Quick Self-Check — اختبر استيعابك لـ Register Renaming و2-Bit Branch Prediction</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 155" role="img" aria-label="Dependency graph for Quiz Question 1 showing I1, I2, and I3 on R1">
+            <defs>
+              <marker id="qArr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--c1)" />
+              </marker>
+              <marker id="qArrMuted" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)" />
+              </marker>
+            </defs>
+
+            <rect x="28" y="42" width="185" height="44" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="120" y="68" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I1: ADD R1, R2, R3</text>
+
+            <rect x="288" y="42" width="185" height="44" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="380" y="68" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I2: SUB R4, R1, R5</text>
+
+            <rect x="548" y="42" width="185" height="44" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="640" y="68" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="12" font-weight="700">I3: MUL R1, R6, R7</text>
+
+            <!-- I1 -> I2 -->
+            <line x1="213" y1="64" x2="280" y2="64" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#qArrMuted)" />
+            <text x="250" y="34" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">Writes R1 &rarr; Reads R1</text>
+
+            <!-- I2 -> I3 (target question) -->
+            <line x1="473" y1="64" x2="540" y2="64" stroke="var(--c1)" stroke-width="2.4" marker-end="url(#qArr)" />
+            <text x="510" y="28" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11" font-weight="700">Reads R1 &rarr; Writes R1</text>
+            <text x="510" y="102" text-anchor="middle" fill="var(--c1)" font-family="var(--font-mono)" font-size="11" font-weight="700">Question 1: Type = ?</text>
+
+            <!-- I1 -> I3 -->
+            <path d="M 120 86 L 120 124 L 640 124 L 640 92" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#qArrMuted)" />
+            <text x="380" y="142" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10.5">I1 &rarr; I3: Both write to R1</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 9</span> Quiz Dependency Sketch — بص على العلاقة بين <code>I2</code> و<code>I3</code> على Register <code>R1</code> قبل ما تجاوب Question 1.</figcaption>
+      </figure>
+
+      <div class="quiz-box">
+        <h3 style="margin-top: 0; color: var(--accent);">Question 1:</h3>
+        <p>
+          لو عندك الـ Code ده بيتنفذ على <code>OoO Processor</code>:
+          <code dir="ltr">I1: ADD R1, R2, R3</code> وبعدها
+          <code dir="ltr">I2: SUB R4, R1, R5</code> وبعدها
+          <code dir="ltr">I3: MUL R1, R6, R7</code>.
+          إيه نوع الـ Dependency اللي بين <code>I2</code> و<code>I3</code> على <code>R1</code>، وهل بتتلغي بالـ <code>Register Renaming</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، ركز! <code>I2</code> بتقرأ <code>R1</code> الأول وبعدين <code>I3</code> بتكتب في <code>R1</code> (Write After Read). الـ True Dependence (<code>RAW</code>) هي اللي بين <code>I1</code> و<code>I2</code>.')">
+          أ) True Dependence (RAW) — ومينفعش تتلغي بالـ Register Renaming
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! بما إن <code>I2</code> بتقرأ <code>R1</code> وبعدين <code>I3</code> بتكتب في <code>R1</code>، فدي <strong>Anti-Dependence (WAR)</strong>. ده صراع على اسم الـ Register بس، ولما <code>Register Renaming</code> يدي <code>I3</code> Physical Register جديد زي <code>P11</code> بدل <code>P10</code>، الـ Dependency بتتلغي تماماً!')">
+          ب) Anti-Dependence (WAR) — وبتتلغي بسهولة عن طريق Register Renaming
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'قربت! الـ <code>WAW</code> هي اللي بين <code>I1</code> (Write لـ <code>R1</code>) و<code>I3</code> (Write لـ <code>R1</code>). إنما بين <code>I2</code> (Read لـ <code>R1</code>) و<code>I3</code> (Write لـ <code>R1</code>) دي <code>WAR</code>.')">
+          ج) Output Dependence (WAW) — وبتتلغي عن طريق Forwarding بس
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box">
+        <h3 style="margin-top: 0; color: var(--accent);">Question 2:</h3>
+        <p>
+          في Inner Loop بتلف كتير ودايماً <code>Taken</code> ما عدا آخر لفة بتخرج بـ <code>Not Taken</code> (<code>T, T, T, T, N</code> وبعدين تكرر <code>T, T, T, T, N</code>):
+          ليه الـ <code>2-Bit Saturating Counter</code> (اللي واصل لـ <code>11 Strongly Taken</code>) بيحقق Accuracy أعلى من الـ <code>1-Bit Predictor</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ 2-Bit Predictor برضه بيغلط مرة واحدة عند الخروج من الـ Loop (لأنه عمل Predict لـ <code>T</code> والنتيجة طلعت <code>N</code>)، بس بيوفر الغلطة التانية عند الدخول تاني!')">
+          أ) لأنه بيعمل Predict لخروج الـ Loop (N) صح من غير ولا غلطة
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح ١٠٠٪! عند الخروج (<code>N</code>)، الـ Counter بينزل من <code>11</code> لـ <code>10 (Weakly Taken)</code> ويفضل يعمل Predict لـ <code>T</code>. فمع بداية الـ Loop الجديدة (<code>T</code>) بيصيب من أول مرة، يعني غلطة واحدة في كل لفة بدل اتنين زي الـ 1-Bit!')">
+          ب) لأنه عند الخروج بينزل لـ <code>10 (Weakly Taken)</code> فبيفضل الـ Prediction بتاعه <code>T</code> لما ندخل الـ Loop تاني (غلطة واحدة بدل اتنين)
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، تخزين الـ <code>Target PC</code> ده شغل الـ <code>BTB</code> مش الـ 2-Bit Counter. الـ 2-Bit Counter شغلته Direction Prediction (<code>Taken / Not Taken</code>) بس.')">
+          ج) لأنه بيخزن الـ Target PC مكان الـ BTB
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Module 05 • ILP, Branch Prediction &amp; Out-of-Order Execution
+    </footer>
+
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    /* ========================================================================
+       LAB 1: Branch Predictor FSM Sandbox
+       ======================================================================== */
+    (function () {
+      const modeSelect = document.getElementById("l1-mode");
+      const presetSelect = document.getElementById("l1-preset");
+      const seqInput = document.getElementById("l1-seq-input");
+      const seqWarn = document.getElementById("l1-seq-warn");
+      const seqStrip = document.getElementById("l1-seq-strip");
+      const modeBadge = document.getElementById("l1-mode-badge");
+      const fsmCaption = document.getElementById("l1-fsm-caption");
+
+      const stepBtn = document.getElementById("l1-step-btn");
+      const runBtn = document.getElementById("l1-run-btn");
+      const resetBtn = document.getElementById("l1-reset-btn");
+
+      const mStep = document.getElementById("l1-m-step");
+      const mState = document.getElementById("l1-m-state");
+      const mCorrect = document.getElementById("l1-m-correct");
+      const mMiss = document.getElementById("l1-m-miss");
+      const mAcc = document.getElementById("l1-m-acc");
+      const mBar = document.getElementById("l1-m-bar");
+      const traceBody = document.getElementById("l1-trace-body");
+      const insightEl = document.getElementById("l1-insight");
+
+      const fsm2Group = document.getElementById("fsm-2bit-group");
+      const fsm1Group = document.getElementById("fsm-1bit-group");
+      const fsmStaticGroup = document.getElementById("fsm-static-group");
+      const fsm2Footer = document.getElementById("fsm-2bit-footer");
+      const fsm1Footer = document.getElementById("fsm-1bit-footer");
+
+      const STATE_2BIT_LABELS = {
+        "00": "00 (Strongly NT)",
+        "01": "01 (Weakly NT)",
+        "10": "10 (Weakly T)",
+        "11": "11 (Strongly T)"
+      };
+
+      const STATE_2BIT_ORDER = ["00", "01", "10", "11"];
+
+      let sim = {
+        mode: "2bit",
+        seq: ["T", "T", "T", "T", "N", "T", "T", "T", "T", "N"],
+        step: 0,
+        state: "01",
+        lastEdgeId: null,
+        correct: 0,
+        miss: 0,
+        rows: []
+      };
+
+      function getSanitizedSeq() {
+        const raw = seqInput.value.toUpperCase().replace(/\s+/g, "");
+        const valid = raw.replace(/[^TN]/g, "");
+        if (raw.length !== valid.length) {
+          seqWarn.textContent = "تم تجاهل الحروف الغلط — استخدم T و N بس.";
+          seqWarn.style.display = "block";
+        } else if (valid.length === 0) {
+          seqWarn.textContent = "اكتب حرف واحد على الأقل من T أو N.";
+          seqWarn.style.display = "block";
+        } else {
+          seqWarn.style.display = "none";
+        }
+        return valid.split("");
+      }
+
+      function initialStateForMode(mode) {
+        if (mode === "2bit") return "01";
+        if (mode === "1bit") return "0";
+        return "NT";
+      }
+
+      function stateDisplayText(mode, state) {
+        if (mode === "2bit") return STATE_2BIT_LABELS[state] || state;
+        if (mode === "1bit") return state === "1" ? "1 (Predict T)" : "0 (Predict N)";
+        return "Fixed: N";
+      }
+
+      function predictFromState(mode, state) {
+        if (mode === "2bit") return (state === "10" || state === "11") ? "T" : "N";
+        if (mode === "1bit") return state === "1" ? "T" : "N";
+        return "N";
+      }
+
+      function nextState(mode, state, actual) {
+        if (mode === "always_nt") {
+          return { next: "NT", edgeId: null };
+        }
+        if (mode === "1bit") {
+          const edgeId = "edge-1b-" + state + "-" + actual;
+          return { next: actual === "T" ? "1" : "0", edgeId };
+        }
+        const idx = STATE_2BIT_ORDER.indexOf(state);
+        const edgeId = "edge-" + state + "-" + actual;
+        if (actual === "T") {
+          return { next: STATE_2BIT_ORDER[Math.min(3, idx + 1)], edgeId };
+        }
+        return { next: STATE_2BIT_ORDER[Math.max(0, idx - 1)], edgeId };
+      }
+
+      function resetSim() {
+        sim.mode = modeSelect.value;
+        const parsed = getSanitizedSeq();
+        sim.seq = parsed.length ? parsed : ["T"];
+        sim.step = 0;
+        sim.state = initialStateForMode(sim.mode);
+        sim.lastEdgeId = null;
+        sim.correct = 0;
+        sim.miss = 0;
+        sim.rows = [];
+        renderAll();
+      }
+
+      function stepOnce() {
+        if (sim.step >= sim.seq.length) return false;
+        const actual = sim.seq[sim.step];
+        const pred = predictFromState(sim.mode, sim.state);
+        const isHit = pred === actual;
+        const prevState = sim.state;
+        const transition = nextState(sim.mode, prevState, actual);
+
+        sim.state = transition.next;
+        sim.lastEdgeId = transition.edgeId;
+        if (isHit) sim.correct += 1;
+        else sim.miss += 1;
+
+        sim.step += 1;
+        sim.rows.push({
+          idx: sim.step,
+          actual,
+          pred,
+          isHit,
+          prevState,
+          newState: sim.state
+        });
+        return true;
+      }
+
+      function renderSVG() {
+        fsm2Group.style.display = sim.mode === "2bit" ? "block" : "none";
+        fsm1Group.style.display = sim.mode === "1bit" ? "block" : "none";
+        fsmStaticGroup.style.display = sim.mode === "always_nt" ? "block" : "none";
+
+        if (sim.mode === "2bit") {
+          fsmCaption.innerHTML = "<strong>2-Bit Saturating Counter FSM</strong> — الـ State المضيئة هي النشطة دلوقتي";
+          STATE_2BIT_ORDER.forEach((st) => {
+            const g = document.getElementById("node-" + st);
+            const circle = g.querySelector("circle");
+            const isActive = sim.state === st;
+            const isTakenZone = st === "10" || st === "11";
+            if (isActive) {
+              circle.setAttribute("fill", isTakenZone ? "var(--good-soft)" : "var(--bad-soft)");
+              circle.setAttribute("stroke", isTakenZone ? "var(--good)" : "var(--bad)");
+              circle.setAttribute("stroke-width", "4");
+            } else {
+              circle.setAttribute("fill", "var(--card)");
+              circle.setAttribute("stroke", "var(--line-strong)");
+              circle.setAttribute("stroke-width", "2.5");
+            }
+          });
+
+          const allEdges = ["edge-00-N", "edge-00-T", "edge-01-N", "edge-01-T", "edge-10-N", "edge-10-T", "edge-11-N", "edge-11-T"];
+          allEdges.forEach((eid) => {
+            const el = document.getElementById(eid);
+            if (!el) return;
+            if (eid === sim.lastEdgeId) {
+              el.setAttribute("stroke-width", "4");
+              el.setAttribute("opacity", "1");
+            } else {
+              el.setAttribute("stroke-width", "2");
+              el.setAttribute("opacity", "0.45");
+            }
+          });
+
+          const nextPred = predictFromState("2bit", sim.state);
+          fsm2Footer.textContent = "Active State: " + STATE_2BIT_LABELS[sim.state] + " • Next Prediction: " + nextPred;
+        } else if (sim.mode === "1bit") {
+          fsmCaption.innerHTML = "<strong>1-Bit Predictor FSM</strong> — بيقلب فوراً بعد أي Misprediction";
+          ["0", "1"].forEach((st) => {
+            const g = document.getElementById("node-1b-" + st);
+            const circle = g.querySelector("circle");
+            if (sim.state === st) {
+              circle.setAttribute("fill", st === "1" ? "var(--good-soft)" : "var(--bad-soft)");
+              circle.setAttribute("stroke", st === "1" ? "var(--good)" : "var(--bad)");
+              circle.setAttribute("stroke-width", "4");
+            } else {
+              circle.setAttribute("fill", "var(--card)");
+              circle.setAttribute("stroke", "var(--line-strong)");
+              circle.setAttribute("stroke-width", "2.5");
+            }
+          });
+
+          ["edge-1b-0-N", "edge-1b-0-T", "edge-1b-1-N", "edge-1b-1-T"].forEach((eid) => {
+            const el = document.getElementById(eid);
+            if (!el) return;
+            el.setAttribute("stroke-width", eid === sim.lastEdgeId ? "4.5" : "2");
+            el.setAttribute("opacity", eid === sim.lastEdgeId ? "1" : "0.45");
+          });
+          fsm1Footer.textContent = "Active State: " + stateDisplayText("1bit", sim.state);
+        } else {
+          fsmCaption.innerHTML = "<strong>Static Always Not Taken</strong> — بيعمل Predict لـ <code>N</code> دايماً من غير State";
+        }
+      }
+
+      function renderAll() {
+        const modeNames = {
+          "2bit": "Mode: 2-Bit Saturating Counter",
+          "1bit": "Mode: 1-Bit Predictor",
+          "always_nt": "Mode: Always Not Taken"
+        };
+        modeBadge.textContent = modeNames[sim.mode];
+
+        seqStrip.innerHTML = "";
+        sim.seq.forEach((ch, idx) => {
+          const span = document.createElement("span");
+          span.className = "seq-chip";
+          span.textContent = ch;
+          if (idx < sim.rows.length) {
+            span.classList.add(sim.rows[idx].isHit ? "done-ok" : "done-miss");
+          } else if (idx === sim.step) {
+            span.classList.add("current");
+          }
+          seqStrip.appendChild(span);
+        });
+
+        mStep.textContent = sim.step + " / " + sim.seq.length;
+        mState.textContent = "State: " + stateDisplayText(sim.mode, sim.state);
+        mCorrect.textContent = String(sim.correct);
+        mMiss.textContent = String(sim.miss);
+
+        const acc = sim.step > 0 ? (sim.correct / sim.step) * 100 : 0;
+        mAcc.textContent = acc.toFixed(1) + "%";
+        mBar.style.width = acc.toFixed(1) + "%";
+
+        if (sim.rows.length === 0) {
+          traceBody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted);">Press "Step" or "Run All" to trace...</td></tr>';
+        } else {
+          traceBody.innerHTML = sim.rows
+            .map((r) => {
+              const cls = r.isHit ? "badge-ok" : "badge-miss";
+              const label = r.isHit ? "Correct" : "Mispredict";
+              return (
+                "<tr>" +
+                "<td>" + r.idx + "</td>" +
+                "<td><strong>" + r.actual + "</strong></td>" +
+                "<td>" + r.pred + "</td>" +
+                '<td class="' + cls + '">' + label + "</td>" +
+                "<td>" + r.prevState + " &rarr; " + r.newState + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("");
+        }
+
+        if (sim.step === sim.seq.length && sim.seq.length > 0) {
+          const seqStr = sim.seq.join("");
+          if (seqStr === "TNTNTNTNTN" && sim.mode === "1bit") {
+            insightEl.innerHTML = '<div class="callout-title">تحليل النتيجة (Worst Case للـ 1-Bit!):</div>في النمط المتذبذب <code>TNTNTNTNTN</code>، الـ <code>1-Bit Predictor</code> دايماً متأخر خطوة فجاب <strong>0%</strong>! جرب نفس النمط على <code>Always Not Taken</code> أو Correlating Predictors.';
+          } else if (seqStr === "TTTTNTTTTN" && sim.mode === "2bit") {
+            insightEl.innerHTML = '<div class="callout-title">تحليل النتيجة (قوة الـ 2-Bit):</div>الـ <code>2-Bit Counter</code> وصل لـ <code>11</code>، ولما خرج من الـ Loop عند <code>#5 (N)</code> نزل لـ <code>10</code> بس، ففي خطوة <code>#6 (T)</code> عمل Predict صح عكس الـ <code>1-Bit</code> اللي غلط مرتين! جاب <strong>' + acc.toFixed(1) + "%</strong>.";
+          } else {
+            insightEl.innerHTML = '<div class="callout-title">Run Summary:</div>اكتمل تشغيل <code>' + sim.seq.length + '</code> Branches بـ Accuracy <strong>' + acc.toFixed(1) + '%</strong> (' + sim.correct + ' Hit / ' + sim.miss + ' Miss). بدّل الـ Predictor Mode وقارن النسبة.';
+          }
+        }
+
+        stepBtn.disabled = sim.step >= sim.seq.length;
+        runBtn.disabled = sim.step >= sim.seq.length;
+
+        renderSVG();
+      }
+
+      modeSelect.addEventListener("change", resetSim);
+
+      presetSelect.addEventListener("change", function () {
+        if (presetSelect.value !== "custom") {
+          seqInput.value = presetSelect.value;
+          resetSim();
+        }
+      });
+
+      seqInput.addEventListener("input", function () {
+        const val = seqInput.value.toUpperCase().replace(/\s+/g, "");
+        const matched = Array.from(presetSelect.options).some((opt) => opt.value === val);
+        if (!matched) presetSelect.value = "custom";
+        resetSim();
+      });
+
+      stepBtn.addEventListener("click", function () {
+        if (stepOnce()) renderAll();
+      });
+
+      runBtn.addEventListener("click", function () {
+        while (stepOnce()) {}
+        renderAll();
+      });
+
+      resetBtn.addEventListener("click", resetSim);
+
+      resetSim();
+    })();
+
+    /* ========================================================================
+       SECTION 4: Interactive Register Renaming Toggle
+       ======================================================================== */
+    (function () {
+      const btnBefore = document.getElementById("rn-btn-before");
+      const btnAfter = document.getElementById("rn-btn-after");
+      const asmList = document.getElementById("rn-asm-list");
+      const depBox = document.getElementById("rn-dep-box");
+
+      function renderRenaming(after) {
+        btnBefore.classList.toggle("active", !after);
+        btnAfter.classList.toggle("active", after);
+
+        if (!after) {
+          asmList.innerHTML =
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I1: ADD <span class="reg-hi-false">R1</span>, R2, R3</span>' +
+              '<span class="arch-tag tag-warn">Writes R1 (Cycle 1)</span>' +
+            '</div>' +
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I2: SUB R4, <span class="reg-hi-raw">R1</span>, R5</span>' +
+              '<span class="arch-tag tag-warn">Reads R1 (RAW on I1)</span>' +
+            '</div>' +
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I3: MUL <span class="reg-hi-false">R1</span>, R6, R7</span>' +
+              '<span class="arch-tag tag-bad">Blocked! WAR &amp; WAW on R1</span>' +
+            '</div>';
+
+          depBox.innerHTML =
+            '<h4 style="margin: 0 0 10px; color: var(--bad);">Before Register Renaming (False Stalls!)</h4>' +
+            '<div class="dep-item dep-raw"><strong>I1 &rarr; I2 (RAW - True Dependence):</strong> <code>SUB</code> محتاجة ناتج <code>ADD</code> في <code>R1</code>. دي Data Dependency حقيقية.</div>' +
+            '<div class="dep-item dep-false"><strong>I2 &rarr; I3 (WAR - Anti-Dependence):</strong> مينفعش <code>MUL</code> تكتب في <code>R1</code> قبل ما <code>SUB</code> تقرأ <code>R1</code> القديم!</div>' +
+            '<div class="dep-item dep-false"><strong>I1 &rarr; I3 (WAW - Output Dependence):</strong> الاتنين بيكتبوا في <code>R1</code>؛ لو <code>I1</code> اتأخرت وكتبت بعد <code>I3</code> هتبوظ قيمة <code>R1</code> النهائية!</div>' +
+            '<div style="font-size: 0.86rem; color: var(--muted); margin-top: 8px;">النتيجة: <code>I3</code> وقفت مع إن الـ Operands بتاعتها (<code>R6, R7</code>) جاهزة ومالهاش علاقة بـ <code>I1, I2</code>!</div>';
+        } else {
+          asmList.innerHTML =
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I1: ADD <span class="reg-hi-phys">P10</span>, P2, P3</span>' +
+              '<span class="arch-tag tag-good">RAT: R1 &rarr; P10</span>' +
+            '</div>' +
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I2: SUB P12, <span class="reg-hi-raw">P10</span>, P5</span>' +
+              '<span class="arch-tag tag-warn">Waits ONLY for P10 (RAW)</span>' +
+            '</div>' +
+            '<div class="asm-row">' +
+              '<span class="asm-instr">I3: MUL <span class="reg-hi-phys">P11</span>, P6, P7</span>' +
+              '<span class="arch-tag tag-good">RAT: R1 &rarr; P11 (Runs in Parallel!)</span>' +
+            '</div>';
+
+          depBox.innerHTML =
+            '<h4 style="margin: 0 0 10px; color: var(--good);">After Register Renaming (ILP Unlocked!)</h4>' +
+            '<div class="dep-item dep-raw"><strong>I1 &rarr; I2 (RAW still exists):</strong> <code>I2</code> لسه مستنية <code>P10</code> من <code>I1</code> — لأنها True Data Dependency.</div>' +
+            '<div class="dep-item dep-solved"><strong>WAR &amp; WAW اتلغوا تماماً!</strong> <code>I3</code> خدت Physical Register مستقل <code>P11</code>، فبتشتغل <strong>Out-of-Order في نفس اللحظة مع I1</strong> من غير ما تبوظ <code>P10</code> بتاع <code>I2</code>!</div>' +
+            '<div class="dep-item dep-solved"><strong>In-Order Commit via ROB:</strong> حتى لو <code>I3</code> خلصت قبل <code>I2</code>، الـ <code>ROB</code> مش هيعمل Commit لـ <code>I3</code> غير بعد <code>I1</code> و<code>I2</code> بالترتيب.</div>';
+        }
+      }
+
+      btnBefore.addEventListener("click", () => renderRenaming(false));
+      btnAfter.addEventListener("click", () => renderRenaming(true));
+      renderRenaming(false);
+    })();
+
+    /* ========================================================================
+       LAB 2: Superscalar Effective IPC & Speculation Penalty Lab
+       ======================================================================== */
+    (function () {
+      const sWidth = document.getElementById("l2-width");
+      const sIdeal = document.getElementById("l2-ideal");
+      const sBfreq = document.getElementById("l2-bfreq");
+      const sAcc = document.getElementById("l2-acc");
+      const sPen = document.getElementById("l2-pen");
+
+      const vWidth = document.getElementById("l2-v-width");
+      const vIdeal = document.getElementById("l2-v-ideal");
+      const vBfreq = document.getElementById("l2-v-bfreq");
+      const vAcc = document.getElementById("l2-v-acc");
+      const vPen = document.getElementById("l2-v-pen");
+
+      const mCapped = document.getElementById("l2-m-capped");
+      const mCappedSub = document.getElementById("l2-m-capped-sub");
+      const mEff = document.getElementById("l2-m-eff");
+      const mEffSub = document.getElementById("l2-m-eff-sub");
+      const mStall = document.getElementById("l2-m-stall");
+      const mWaste = document.getElementById("l2-m-waste");
+
+      const segUseful = document.getElementById("l2-seg-useful");
+      const segFlush = document.getElementById("l2-seg-flush");
+      const insight = document.getElementById("l2-insight");
+
+      function updateLab2() {
+        const W = parseInt(sWidth.value, 10);
+        const ideal = parseFloat(sIdeal.value);
+        const bFreq = parseFloat(sBfreq.value) / 100;
+        const acc = parseFloat(sAcc.value) / 100;
+        const pen = parseInt(sPen.value, 10);
+
+        vWidth.textContent = W + " instr/cycle";
+        vIdeal.textContent = ideal.toFixed(1);
+        vBfreq.textContent = Math.round(bFreq * 100) + "%";
+        vAcc.textContent = (acc * 100).toFixed(1) + "%";
+        vPen.textContent = pen + " cycles";
+
+        const ipcBase = Math.min(ideal, W);
+        const cpiBase = 1 / ipcBase;
+        const cpiStall = bFreq * (1 - acc) * pen;
+        const cpiEff = cpiBase + cpiStall;
+        const ipcEff = 1 / cpiEff;
+        const wastePct = (cpiStall / cpiEff) * 100;
+        const usefulPct = 100 - wastePct;
+
+        mCapped.textContent = ipcBase.toFixed(2);
+        mCappedSub.textContent = ideal > W ? "Capped by Issue Width (W=" + W + ")" : "Within Issue Width (W=" + W + ")";
+
+        mEff.textContent = ipcEff.toFixed(2);
+        mEffSub.textContent = "Retained " + ((ipcEff / ipcBase) * 100).toFixed(0) + "% of Ideal IPC";
+        mStall.textContent = cpiStall.toFixed(3);
+        mWaste.textContent = wastePct.toFixed(1) + "%";
+
+        segUseful.style.width = usefulPct.toFixed(1) + "%";
+        segFlush.style.width = wastePct.toFixed(1) + "%";
+
+        let msg = "";
+        if (acc < 0.90) {
+          msg =
+            '<div class="callout-title">Architecture Warning: Predictor Accuracy قليلة جداً!</div>' +
+            'بـ Accuracy <code>' + (acc * 100).toFixed(1) + '%</code> وFlush Penalty <code>' + pen + ' cycles</code>، أنت بتضيع <strong>' + wastePct.toFixed(1) + '%</strong> من وقت الـ CPU في Flush للـ Pipeline! مهما كبرت الـ <code>Issue Width</code> لـ ' + W + '، الـ Effective IPC مش هيزيد لأن الـ Bottleneck هو الـ Branch Misprediction.';
+        } else if (acc >= 0.96) {
+          msg =
+            '<div class="callout-title">Excellent Engineering Point (96%+ Accuracy)!</div>' +
+            'الوقت المهدر نزل لـ <strong>' + wastePct.toFixed(1) + '%</strong> بس، والـ <code>Effective IPC</code> وصل لـ <strong>' + ipcEff.toFixed(2) + '</strong>. ده السبب إن Intel وAMD وApple بيحطوا ملايين الـ Transistors في <code>TAGE</code> Predictors عشان يضمنوا Accuracy فوق 96–98% في الـ Deep Pipelines!';
+        } else {
+          msg =
+            '<div class="callout-title">ليه الـ Deep Superscalar حساس جداً للـ Branch Prediction؟</div>' +
+            'لأن الـ Ideal CPI صغير جداً (<code>' + cpiBase.toFixed(3) + ' cycles</code> لـ IPC=' + ipcBase.toFixed(1) + ')، فأي غلطة بـ <code>' + pen + ' cycles</code> بتضيع حوالي <strong>' + Math.round(pen * ipcBase) + '</strong> Instruction كان ممكن يخلصوا! جرب ترفع الـ Accuracy من <code>' + (acc * 100).toFixed(0) + '%</code> لـ <code>98%</code> وشوف القفزة في الـ Effective IPC.';
+        }
+        insight.innerHTML = msg;
+      }
+
+      [sWidth, sIdeal, sBfreq, sAcc, sPen].forEach((el) => {
+        el.addEventListener("input", updateLab2);
+      });
+
+      updateLab2();
+    })();
+  </script>
+</body>
+</html>

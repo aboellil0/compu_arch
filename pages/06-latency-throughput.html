@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latency vs. Throughput | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    .analogy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .analogy-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .analogy-card.latency-card {
+      border-top: 3px solid var(--accent);
+    }
+
+    .analogy-card.throughput-card {
+      border-top: 3px solid var(--good);
+    }
+
+    .analogy-card h4 {
+      margin: 0 0 8px;
+      font-size: 1.04rem;
+    }
+
+    .analogy-card.latency-card h4 {
+      color: var(--accent);
+    }
+
+    .analogy-card.throughput-card h4 {
+      color: var(--good);
+    }
+
+    .analogy-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--ink-2);
+    }
+
+    /* Lab 1 & Lab 2 surface hierarchy inside section.card > .lab-panel */
+    section.card > .lab-panel > .slider-control,
+    section.card > .lab-panel .metric-box,
+    section.card > .lab-panel .diagram-box {
+      background: var(--card);
+    }
+
+    .cpu-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin: 14px 0 16px;
+    }
+
+    .cpu-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .cpu-box.design-a {
+      border-top: 3px solid var(--c1);
+    }
+
+    .cpu-box.design-b {
+      border-top: 3px solid var(--c3);
+    }
+
+    .cpu-box-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .cpu-box-header h4 {
+      margin: 0;
+      font-size: 1.04rem;
+    }
+
+    .design-a .cpu-box-header h4 {
+      color: var(--c1);
+    }
+
+    .design-b .cpu-box-header h4 {
+      color: var(--c3);
+    }
+
+    .badge-design-a {
+      color: var(--c1);
+      border-color: var(--c1);
+      background: var(--accent-soft);
+    }
+
+    .badge-design-b {
+      color: var(--c3);
+      border-color: var(--c3);
+      background: var(--good-soft);
+    }
+
+    .cpu-sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .winner-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .winner-banner {
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--c1);
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .winner-banner.tp-banner {
+      border-inline-start-color: var(--c3);
+    }
+
+    .winner-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .winner-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .speedup-pill {
+      direction: ltr;
+      display: inline-block;
+      align-self: flex-start;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--c1);
+      border: 1px solid var(--c1);
+    }
+
+    .tp-banner .speedup-pill {
+      background: var(--good-soft);
+      color: var(--c3);
+      border-color: var(--c3);
+    }
+
+    .bar-compare-wrap {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-top: 14px;
+    }
+
+    .bar-section-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .bar-row {
+      margin: 10px 0;
+    }
+
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+
+    .lbl-design-a {
+      color: var(--c1);
+      font-weight: 700;
+    }
+
+    .lbl-design-b {
+      color: var(--c3);
+      font-weight: 700;
+    }
+
+    .bar-fill-a {
+      height: 100%;
+      background: var(--c1);
+      transition: width 0.2s ease;
+    }
+
+    .bar-fill-b {
+      height: 100%;
+      background: var(--c3);
+      transition: width 0.2s ease;
+    }
+
+    .metric-val.c1 { color: var(--c1); }
+    .metric-val.c3 { color: var(--c3); }
+    .metric-val.good { color: var(--good); }
+    .metric-val.bad { color: var(--bad); }
+    .metric-val.warn { color: var(--warn); }
+
+    .formula-sub {
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .formula-sub.accent { color: var(--accent); }
+    .formula-sub.good { color: var(--good); }
+    .formula-sub.warn { color: var(--warn); }
+    .formula-sub.bad { color: var(--bad); }
+
+    .cell-good { color: var(--good); font-weight: 600; }
+    .cell-bad { color: var(--bad); font-weight: 600; }
+    .cell-warn { color: var(--warn); font-weight: 600; }
+
+    .arch-split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .arch-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .arch-card.cpu-card { border-top: 3px solid var(--accent); }
+    .arch-card.gpu-card { border-top: 3px solid var(--good); }
+
+    .arch-card h4 {
+      margin: 0 0 8px;
+    }
+
+    .arch-card.cpu-card h4 { color: var(--accent); }
+    .arch-card.gpu-card h4 { color: var(--good); }
+
+    .arch-card p {
+      font-size: 0.92rem;
+      color: var(--ink-2);
+      margin: 0 0 10px;
+    }
+
+    .arch-card ul {
+      margin: 0;
+      padding-right: 18px;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    .quiz-question {
+      margin-top: 0;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .svg-text-primary { fill: var(--ink); font-family: var(--font-mono); }
+    .svg-text-muted { fill: var(--muted); font-family: var(--font-mono); }
+    .svg-text-accent { fill: var(--accent); font-family: var(--font-mono); }
+    .svg-text-c1 { fill: var(--c1); font-family: var(--font-mono); }
+    .svg-text-c2 { fill: var(--c2); font-family: var(--font-mono); }
+    .svg-text-c3 { fill: var(--c3); font-family: var(--font-mono); }
+    .svg-text-c4 { fill: var(--c4); font-family: var(--font-mono); }
+    .svg-text-c5 { fill: var(--c5); font-family: var(--font-mono); }
+    .svg-text-good { fill: var(--good); font-family: var(--font-mono); }
+    .svg-text-bad { fill: var(--bad); font-family: var(--font-mono); }
+    .svg-text-warn { fill: var(--warn); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- Clean Editorial Header -->
+    <header class="top">
+      <div class="kicker">MODULE 06 • LATENCY VS. THROUGHPUT</div>
+      <h1><span class="en">Latency vs. Throughput</span> — الفرق بين سرعة Task واحدة ومعدل الإنجاز</h1>
+      <p>
+        ليه جملة "System <code class="en">A</code> أسرع من System <code class="en">B</code>" ملهاش معنى هندسي دقيق من غير ما تحدد:
+        أسرع في إنهاء <strong>Task واحدة</strong> (<code>Latency</code>) ولا في إنهاء <strong>Tasks كتير في الثانية</strong> (<code>Throughput</code>)؟
+        وإزاي الـ Pipelining بيزود الـ Throughput من غير ما يقلل الـ Latency، وليه تحميل السيرفر عند <code>98%</code> بيفجّر الـ Response Time؟
+      </p>
+      <nav class="toc" aria-label="Module Sections">
+        <a href="#big-picture">1 · Big Picture</a>
+        <a href="#definitions">2 · Latency &amp; Throughput</a>
+        <a href="#iron-law">3 · Iron Law &amp; CPU Lab</a>
+        <a href="#pipelining">4 · Pipelining &amp; Overhead</a>
+        <a href="#littles-law">5 · Trade-offs &amp; Little's Law</a>
+        <a href="#engineering">6 · STA &amp; CPU vs. GPU</a>
+        <a href="#quiz">7 · Quick Check &amp; Quiz</a>
+      </nav>
+    </header>
+
+    <!-- Section 1: Big Picture -->
+    <section class="card" id="big-picture">
+      <h2>1 · Big Picture — ليه كلمة "Processor سريع" لوحدها مش كفاية؟</h2>
+      <p class="sub">Why "Faster" Is Ambiguous — Single-Task Time vs. Completion Rate</p>
+
+      <p>
+        لو مديرك أو زميلك في التيم قالك: <em>"عايزين نختار Processor أو Server أسرع"</em>، أول سؤال لازم تسأله كمهندس Computer Architecture هو:
+        <strong>"أسرع في إيه بالظبط؟"</strong>
+        لأن كلمة "سرعة" في الـ Computer Architecture بتنقسم لمقياسين أساسيين، وممكن جدًا System يكسب في الأول ويخسر بوضوح في التاني.
+      </p>
+
+      <div class="callout">
+        <div class="callout-title">Real-World Analogy — مثال مصنع السيارات</div>
+        تخيل <strong>مصنع سيارات</strong>: العربية الواحدة بتاخد <code>10 hours</code> عشان تتصنع من أول الشاسيه لحد ما تطلع جاهزة من آخر خط الإنتاج (<code>Latency = 10 hours</code>).
+        لكن بعد ما خط الإنتاج يشتغل ويبقى مليان عربيات في كل Stage، المصنع بيطلع عربية جديدة كل ساعة (<code>Throughput = 1 car/hour</code>)!
+        وقت تصنيع عربية واحدة ما قلّش، بس معدل خروج العربيات من المصنع بقى <code>10x</code> أسرع.
+      </div>
+
+      <figure class="fig">
+        <img src="../assets/images/car-assembly-line.jpg" class="ext-photo" alt="Car factory assembly line showing multiple vehicles being assembled simultaneously across sequential stations" />
+        <figcaption><span class="fig-num">Figure 1</span> Car Assembly Line Analogy — العربية الواحدة بتاخد 10 hours من أولها لآخرها (<code>Latency</code>)، لكن عشان فيه عربيات كتير شغالة بالتوازي على الخط، المصنع بيطلع عربية كل ساعة (<code>Throughput</code>).<span class="fig-src">(Photo: Wikimedia Commons)</span></figcaption>
+      </figure>
+
+      <div class="analogy-grid">
+        <div class="analogy-card latency-card">
+          <h4>1. <span class="en">Low Latency</span> = عربية سبورت</h4>
+          <p>
+            تخيل عايز تنقل راكب واحد من القاهرة للإسكندرية. عربية سبورت هتاخد المشوار في ساعة ونص (<code>Low Latency</code>).
+            بس لو عندك 500 راكب، العربية دي هتشيل راكب أو اتنين بالكتير في الرحلة، فـ Throughput النقل الكلي ضعيف جدًا.
+            <br /><strong>أمثلة حقيقية:</strong> فتح App على الموبايل، لعبة FPS، التداول اللحظي (HFT)، وتفاعل الـ UI.
+          </p>
+        </div>
+
+        <div class="analogy-card throughput-card">
+          <h4>2. <span class="en">High Throughput</span> = أسطول أتوبيسات</h4>
+          <p>
+            الأتوبيس الواحد أبطأ على الطريق وممكن ياخد 3 ساعات (<code>Higher Latency</code>).
+            لكن لو فيه 10 أتوبيسات ماشيين ورا بعض، هننقل <code>500 passengers/hour</code> (<code>High Throughput</code>)!
+            كل راكب استنى أكتر شوية، لكن <strong>الـ System Throughput الكلي</strong> أعلى بكتير.
+            <br /><strong>أمثلة حقيقية:</strong> Cloud Servers، تدريب AI Models على GPU، وتحويل الفيديوهات (Batch Encoding).
+          </p>
+        </div>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-title">Important — المفارقة الهندسية المهمة</div>
+        تحسين الـ Latency غالبًا بيحسن الـ Throughput (لو الأتوبيس مشي أسرع هينقل ركاب أكتر).
+        لكن العكس <strong>مش دايمًا صح</strong>! تقنيات كتير لرفع الـ Throughput — زي الـ Deep Pipelining، أو الـ Batching، أو تشغيل Processor بـ Clock Frequency أقل مع Cores أكتر — بتزود الـ Latency بتاعة كل Request لوحده!
+      </div>
+
+      <p class="takeaway">
+        الـ <code>Latency</code> بيقيس سرعة إنهاء Task واحدة (<b class="en-def">Single-task execution time</b>)، والـ <code>Throughput</code> بيقيس معدل إنجاز الـ Tasks مع الوقت (<b class="en-def">Tasks completed per unit time</b>).
+      </p>
+    </section>
+
+    <!-- Section 2: Fundamentals & Definitions -->
+    <section class="card" id="definitions">
+      <h2>2 · <span class="en">Latency</span> vs. <span class="en">Throughput</span> — التعريفات الأساسية وعلاقتهم بالـ Pipelining</h2>
+      <p class="sub">Core Definitions, Metrics, Speedup &amp; 5-Stage Pipeline Intuition</p>
+
+      <h3>1) <span class="en">Latency</span> — الوقت اللازم لإنهاء عملية واحدة</h3>
+      <p>
+        الـ <code>Latency</code> هو الوقت اللي بتستغرقه عملية معينة من لحظة بدايتها لحد ما تخلص. يعني:
+        <b class="en-def">How long does it take to complete one task?</b>
+      </p>
+      <p>
+        <strong>مثال بالأرقام:</strong> لو <code>Instruction</code> بدأت عند <code>0 ns</code> وخلصت عند <code>5 ns</code>، يبقى الـ <code>Latency = 5 ns</code> (الأقل دايمًا هو الأفضل).
+        في الأنظمة الحقيقية مهم نفرّق بين مقياسين للوقت:
+      </p>
+      <ul>
+        <li>
+          <strong><code>Response Time</code> / <code>Wall-Clock Time</code>:</strong>
+          الوقت الكلي اللي الـ User بيقيسه من ساعة ما يدوس <code>Enter</code> لحد ما النتيجة تظهر. ده بيشمل وقت الـ CPU + انتظار الـ RAM أو الـ SSD + انتظار الـ Network I/O + وقت الانتظار في الـ OS Scheduler.
+        </li>
+        <li>
+          <strong><code>CPU Execution Time</code>:</strong>
+          الوقت الصافي اللي الـ CPU نفسه اشتغله لتنفيذ البرنامج (سواء <code>User CPU Time</code> لكود البرنامج أو <code>System CPU Time</code> للـ OS Calls)، من غير انتظار الـ Disk أو الـ Network.
+        </li>
+        <li>
+          <strong>Units:</strong> <code>s</code>، <code>ms</code> (10⁻³ s)، <code>µs</code> (10⁻⁶ s)، <code>ns</code> (10⁻⁹ s)، أو بعدد الـ Clock Cycles.
+        </li>
+      </ul>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          Performance_X = 1 / Execution_Time_X
+        </div>
+        <div class="formula-sub good" style="margin-bottom: 8px;">
+          Speedup (X over Y) = Performance_X / Performance_Y = Execution_Time_Y / Execution_Time_X
+        </div>
+        <ul class="var-list">
+          <li><strong>Execution_Time_X</strong> [s]: Latency of system X to complete the target task.</li>
+          <li><strong>Performance_X</strong> [1/s = tasks/s]: Single-task performance metric (higher is better).</li>
+          <li><strong>Speedup</strong> [dimensionless ratio, e.g. 1.50x]: How many times faster X is than Y.</li>
+        </ul>
+      </div>
+
+      <h3 style="margin-top: 20px;">2) <span class="en">Throughput</span> — عدد العمليات اللي بتخلص في وحدة الزمن</h3>
+      <p>
+        الـ <code>Throughput</code> هو معدل إنجاز العمليات. يعني:
+        <b class="en-def">How many tasks can be completed per unit of time?</b>
+      </p>
+      <p>
+        <strong>مثال بالأرقام:</strong> لو الـ Processor خلّص <code>100 Instructions</code> في <code>1 µs</code>، يبقى الـ <code>Throughput = 100 Million Instructions/Second</code> (<code>100 MIPS</code>) — والأعلى دايمًا هو الأفضل.
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 245" role="img" aria-label="Timeline showing Latency of 1 instruction from 0 ns to 5 ns versus Throughput of 100 instructions in 1 microsecond">
+            <text x="16" y="24" font-size="13" font-weight="700" class="svg-text-primary">Latency (Single Instruction) vs. Throughput (Instruction Rate)</text>
+
+            <!-- Latency Timeline -->
+            <text x="16" y="54" font-size="11.5" font-weight="700" class="svg-text-c1">Latency Example: 1 Instruction (0 ns → 5 ns)</text>
+            <line x1="40" y1="100" x2="720" y2="100" stroke="var(--muted)" stroke-width="1.4"/>
+            <line x1="80" y1="94" x2="80" y2="106" stroke="var(--muted)" stroke-width="1.4"/>
+            <line x1="480" y1="94" x2="480" y2="106" stroke="var(--muted)" stroke-width="1.4"/>
+            <text x="80" y="120" text-anchor="middle" font-size="11" class="svg-text-muted">0 ns (Start)</text>
+            <text x="480" y="120" text-anchor="middle" font-size="11" class="svg-text-muted">5 ns (Finish)</text>
+
+            <rect x="80" y="64" width="400" height="28" rx="6" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)" stroke-width="1.8"/>
+            <text x="280" y="82" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c1">Instruction 1 Execution → Latency = 5 ns</text>
+
+            <rect x="520" y="64" width="200" height="28" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+            <text x="620" y="82" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-accent">Lower Latency = Better</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="140" x2="744" y2="140" stroke="var(--line)" stroke-dasharray="5 4"/>
+
+            <!-- Throughput Timeline -->
+            <text x="16" y="164" font-size="11.5" font-weight="700" class="svg-text-c3">Throughput Example: 100 Instructions in 1 µs (1000 ns)</text>
+            <line x1="40" y1="212" x2="720" y2="212" stroke="var(--muted)" stroke-width="1.4"/>
+            <line x1="80" y1="206" x2="80" y2="218" stroke="var(--muted)" stroke-width="1.4"/>
+            <line x1="560" y1="206" x2="560" y2="218" stroke="var(--muted)" stroke-width="1.4"/>
+            <text x="80" y="233" text-anchor="middle" font-size="11" class="svg-text-muted">0 µs</text>
+            <text x="560" y="233" text-anchor="middle" font-size="11" class="svg-text-muted">1 µs</text>
+
+            <rect x="80" y="176" width="480" height="28" rx="6" fill="var(--c3)" fill-opacity="0.14" stroke="var(--c3)" stroke-width="1.8"/>
+            <!-- Small instruction ticks inside -->
+            <line x1="128" y1="176" x2="128" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="176" y1="176" x2="176" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="224" y1="176" x2="224" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="272" y1="176" x2="272" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="320" y1="176" x2="320" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="368" y1="176" x2="368" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="416" y1="176" x2="416" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="464" y1="176" x2="464" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <line x1="512" y1="176" x2="512" y2="204" stroke="var(--c3)" stroke-opacity="0.35" stroke-width="1"/>
+            <rect x="175" y="180" width="290" height="20" rx="4" fill="var(--card)"/>
+            <text x="320" y="194" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c3">100 Instructions Completed = 100 MIPS</text>
+
+            <rect x="574" y="176" width="146" height="28" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.2"/>
+            <text x="647" y="194" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-good">Higher Rate = Better</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 2</span> Latency vs. Throughput Timeline — الـ Latency بيقيس وقت Instruction واحدة (0 ns → 5 ns)، بينما الـ Throughput بيقيس كام Instruction خلصت في 1 µs.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th><code>Latency</code></th>
+              <th><code>Throughput</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Core Question</strong></td>
+              <td><span class="en">How long does one task take?</span></td>
+              <td><span class="en">How many tasks finish per unit time?</span></td>
+            </tr>
+            <tr>
+              <td><strong>Typical Units</strong></td>
+              <td><code>ns</code>, <code>µs</code>, <code>ms</code>, <code>s</code>, Clock Cycles</td>
+              <td><code>MIPS</code>, <code>GIPS</code>, <code>TFLOPS</code>, <code>RPS</code>, <code>GB/s</code></td>
+            </tr>
+            <tr>
+              <td><strong>Optimization Goal</strong></td>
+              <td class="cell-good">Minimize (الأقل أحسن)</td>
+              <td class="cell-good">Maximize (الأعلى أحسن)</td>
+            </tr>
+            <tr>
+              <td><strong>Concrete Example</strong></td>
+              <td>1 Instruction: <code>0 ns → 5 ns</code> (<code>5 ns</code>)</td>
+              <td><code>100 Instructions</code> in <code>1 µs</code> (<code>100 MIPS</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Key Techniques</strong></td>
+              <td>Higher <code>f_clk</code>, Lower <code>CPI</code>, Cache, OoO Execution</td>
+              <td>Pipelining, Multi-Core, Batching, GPU SIMT</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Domain / Layer</th>
+              <th>Throughput Metric</th>
+              <th>Standard Unit</th>
+              <th>Practical Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CPU Core</strong></td>
+              <td><code>IPS</code> / <code>MIPS</code> / <code>GIPS</code></td>
+              <td><code>instructions / s</code></td>
+              <td>عدد الـ Instructions اللي بتتخلص في الثانية</td>
+            </tr>
+            <tr>
+              <td><strong>Scientific / GPU</strong></td>
+              <td><code>FLOPS</code> / <code>GFLOPS</code> / <code>TFLOPS</code></td>
+              <td><code>FLOPs / s</code></td>
+              <td>عدد عمليات الـ Floating-Point في الثانية</td>
+            </tr>
+            <tr>
+              <td><strong>Servers &amp; APIs</strong></td>
+              <td><code>RPS</code> / <code>QPS</code> / <code>TPS</code></td>
+              <td><code>requests / s</code></td>
+              <td>عدد الـ Requests أو الـ Queries المخلّصة في الثانية</td>
+            </tr>
+            <tr>
+              <td><strong>Memory Bus</strong></td>
+              <td><code>Memory Bandwidth</code></td>
+              <td><code>GB / s</code></td>
+              <td>كمية الـ Data المنقولة بين الـ DRAM والـ CPU في الثانية</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top: 20px;">3) العلاقة مع الـ <span class="en">Pipelining</span> (5-Stage Pipeline Example)</h3>
+      <p>
+        تخيل Processor فيه 5 Pipeline Stages (<code>IF</code>, <code>ID</code>, <code>EX</code>, <code>MEM</code>, <code>WB</code>)، وكل Stage بتاخد <code>1 ns</code>:
+      </p>
+      <ul>
+        <li>
+          <strong>بدون Pipeline (<code>Unpipelined</code>):</strong>
+          الـ Instruction التانية مش بتبدأ غير لما الأولى تخلص الـ 5 Stages.
+          يبقى الـ <code>Latency = 5 ns</code>، والـ <code>Throughput = 1 / 5 ns = 200 Million Instructions/s</code> (<code>200 MIPS</code>).
+        </li>
+        <li>
+          <strong>باستخدام Pipeline (<code>5-Stage Pipelined</code>):</strong>
+          كل <code>1 ns</code> بتدخل Instruction جديدة في <code>IF</code> وتخرج واحدة من <code>WB</code> في الحالة المستقرة.
+          يبقى الـ <code>Latency = 5 ns</code> زي ما هي، لكن الـ <code>Throughput = 1 / 1 ns = 1 Billion Instructions/s</code> (<code>1 BIPS</code> / <code>1 GIPS</code>)!
+        </li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-title">Important Note — ملاحظة حاسمة عن الـ Pipeline</div>
+        الـ Pipeline حسّن الـ <code>Throughput</code> بشكل كبير (من <code>200 MIPS</code> لـ <code>1 BIPS</code>)، لكن في المثال ده <strong>ما قللش الـ <code>Latency</code> بتاعة Instruction واحدة</strong> (فضلت <code>5 ns</code>).
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Quick Intuition Check — Processor A vs. Processor B</div>
+        عندك <code>Processor A</code> (بياخد <code>2 ns</code> للـ Instruction الواحدة، وبيخلص الـ Workload Window في <code>10 ns</code>) مقابل <code>Processor B</code> (بياخد <code>1 ns</code> للـ Instruction الواحدة، وبرضه بيخلص نفس الـ Window في <code>10 ns</code>).
+        مين أحسن في الـ Latency ومين أحسن في الـ Throughput؟
+        <br /><strong>الإجابة:</strong> <code>Processor B</code> أسرع <code>2x</code> في الـ <code>Latency</code> (<code>1 ns</code> مقابل <code>2 ns</code>)، لكن الاتنين متساويين تمامًا في الـ <code>Throughput</code> على الـ <code>10 ns</code> window!
+      </div>
+
+      <div class="callout pitfall" style="margin-bottom: 0;">
+        <div class="callout-title">Classic Pitfall — افتراض إن Throughput = 1 / Latency دايمًا!</div>
+        المعادلة <code>Throughput = 1 / Latency</code> صح <strong>فقط</strong> لو شغال <code>Serial, Unpipelined, 1 Core</code>.
+        أول ما تدخل Pipelining أو Multi-Core أو Memory Interleaving، الـ Throughput بيتضاعف أضعاف مقلوب الـ Latency.
+      </div>
+
+      <p class="takeaway">
+        الـ <code>Latency</code> (<b class="en-def">How long does one task take?</b>) والـ <code>Throughput</code> (<b class="en-def">How many tasks complete per unit time?</b>) مقياسين مستقلين؛ الـ Pipelining بيرفع الـ <code>Throughput</code> من غير ما يقلل الـ single-instruction <code>Latency</code>.
+      </p>
+    </section>
+
+    <!-- Section 3: Core CPU Equations & Lab 1 -->
+    <section class="card" id="iron-law">
+      <h2>3 · <span class="en">Iron Law</span> &amp; <span class="en">Multi-Core Lab</span> — معادلات الـ CPU ومختبر المقارنة</h2>
+      <p class="sub">The Iron Law of Processor Performance, 5-Stage Space-Time &amp; Multi-Core Throughput Lab</p>
+
+      <p>
+        الرابط الرياضي المباشر بين وقت تنفيذ برنامج واحد (<code>Latency</code>) ومعدل تنفيذ الـ Instructions (<code>Throughput</code>) بيظهر في
+        <strong><code>Iron Law of Processor Performance</code></strong>:
+      </p>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          CPU Execution Time (Latency) = IC × CPI × T_clk = (IC × CPI) / f_clk
+        </div>
+        <div class="formula-sub accent">
+          Single-Core Instruction Throughput (IPS) = IC / Execution_Time = f_clk / CPI = IPC × f_clk
+        </div>
+        <div class="formula-sub good" style="margin-bottom: 8px;">
+          Multi-Core Aggregate Throughput = N_cores × (1 / Execution_Time) = (N_cores × f_clk) / (IC × CPI)
+        </div>
+        <ul class="var-list">
+          <li><strong>CPU Execution Time</strong> [s]: Single-program CPU latency on 1 core.</li>
+          <li><strong>IC</strong> [instructions]: Dynamic Instruction Count executed by the program.</li>
+          <li><strong>CPI</strong> [cycles / instruction]: Average Clock Cycles Per Instruction (<strong>IPC = 1 / CPI</strong> [instructions / cycle]).</li>
+          <li><strong>T_clk</strong> [s / cycle]: Clock Period = 1 / f_clk (commonly in nanoseconds, 1 ns = 10⁻⁹ s).</li>
+          <li><strong>f_clk</strong> [Hz = cycles / s]: Clock Frequency (1 GHz = 10⁹ Hz).</li>
+          <li><strong>IPS</strong> [instructions / s]: Instruction Throughput (1 GIPS = 10⁹ instructions / s).</li>
+          <li><strong>N_cores</strong> [cores]: Number of independent cores executing tasks in parallel.</li>
+        </ul>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 315" role="img" aria-label="Space-time diagram comparing unpipelined 200 MIPS versus 5-stage pipelined 1 BIPS with 1 ns per stage">
+            <text x="16" y="24" font-size="13" font-weight="700" class="svg-text-primary">Space-Time Diagram: Unpipelined (200 MIPS) vs. 5-Stage Pipelined (1 BIPS)</text>
+
+            <!-- Time Axis Labels -->
+            <text x="80" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">0 ns</text>
+            <text x="145" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">1</text>
+            <text x="210" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">2</text>
+            <text x="275" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">3</text>
+            <text x="340" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">4</text>
+            <text x="405" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">5 ns</text>
+            <text x="470" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">6</text>
+            <text x="535" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">7</text>
+            <text x="600" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">8</text>
+            <text x="665" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">9</text>
+            <text x="730" y="48" text-anchor="middle" font-size="10.5" class="svg-text-muted">10 ns</text>
+
+            <!-- Gridlines -->
+            <line x1="80" y1="54" x2="80" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="145" y1="54" x2="145" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="210" y1="54" x2="210" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="275" y1="54" x2="275" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="340" y1="54" x2="340" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="405" y1="54" x2="405" y2="280" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <line x1="470" y1="54" x2="470" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="535" y1="54" x2="535" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="600" y1="54" x2="600" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="665" y1="54" x2="665" y2="280" stroke="var(--line)" stroke-width="1"/>
+            <line x1="730" y1="54" x2="730" y2="280" stroke="var(--line)" stroke-width="1"/>
+
+            <!-- Unpipelined Row -->
+            <text x="72" y="72" text-anchor="end" font-size="11" font-weight="700" class="svg-text-bad">Unpipelined</text>
+            <text x="72" y="86" text-anchor="end" font-size="10" class="svg-text-muted">T_clk = 5 ns</text>
+
+            <rect x="81" y="58" width="323" height="32" rx="5" fill="var(--c1)" fill-opacity="0.14" stroke="var(--c1)" stroke-width="1.5"/>
+            <text x="242" y="78" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c1">Instr 1: IF + ID + EX + MEM + WB (5 ns)</text>
+
+            <rect x="406" y="58" width="323" height="32" rx="5" fill="var(--c2)" fill-opacity="0.14" stroke="var(--c2)" stroke-width="1.5"/>
+            <text x="567" y="78" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-c2">Instr 2: IF + ID + EX + MEM + WB (5 ns)</text>
+
+            <text x="405" y="106" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-bad">In 10 ns → only 2 Instructions finish (TP = 200 MIPS)</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="118" x2="744" y2="118" stroke="var(--line)" stroke-dasharray="5 4"/>
+
+            <!-- Pipelined Label -->
+            <text x="16" y="135" font-size="11.5" font-weight="700" class="svg-text-good">5-Stage Pipelined (1 ns / stage → T_clk = 1 ns, TP = 1 BIPS)</text>
+
+            <!-- I1 -->
+            <text x="72" y="160" text-anchor="end" font-size="11" font-weight="700" class="svg-text-primary">Instr 1</text>
+            <rect x="81" y="144" width="63" height="22" rx="3" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/><text x="112" y="159" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c1">IF</text>
+            <rect x="146" y="144" width="63" height="22" rx="3" fill="var(--c2)" fill-opacity="0.16" stroke="var(--c2)"/><text x="177" y="159" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c2">ID</text>
+            <rect x="211" y="144" width="63" height="22" rx="3" fill="var(--c3)" fill-opacity="0.16" stroke="var(--c3)"/><text x="242" y="159" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c3">EX</text>
+            <rect x="276" y="144" width="63" height="22" rx="3" fill="var(--c4)" fill-opacity="0.16" stroke="var(--c4)"/><text x="307" y="159" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">MEM</text>
+            <rect x="341" y="144" width="63" height="22" rx="3" fill="var(--c5)" fill-opacity="0.16" stroke="var(--c5)"/><text x="372" y="159" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">WB</text>
+            <text x="412" y="159" font-size="10" font-weight="700" class="svg-text-accent">← Latency still 5 ns</text>
+
+            <!-- I2 -->
+            <text x="72" y="186" text-anchor="end" font-size="11" font-weight="700" class="svg-text-primary">Instr 2</text>
+            <rect x="146" y="170" width="63" height="22" rx="3" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/><text x="177" y="185" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c1">IF</text>
+            <rect x="211" y="170" width="63" height="22" rx="3" fill="var(--c2)" fill-opacity="0.16" stroke="var(--c2)"/><text x="242" y="185" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c2">ID</text>
+            <rect x="276" y="170" width="63" height="22" rx="3" fill="var(--c3)" fill-opacity="0.16" stroke="var(--c3)"/><text x="307" y="185" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c3">EX</text>
+            <rect x="341" y="170" width="63" height="22" rx="3" fill="var(--c4)" fill-opacity="0.16" stroke="var(--c4)"/><text x="372" y="185" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">MEM</text>
+            <rect x="406" y="170" width="63" height="22" rx="3" fill="var(--c5)" fill-opacity="0.16" stroke="var(--c5)"/><text x="437" y="185" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">WB</text>
+            <text x="476" y="185" font-size="10" font-weight="700" class="svg-text-good">+1 ns → done!</text>
+
+            <!-- I3 -->
+            <text x="72" y="212" text-anchor="end" font-size="11" font-weight="700" class="svg-text-primary">Instr 3</text>
+            <rect x="211" y="196" width="63" height="22" rx="3" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/><text x="242" y="211" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c1">IF</text>
+            <rect x="276" y="196" width="63" height="22" rx="3" fill="var(--c2)" fill-opacity="0.16" stroke="var(--c2)"/><text x="307" y="211" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c2">ID</text>
+            <rect x="341" y="196" width="63" height="22" rx="3" fill="var(--c3)" fill-opacity="0.16" stroke="var(--c3)"/><text x="372" y="211" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c3">EX</text>
+            <rect x="406" y="196" width="63" height="22" rx="3" fill="var(--c4)" fill-opacity="0.16" stroke="var(--c4)"/><text x="437" y="211" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">MEM</text>
+            <rect x="471" y="196" width="63" height="22" rx="3" fill="var(--c5)" fill-opacity="0.16" stroke="var(--c5)"/><text x="502" y="211" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">WB</text>
+
+            <!-- I4 -->
+            <text x="72" y="238" text-anchor="end" font-size="11" font-weight="700" class="svg-text-primary">Instr 4</text>
+            <rect x="276" y="222" width="63" height="22" rx="3" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/><text x="307" y="237" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c1">IF</text>
+            <rect x="341" y="222" width="63" height="22" rx="3" fill="var(--c2)" fill-opacity="0.16" stroke="var(--c2)"/><text x="372" y="237" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c2">ID</text>
+            <rect x="406" y="222" width="63" height="22" rx="3" fill="var(--c3)" fill-opacity="0.16" stroke="var(--c3)"/><text x="437" y="237" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c3">EX</text>
+            <rect x="471" y="222" width="63" height="22" rx="3" fill="var(--c4)" fill-opacity="0.16" stroke="var(--c4)"/><text x="502" y="237" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">MEM</text>
+            <rect x="536" y="222" width="63" height="22" rx="3" fill="var(--c5)" fill-opacity="0.16" stroke="var(--c5)"/><text x="567" y="237" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">WB</text>
+
+            <!-- I5 -->
+            <text x="72" y="264" text-anchor="end" font-size="11" font-weight="700" class="svg-text-primary">Instr 5</text>
+            <rect x="341" y="248" width="63" height="22" rx="3" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/><text x="372" y="263" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c1">IF</text>
+            <rect x="406" y="248" width="63" height="22" rx="3" fill="var(--c2)" fill-opacity="0.16" stroke="var(--c2)"/><text x="437" y="263" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c2">ID</text>
+            <rect x="471" y="248" width="63" height="22" rx="3" fill="var(--c3)" fill-opacity="0.16" stroke="var(--c3)"/><text x="502" y="263" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c3">EX</text>
+            <rect x="536" y="248" width="63" height="22" rx="3" fill="var(--c4)" fill-opacity="0.16" stroke="var(--c4)"/><text x="567" y="263" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">MEM</text>
+            <rect x="601" y="248" width="63" height="22" rx="3" fill="var(--c5)" fill-opacity="0.16" stroke="var(--c5)"/><text x="632" y="263" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">WB</text>
+
+            <text x="405" y="302" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-good">Steady-state: 1 Instruction retires every 1 ns → Throughput = 1 BIPS (5x speedup!)</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3</span> Unpipelined vs. 5-Stage Pipelined Space-Time Diagram — كل Stage بتاخد 1 ns؛ الـ Latency فضلت 5 ns لكن الـ Throughput نط من 200 MIPS لـ 1 BIPS.</figcaption>
+      </figure>
+
+      <h3><span class="en">Inter-dependencies</span> — التشابك الخفي بين عناصر الـ Iron Law</h3>
+      <p>
+        الـ 3 متغيرات (<code>IC</code>, <code>CPI</code>, <code>f_clk</code>) مش معزولين عن بعض؛ أي تعديل في واحد ممكن يشد التاني في الاتجاه العكسي:
+      </p>
+      <ul>
+        <li>
+          <strong><code>IC</code> (Instruction Count):</strong> بيتحكم فيه الـ Algorithm، والـ Compiler (مثلاً <code>-O3</code> vs <code>-O0</code>)، ونوع الـ ISA. تقليل <code>IC</code> بـ Complex Instructions (<code>CISC</code>) ممكن يرفع الـ <code>CPI</code>.
+        </li>
+        <li>
+          <strong><code>CPI</code> (Clock Cycles Per Instruction):</strong> بيتأثر بـ Pipeline Hazards، ودقة الـ Branch Predictor، و Cache Miss Rate.
+          لاحظ الخدعة دي: لو رفعت الـ Clock Frequency (<code>f_clk</code>) بس الـ DRAM بطيئة زي ما هي (مثلاً <code>60 ns</code>)، الـ Cache Miss الواحد هيكلفك Clock Cycles أكتر بكتير! يعني رفع <code>f_clk</code> ممكن يرفع الـ <code>CPI</code> الفعلي.
+        </li>
+        <li>
+          <strong><code>f_clk = 1 / T_clk</code> (Clock Frequency):</strong> بيتحدد بأطول Critical Path Delay بين اتنين Flip-Flops في الـ STA، وبحدود الـ Power والـ Thermal (Power Wall).
+        </li>
+      </ul>
+
+      <!-- Interactive Lab 1 -->
+      <div class="lab-panel" id="lab-1">
+        <div class="lab-header">
+          <h3>Lab 1: مقارنة <span class="en">Latency</span> vs. <span class="en">Throughput</span> بين تصميمين</h3>
+          <span class="lab-badge">INTERACTIVE LAB 1 • IRON LAW &amp; CORES</span>
+        </div>
+
+        <p style="margin-top: 0; color: var(--ink-2);">
+          عندنا Program حجمه <code>IC</code> Billion Instructions. قارن بين Architecture مركزة على سرعة الـ Single-Task (<code>Design A</code>) و Architecture مركزة على الـ Parallelism (<code>Design B</code>) في زمن الـ Program الواحد (<code>Latency</code>) وفي الـ <code>Aggregate Throughput</code>.
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="applyDesignPreset('default')">Default: 4GHz 1-Core vs 2GHz 8-Core</button>
+          <button type="button" class="btn" onclick="applyDesignPreset('clockTrap')">Clock Boost Trap</button>
+          <button type="button" class="btn" onclick="applyDesignPreset('cacheOpt')">Cache Optimization Effect</button>
+        </div>
+
+        <!-- Shared Workload Slider -->
+        <div class="slider-control" style="margin-bottom: 14px;">
+          <div class="slider-label-row">
+            <span>حجم الـ Workload المشترك (<code>IC</code> — Instructions لكل Task)</span>
+            <span class="slider-value" id="val-l1-ic">12 B instructions</span>
+          </div>
+          <input type="range" id="l1-ic" min="1" max="50" step="1" value="12" />
+        </div>
+
+        <div class="cpu-compare-grid">
+          <!-- Design A -->
+          <div class="cpu-box design-a">
+            <div class="cpu-box-header">
+              <h4><span class="en">Design A</span></h4>
+              <span class="en-badge badge-design-a">Latency Focus</span>
+            </div>
+            <div class="cpu-sliders">
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Clock Frequency (<code>f_clk</code>)</span>
+                  <span class="slider-value" id="val-fa">4.0 GHz</span>
+                </div>
+                <input type="range" id="l1-fa" min="0.8" max="6.0" step="0.1" value="4.0" />
+              </div>
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Average <code>CPI</code></span>
+                  <span class="slider-value" id="val-cpia">1.0</span>
+                </div>
+                <input type="range" id="l1-cpia" min="0.5" max="4.0" step="0.1" value="1.0" />
+              </div>
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Core Count (<code>Cores</code>)</span>
+                  <span class="slider-value" id="val-ca">1 Core</span>
+                </div>
+                <input type="range" id="l1-ca" min="1" max="16" step="1" value="1" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Design B -->
+          <div class="cpu-box design-b">
+            <div class="cpu-box-header">
+              <h4><span class="en">Design B</span></h4>
+              <span class="en-badge badge-design-b">Throughput Focus</span>
+            </div>
+            <div class="cpu-sliders">
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Clock Frequency (<code>f_clk</code>)</span>
+                  <span class="slider-value" id="val-fb">2.0 GHz</span>
+                </div>
+                <input type="range" id="l1-fb" min="0.8" max="6.0" step="0.1" value="2.0" />
+              </div>
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Average <code>CPI</code></span>
+                  <span class="slider-value" id="val-cpib">1.2</span>
+                </div>
+                <input type="range" id="l1-cpib" min="0.5" max="4.0" step="0.1" value="1.2" />
+              </div>
+              <div class="slider-control">
+                <div class="slider-label-row">
+                  <span>Core Count (<code>Cores</code>)</span>
+                  <span class="slider-value" id="val-cb">8 Cores</span>
+                </div>
+                <input type="range" id="l1-cb" min="1" max="16" step="1" value="8" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dual Winner Banners -->
+        <div class="winner-grid">
+          <div class="winner-banner">
+            <div class="winner-label">LATENCY RACE (وقت إنهاء 1 Program — الأقل يكسب)</div>
+            <div class="winner-title" id="l1-lat-winner">Design A أسرع في الـ Single-Task Latency!</div>
+            <div class="speedup-pill" id="l1-lat-pill">Latency Speedup = 2.40x</div>
+          </div>
+          <div class="winner-banner tp-banner">
+            <div class="winner-label">THROUGHPUT RACE (إجمالي كل الـ Cores — الأعلى يكسب)</div>
+            <div class="winner-title" id="l1-tp-winner">Design B بيكسب في الـ Aggregate Throughput!</div>
+            <div class="speedup-pill" id="l1-tp-pill">Throughput Ratio = 3.33x</div>
+          </div>
+        </div>
+
+        <!-- Live Metrics -->
+        <div class="metrics-grid pair">
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Single-Task Latency (A)</span></div>
+            <div class="metric-val c1" id="res-l1-lata">3.00 s</div>
+            <div class="metric-sub en" id="res-l1-tclka">T_clk = 0.250 ns | IPC = 1.00</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Single-Task Latency (B)</span></div>
+            <div class="metric-val c3" id="res-l1-latb">7.20 s</div>
+            <div class="metric-sub en" id="res-l1-tclkb">T_clk = 0.500 ns | IPC = 0.83</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Single-Core Throughput (A)</span></div>
+            <div class="metric-val c1" id="res-l1-gipsa">4.00 GIPS</div>
+            <div class="metric-sub en" id="res-l1-scpa">0.333 programs/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Single-Core Throughput (B)</span></div>
+            <div class="metric-val c3" id="res-l1-gipsb">1.67 GIPS</div>
+            <div class="metric-sub en" id="res-l1-scpb">0.139 programs/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Aggregate Throughput (A)</span></div>
+            <div class="metric-val c1" id="res-l1-agga">0.33 prog/s</div>
+            <div class="metric-sub en" id="res-l1-agg-gipsa">4.00 GIPS total</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Aggregate Throughput (B)</span></div>
+            <div class="metric-val c3" id="res-l1-aggb">1.11 prog/s</div>
+            <div class="metric-sub en" id="res-l1-agg-gipsb">13.33 GIPS total</div>
+          </div>
+        </div>
+
+        <!-- Visual Comparison Bars -->
+        <div class="bar-compare-wrap">
+          <div class="bar-section-title">
+            1. مقارنة الـ <span class="en">Single-Program Latency</span> (الـ Bar الأقصر هو الأفضل):
+          </div>
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en lbl-design-a">Design A (Latency)</span>
+              <span class="en" id="l1-bar-lat-lbl-a">3.00 s</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill-a" id="l1-bar-lat-a" style="width: 41.7%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en lbl-design-b">Design B (Latency)</span>
+              <span class="en" id="l1-bar-lat-lbl-b">7.20 s</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill-b" id="l1-bar-lat-b" style="width: 100%;"></div></div>
+          </div>
+
+          <div class="bar-section-title" style="margin-top: 16px;">
+            2. مقارنة الـ <span class="en">Aggregate Throughput</span> (الـ Bar الأطول هو الأفضل):
+          </div>
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en lbl-design-a">Design A (Aggregate)</span>
+              <span class="en" id="l1-bar-tp-lbl-a">0.333 prog/s</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill-a" id="l1-bar-tp-a" style="width: 30%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span class="en lbl-design-b">Design B (Aggregate)</span>
+              <span class="en" id="l1-bar-tp-lbl-b">1.111 prog/s</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill-b" id="l1-bar-tp-b" style="width: 100%;"></div></div>
+          </div>
+        </div>
+
+        <div class="callout tip" id="l1-verdict" style="margin-bottom: 0;"></div>
+      </div>
+
+      <p class="takeaway">
+        الـ Iron Law بيربط الـ <code>Latency = (IC × CPI) / f_clk</code> بالـ <code>Throughput = N_cores × f_clk / (IC × CPI)</code>؛ Single-Core أسرع بيكسب في الـ <code>Latency</code>، وعدد Cores أكبر بيكسب في الـ <code>Aggregate Throughput</code>.
+      </p>
+    </section>
+
+    <!-- Section 4: Pipelining & Parallelism -->
+    <section class="card" id="pipelining">
+      <h2>4 · <span class="en">Pipelining &amp; Register Overhead</span> — إزاي الـ Pipelining بيفصل الـ Latency عن الـ Throughput؟</h2>
+      <p class="sub">Decoupling Latency &amp; Throughput via Pipelining &amp; Flip-Flop Overhead</p>
+
+      <p>
+        تخيل إن عندك Combinational Logic بتاخد إجمالي Propagation Delay بيساوي <code>T_comb = 8 ns</code> عشان تنفذ Task واحدة.
+        تعالى نتتبع خطوة بخطوة إزاي تقسيمها لـ Stages (Pipelining) بيغير الحسابات:
+      </p>
+
+      <ol>
+        <li>
+          <strong>بدون Pipeline (<code>Unpipelined</code>):</strong>
+          كل الـ Logic في Stage واحدة (<code>N = 1</code>). الـ Clock لازم تستنى الدايرة كلها تخلص: <code>T_clk = T_comb = 8 ns</code>.
+          <ul>
+            <li><code>Latency</code> = <code>8 ns</code>.</li>
+            <li><code>Throughput</code> = Task كل <code>8 ns</code> (<code>125 MTasks/s</code>).</li>
+          </ul>
+        </li>
+        <li>
+          <strong>Pipeline مثالي (<code>Ideal Pipelined</code> — بدون أي Register Overhead):</strong>
+          لو قسمنا الدايرة بالتساوي لـ <code>N = 4</code> Stages (<code>8 / 4 = 2 ns</code> لكل Stage)، الـ Clock Period الجديدة بقت <code>T_clk = 2 ns</code>!
+          <ul>
+            <li><code>Latency</code> = <code>4 × 2 ns = 8 ns</code> (<strong>ماتحسنتش خالص!</strong>).</li>
+            <li><code>Steady-State Throughput</code> = Task بتخرج كل <code>2 ns</code> يعني <strong><code>4x</code></strong>!</li>
+          </ul>
+        </li>
+        <li>
+          <strong>Pipeline واقعي (<code>Realistic Pipelined</code> — بوجود <code>Register Overhead</code>):</strong>
+          في الـ Silicon الحقيقي، عشان تفصل الـ Stages محتاج <code>Pipeline Registers (Flip-Flops)</code>.
+          كل Stage بتدفع ضريبة Delay اسمها <code>t_overhead = t_clk-to-Q + t_setup</code> (وقت خروج الـ Signal من الـ FF + وقت استقرارها قبل الـ Clock Edge الجاية) مع الـ Clock Skew والـ Stage Imbalance.
+        </li>
+      </ol>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 220" role="img" aria-label="Unpipelined combinational block vs N-stage pipelined datapath with Flip-Flop register overhead">
+            <text x="16" y="24" font-size="13" font-weight="700" class="svg-text-primary">Hardware Pipelining &amp; Flip-Flop Register Overhead (T_comb = 8 ns, N = 4)</text>
+
+            <!-- Unpipelined Hardware -->
+            <text x="16" y="54" font-size="11.5" font-weight="700" class="svg-text-c1">Unpipelined (N = 1): T_clk = 8.0 ns, Latency = 8.0 ns</text>
+            <rect x="30" y="64" width="38" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="49" y="86" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-warn">FF</text>
+
+            <line x1="68" y1="82" x2="94" y2="82" stroke="var(--ink)" stroke-width="1.5"/>
+            <rect x="94" y="64" width="560" height="36" rx="6" fill="var(--c1)" fill-opacity="0.14" stroke="var(--c1)" stroke-width="1.5"/>
+            <text x="374" y="86" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c1">Combinational Logic Block (T_comb = 8.0 ns)</text>
+
+            <line x1="654" y1="82" x2="680" y2="82" stroke="var(--ink)" stroke-width="1.5"/>
+            <rect x="680" y="64" width="38" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="699" y="86" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-warn">FF</text>
+
+            <!-- Pipelined Hardware -->
+            <text x="16" y="130" font-size="11.5" font-weight="700" class="svg-text-good">Pipelined (N = 4): T_clk,pipe = (T_comb / N) + t_overhead = 2.0 + 0.25 = 2.25 ns</text>
+            <rect x="30" y="142" width="34" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="47" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">FF</text>
+
+            <rect x="74" y="142" width="112" height="36" rx="5" fill="var(--c1)" fill-opacity="0.14" stroke="var(--c1)" stroke-width="1.4"/>
+            <text x="130" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">Stage 1 (2 ns)</text>
+
+            <rect x="196" y="142" width="34" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="213" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">FF</text>
+
+            <rect x="240" y="142" width="112" height="36" rx="5" fill="var(--c2)" fill-opacity="0.14" stroke="var(--c2)" stroke-width="1.4"/>
+            <text x="296" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c2">Stage 2 (2 ns)</text>
+
+            <rect x="362" y="142" width="34" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="379" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">FF</text>
+
+            <rect x="406" y="142" width="112" height="36" rx="5" fill="var(--c3)" fill-opacity="0.14" stroke="var(--c3)" stroke-width="1.4"/>
+            <text x="462" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c3">Stage 3 (2 ns)</text>
+
+            <rect x="528" y="142" width="34" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="545" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">FF</text>
+
+            <rect x="572" y="142" width="100" height="36" rx="5" fill="var(--c4)" fill-opacity="0.14" stroke="var(--c4)" stroke-width="1.4"/>
+            <text x="622" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c4">Stage 4 (2 ns)</text>
+
+            <rect x="682" y="142" width="36" height="36" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="700" y="164" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-warn">FF</text>
+
+            <text x="374" y="204" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-bad">Each FF adds t_overhead → Latency_pipe = 4 × 2.25 = 9.00 ns (+12.5% slower single task!)</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 4</span> Pipelining &amp; Register Overhead — تقسيم الـ Logic لـ N Stages بيصغر T_clk بس كل FF بيضيف t_overhead بيزوّد الـ Single-Task Latency.</figcaption>
+      </figure>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          T_clk,pipe = (T_comb / N) + t_overhead
+        </div>
+        <div class="formula-sub bad">
+          Latency_pipe = N × T_clk,pipe = T_comb + (N × t_overhead)   [Worse than Unpipelined!]
+        </div>
+        <div class="formula-sub good" style="margin-bottom: 8px;">
+          Throughput_pipe = 1 / T_clk,pipe = 1 / ((T_comb / N) + t_overhead)
+        </div>
+        <ul class="var-list">
+          <li><strong>T_comb</strong> [ns]: Total combinational logic propagation delay across the unpipelined path.</li>
+          <li><strong>N</strong> [stages]: Number of balanced pipeline stages (1 = unpipelined).</li>
+          <li><strong>t_overhead</strong> [ns]: Flip-Flop timing overhead per stage (t_clk-to-Q + t_setup + clock skew).</li>
+          <li><strong>Latency Penalty (%)</strong> [%]: ((Latency_pipe - T_comb) / T_comb) × 100 = (N × t_overhead / T_comb) × 100.</li>
+          <li><strong>Throughput Speedup</strong> [ratio]: T_comb / T_clk,pipe (as N → ∞, T_clk,pipe → t_overhead).</li>
+        </ul>
+      </div>
+
+      <!-- Interactive Lab 2 -->
+      <div class="lab-panel" id="lab-2">
+        <div class="lab-header">
+          <h3>Lab 2: محاكي الـ <span class="en">Pipeline</span> الزمني (<span class="en">Live SVG Timeline</span>)</h3>
+          <span class="lab-badge">INTERACTIVE LAB 2 • PIPELINE OVERHEAD</span>
+        </div>
+
+        <p style="margin-top: 0; color: var(--ink-2);">
+          حرّك الـ Sliders عشان تشوف مقارنة حية بين تنفيذ <strong>4 Tasks متتالية</strong> بدون Pipeline (<code>Unpipelined</code>) ومع الـ Pipeline (<code>N Stages</code>)، ولاحظ إزاي الـ <code>t_overhead</code> بيطوّل الـ <code>Single-Task Latency</code> وفي نفس الوقت الـ Pipeline بيكسب في إنهاء الـ 4 Tasks!
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="applyPipePreset(8, 4, 0.25)">Realistic: 4 Stages (8ns, 0.25ns)</button>
+          <button type="button" class="btn" onclick="applyPipePreset(8, 4, 0)">Ideal: Zero Overhead (0ns)</button>
+          <button type="button" class="btn" onclick="applyPipePreset(4, 8, 0.4)">Over-Pipelining Trap: 8 Stages (4ns, 0.4ns)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Combinational Delay (<code>T_comb</code>)</span>
+              <span class="slider-value" id="val-p-tcomb">8.0 ns</span>
+            </div>
+            <input type="range" id="p-tcomb" min="2.0" max="20.0" step="0.5" value="8.0" />
+          </div>
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Pipeline Stages (<code>N</code>)</span>
+              <span class="slider-value" id="val-p-n">4 stages</span>
+            </div>
+            <input type="range" id="p-n" min="1" max="8" step="1" value="4" />
+          </div>
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Register Overhead (<code>t_overhead</code>)</span>
+              <span class="slider-value" id="val-p-ov">0.25 ns</span>
+            </div>
+            <input type="range" id="p-ov" min="0.00" max="1.00" step="0.05" value="0.25" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Clock Period (T_clk,pipe)</span></div>
+            <div class="metric-val" id="res-p-tclk">2.25 ns</div>
+            <div class="metric-sub en" id="res-p-fmax">f_max = 444 MHz</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Single-Task Latency</span></div>
+            <div class="metric-val warn" id="res-p-lat">9.00 ns</div>
+            <div class="metric-sub en" id="res-p-lat-vs">Unpipelined = 8.00 ns</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Latency Penalty</span></div>
+            <div class="metric-val bad" id="res-p-pen">+12.5%</div>
+            <div class="metric-sub en" id="res-p-pen-ns">+1.00 ns from FFs</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Steady-State Throughput</span></div>
+            <div class="metric-val good" id="res-p-tp">444.4 M/s</div>
+            <div class="metric-sub en" id="res-p-tpspd">Speedup = 3.56x</div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg id="pipeline-svg" viewBox="0 0 820 402" width="100%" style="max-width: 820px; height: auto;">
+            <!-- Drawn dynamically by JS -->
+          </svg>
+        </div>
+
+        <div class="callout tip" id="pipe-verdict" style="margin-bottom: 0;"></div>
+      </div>
+
+      <p class="takeaway">
+        في الـ Silicon الحقيقي، الـ Pipelining بيرفع الـ <code>Throughput</code> لحد سقف <code>t_overhead</code>، بس بيزوّد الـ <code>Single-Task Latency</code> بمقدار <code>N × t_overhead</code>.
+      </p>
+    </section>
+
+    <!-- Section 5: Variations, PPA Trade-offs & Little's Law -->
+    <section class="card" id="littles-law">
+      <h2>5 · <span class="en">PPA Trade-offs &amp; Little's Law</span> — المقايضات ومنحنى التشبع</h2>
+      <p class="sub">Design Trade-offs (Power, Performance, Area), Queuing Saturation Cliff &amp; Tail Latency</p>
+
+      <h3>1) جدول مقايضات التصميم (<span class="en">Design Choices vs. PPA &amp; Latency/Throughput</span>)</h3>
+      <p>
+        كل قرار Architecture لتسريع الـ System ليه تكلفة في مثلث الـ <code>PPA</code> (<code>Power, Performance, Area</code>). الجدول ده بيلخص أشهر 5 قرارات هندسية:
+      </p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Technique</th>
+              <th>Latency</th>
+              <th>Throughput</th>
+              <th>Power</th>
+              <th>Area</th>
+              <th>Engineering Bottleneck</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Increase <code>f_clk</code></strong></td>
+              <td class="cell-good">Decreases (أسرع)</td>
+              <td class="cell-good">Increases linearly</td>
+              <td class="cell-bad">Explodes<br><code>∝ V_DD² · f</code></td>
+              <td>Nearly constant (bigger cooling)</td>
+              <td>بتصطدم بالـ <code>Power Wall</code> وزيادة <code>CPI</code> لو الـ DRAM بطيئة</td>
+            </tr>
+            <tr>
+              <td><strong>2. Deeper <code>Pipeline</code></strong></td>
+              <td class="cell-bad">Increases (<code>t_overhead</code> + Stalls)</td>
+              <td class="cell-good">Increases up to <code>t_overhead</code> limit</td>
+              <td class="cell-warn">Increases (extra FFs + <code>Clock Tree</code>)</td>
+              <td class="cell-warn">Increases (<code>Pipeline Registers</code>)</td>
+              <td>زيادة تكلفة الـ <code>Branch Misprediction</code> (مثال: Intel NetBurst)</td>
+            </tr>
+            <tr>
+              <td><strong>3. More <code>Cores</code></strong></td>
+              <td>Constant per Thread</td>
+              <td class="cell-good">Increases (bounded by <code>Amdahl's Law</code>)</td>
+              <td class="cell-warn">Scales by <code>N × P_core</code></td>
+              <td class="cell-bad">Increases heavily (<code>mm²</code>)</td>
+              <td>التنافس على <code>Shared L3 / RAM Bandwidth</code> والـ Serial Fraction</td>
+            </tr>
+            <tr>
+              <td><strong>4. Larger <code>Cache</code></strong></td>
+              <td class="cell-good">Decreases (lower <code>AMAT</code> &amp; Misses)</td>
+              <td class="cell-good">Increases (lower <code>CPI</code>)</td>
+              <td class="cell-warn">Increases (SRAM <code>Static Leakage</code>)</td>
+              <td class="cell-bad">Increases heavily (~40-50% of Die)</td>
+              <td>لو الـ Cache كبر زيادة عن اللزوم، الـ <code>Hit Time</code> نفسه بيزيد!</td>
+            </tr>
+            <tr>
+              <td><strong>5. <code>Batching</code> Requests</strong></td>
+              <td class="cell-bad">Increases (أول Request بيستنى الباقي)</td>
+              <td class="cell-good">Increases sharply (<code>SIMD / DMA</code>)</td>
+              <td class="cell-good">Better efficiency (lower <code>Energy/Task</code>)</td>
+              <td>Constant (needs larger <code>Buffer</code>)</td>
+              <td>ممتاز في <code>ML Inference</code> و <code>DMA</code> لكن سيء للـ <code>Real-time</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top: 22px;">2) <span class="en">Little's Law</span> &amp; <span class="en">Tail Latency</span> — ليه تحميل 98% بيدمّر النظام؟</h3>
+      <p>
+        ليه أي مهندس Systems أو Memory Controller بيتجنب تشغيل الـ System عند <code>95% - 99% Utilization</code> رغم إن الـ Throughput بيكون عالي؟
+        الإجابة في <strong><code>Little's Law</code></strong> ونظرية الـ Queuing:
+      </p>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          L = λ × W   (Little's Law)
+        </div>
+        <div class="formula-sub warn">
+          ρ = λ / μ = λ × T_service   |   W(ρ) = T_service / (1 - ρ)   [M/M/1 Queue Model]
+        </div>
+        <div class="formula-sub bad" style="margin-bottom: 8px;">
+          Tail Latency (p99) ≈ ln(100) × W(ρ) ≈ 4.61 × W(ρ)   [As ρ → 1, Latency → ∞]
+        </div>
+        <ul class="var-list">
+          <li><strong>L</strong> [tasks / requests]: Average number of items currently inside the system (queued + in service).</li>
+          <li><strong>λ (lambda)</strong> [tasks / s]: Average Arrival Rate = Steady-State Throughput (when ρ &lt; 1).</li>
+          <li><strong>W</strong> [s or ms]: Average Latency (Response Time = Queue Wait + T_service).</li>
+          <li><strong>T_service = 1 / μ</strong> [s or ms]: Pure service time per task when the resource is completely idle.</li>
+          <li><strong>ρ (rho)</strong> [dimensionless, 0 to 1]: Utilization factor (e.g. 0.80 = 80% busy).</li>
+        </ul>
+      </div>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 270" role="img" aria-label="Little's Law queue concurrency diagram and p50 versus p99 tail latency distribution curve">
+            <!-- Left Panel: Little's Law Queue -->
+            <text x="16" y="24" font-size="12.5" font-weight="700" class="svg-text-primary">A) Little's Law Queue (L = λ · W)</text>
+            <rect x="14" y="38" width="352" height="214" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1.2"/>
+
+            <!-- Dashed system boundary for L -->
+            <rect x="96" y="64" width="212" height="104" rx="8" fill="var(--accent-soft)" fill-opacity="0.35" stroke="var(--accent)" stroke-dasharray="5 3" stroke-width="1.4"/>
+            <text x="202" y="82" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-accent">System Boundary: L = λ · W items</text>
+
+            <!-- Incoming λ -->
+            <line x1="22" y1="122" x2="90" y2="122" stroke="var(--c1)" stroke-width="2"/>
+            <polygon points="90,122 83,117 83,127" fill="var(--c1)"/>
+            <text x="54" y="112" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">λ req/s</text>
+
+            <!-- Queue slots -->
+            <rect x="108" y="98" width="94" height="48" rx="5" fill="var(--bg)" stroke="var(--warn)" stroke-width="1.5"/>
+            <line x1="139" y1="98" x2="139" y2="146" stroke="var(--line)"/>
+            <line x1="170" y1="98" x2="170" y2="146" stroke="var(--line)"/>
+            <circle cx="123" cy="122" r="6" fill="var(--warn)"/>
+            <circle cx="154" cy="122" r="6" fill="var(--warn)"/>
+            <circle cx="186" cy="122" r="6" fill="var(--warn)"/>
+            <text x="155" y="159" text-anchor="middle" font-size="10" class="svg-text-warn">Queue Wait</text>
+
+            <!-- Arrow to Server -->
+            <line x1="202" y1="122" x2="220" y2="122" stroke="var(--muted)" stroke-width="1.5"/>
+            <polygon points="220,122 214,118 214,126" fill="var(--muted)"/>
+
+            <!-- Server -->
+            <rect x="222" y="98" width="76" height="48" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.6"/>
+            <text x="260" y="119" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-good">Server</text>
+            <text x="260" y="135" text-anchor="middle" font-size="9.5" class="svg-text-muted">T_service</text>
+
+            <!-- Departure λ -->
+            <line x1="308" y1="122" x2="354" y2="122" stroke="var(--good)" stroke-width="2"/>
+            <polygon points="354,122 347,117 347,127" fill="var(--good)"/>
+            <text x="333" y="112" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-good">λ</text>
+
+            <!-- Equation callout inside panel -->
+            <text x="190" y="196" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-primary">W = T_service / (1 - ρ)</text>
+            <text x="190" y="216" text-anchor="middle" font-size="10.5" class="svg-text-muted">At ρ = 98% → 1 - ρ = 0.02</text>
+            <text x="190" y="234" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-bad">Avg Latency W jumps 50x!</text>
+
+            <!-- Right Panel: p50 vs p99 Tail Latency -->
+            <text x="386" y="24" font-size="12.5" font-weight="700" class="svg-text-primary">B) Tail Latency Distribution (p50 vs. p99)</text>
+            <rect x="384" y="38" width="362" height="214" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1.2"/>
+
+            <!-- Axes -->
+            <line x1="414" y1="208" x2="726" y2="208" stroke="var(--muted)" stroke-width="1.4"/>
+            <line x1="414" y1="62" x2="414" y2="208" stroke="var(--muted)" stroke-width="1.4"/>
+            <text x="570" y="228" text-anchor="middle" font-size="10.5" class="svg-text-muted">Request Latency (ms) →</text>
+            <text x="403" y="135" text-anchor="middle" font-size="10" transform="rotate(-90 403 135)" class="svg-text-muted">Density</text>
+
+            <!-- Right-skewed PDF curve -->
+            <path d="M 416 206 C 430 202, 444 82, 472 80 C 502 78, 526 156, 586 186 C 632 201, 676 205, 720 206" fill="var(--c1)" fill-opacity="0.14" stroke="var(--c1)" stroke-width="2.2"/>
+
+            <!-- p50 marker -->
+            <line x1="478" y1="74" x2="478" y2="208" stroke="var(--good)" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <rect x="444" y="54" width="70" height="20" rx="4" fill="var(--good-soft)" stroke="var(--good)"/>
+            <text x="479" y="68" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-good">p50 (Med)</text>
+
+            <!-- Avg W marker -->
+            <line x1="518" y1="112" x2="518" y2="208" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <text x="524" y="122" font-size="10" font-weight="700" class="svg-text-warn">Avg W</text>
+
+            <!-- p99 tail marker -->
+            <line x1="664" y1="142" x2="664" y2="208" stroke="var(--bad)" stroke-width="2" stroke-dasharray="4 3"/>
+            <rect x="614" y="118" width="102" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)"/>
+            <text x="665" y="133" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-bad">p99 ≈ 4.61·W</text>
+
+            <text x="570" y="244" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-bad">Worst 1% of Requests suffer massive tail spikes</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 5</span> Little's Law &amp; Tail Latency — قانون ليتل بيربط عدد العناصر جوه الـ System (L) بالـ Throughput (λ) والـ Latency (W)، والـ p99 Tail بيكشف أسوأ 1% من الـ Requests.</figcaption>
+      </figure>
+
+      <p>
+        <strong>الحدس الهندسي:</strong> في الواقع، الـ Requests (أو الـ Memory Transactions على الـ <code>AXI Bus</code>) مش بتيجي بانتظام مثالي — بتيجي في <code>Bursts</code> عشوائية.
+        لو الـ Resource فاضي نسبيًا (<code>ρ &lt; 70%</code>)، أي زحمة بتتصرف بسرعة.
+        لكن أول ما تقرب من <code>ρ = 90%–98%</code>، المقام <code>(1 - ρ)</code> بيصغر جدًا، فالـ Queues بتتراكم وتفجر الـ <strong><code>p99 Tail Latency</code></strong> (أبطأ 1% من الـ Requests).
+        عند <code>ρ = 98%</code>، المقام <code>1 - 0.98 = 0.02</code>، يعني متوسط الـ Latency بيتضرب في <strong><code>50x</code></strong>!
+      </p>
+
+      <!-- Interactive Lab 3 -->
+      <div class="lab-panel" id="lab-3">
+        <div class="lab-header">
+          <h3>Lab 3: منحنى تشبع الطابور (<span class="en">Latency vs. Utilization Cliff</span>)</h3>
+          <span class="lab-badge">INTERACTIVE LAB 3 • LITTLE'S LAW (M/M/1)</span>
+        </div>
+
+        <p style="margin-top: 0; color: var(--ink-2);">
+          جرب تزوّد الـ <code>Utilization (ρ)</code> من 5% لحد 98%، وراقب المنحنى: إزاي الـ <code>Throughput (λ)</code> بيزيد بخط مستقيم لحد السقف، بينما الـ <code>Latency (W)</code> و <code>p99 Tail Latency</code> بينفجروا عموديًا في منطقة التشبع!
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="btn" onclick="applyQueuePreset(30)">Light Load (30% Idle)</button>
+          <button type="button" class="btn btn-emerald" onclick="applyQueuePreset(70)">Sweet Spot (70% Safe)</button>
+          <button type="button" class="btn" onclick="applyQueuePreset(90)">Danger Zone (90% High Load)</button>
+          <button type="button" class="btn" onclick="applyQueuePreset(98)">Saturation Cliff (98%)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>System <code>Utilization (ρ)</code></span>
+              <span class="slider-value" id="val-q-rho">70%</span>
+            </div>
+            <input type="range" id="q-rho" min="5" max="98" step="1" value="70" />
+          </div>
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <span>Pure Service Time (<code>T_service</code>)</span>
+              <span class="slider-value" id="val-q-ts">10 ms</span>
+            </div>
+            <input type="range" id="q-ts" min="2" max="20" step="1" value="10" />
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Throughput (λ)</span></div>
+            <div class="metric-val good" id="res-q-lam">70.0 req/s</div>
+            <div class="metric-sub en" id="res-q-cap">Max capacity μ = 100.0 req/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Avg Latency (W)</span></div>
+            <div class="metric-val" id="res-q-w">33.3 ms</div>
+            <div class="metric-sub en" id="res-q-mult">3.33x of T_service</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">p99 Tail Latency</span></div>
+            <div class="metric-val bad" id="res-q-p99">153.5 ms</div>
+            <div class="metric-sub en" id="res-q-wait">Queue wait = 23.3 ms</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title"><span class="en">Little's Law (L = λ × W)</span></div>
+            <div class="metric-val warn" id="res-q-l">2.33 reqs</div>
+            <div class="metric-sub">Avg Requests inside Queue/System</div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg id="queue-svg" viewBox="0 0 740 340" width="100%" style="max-width: 740px; height: auto;">
+            <!-- Drawn dynamically by JS -->
+          </svg>
+        </div>
+
+        <div class="callout warning" id="queue-verdict" style="margin-bottom: 0;"></div>
+      </div>
+
+      <p class="takeaway">
+        حسب <code>Little's Law</code> (<code>L = λ · W</code>)، الـ Sweet Spot للتشغيل هو <code>60%–80% Utilization</code>؛ فوق <code>90%</code> الـ Queue بيتراكم ويفجّر الـ <code>p99 Tail Latency</code>.
+      </p>
+    </section>
+
+    <!-- Section 6: Engineering Perspective -->
+    <section class="card" id="engineering">
+      <h2>6 · <span class="en">STA &amp; CPU vs. GPU</span> — النظرة الهندسية من الـ RTL للـ Silicon</h2>
+      <p class="sub">Engineering Perspective: STA Timing Closure &amp; Latency- vs. Throughput-Optimized Silicon</p>
+
+      <h3>1) إزاي الـ <span class="en">STA</span> والـ <span class="en">RTL</span> بيحددوا الحد الأقصى للـ Frequency؟</h3>
+      <p>
+        لما مهندس RTL يكتب كود Verilog/SystemVerilog ويبعته لأداة الـ <code>Static Timing Analysis (STA)</code>، الأداة بتفحص كل Path بين أي <code>Launch Flip-Flop</code> و <code>Capture Flip-Flop</code> عشان تتأكد من معادلة الـ <code>Setup Time</code>:
+      </p>
+
+      <div class="formula-box" dir="ltr">
+        <div class="formula-main">
+          T_clk ≥ T_clk-to-Q + T_comb,critical + T_setup + T_skew_uncertainty
+        </div>
+        <ul class="var-list">
+          <li><strong>T_comb,critical</strong> [ns]: Worst-case combinational propagation delay (Critical Path) in the pipeline stage.</li>
+          <li><strong>T_clk-to-Q + T_setup</strong> [ns]: Register sequential overhead (modeled earlier as t_overhead).</li>
+          <li><strong>WNS (Worst Negative Slack)</strong> [ns]: T_clk_target - T_required. If WNS &lt; 0, the chip fails timing closure!</li>
+        </ul>
+      </div>
+
+      <p>
+        لو الـ STA طلّع <code>Setup Violation</code> (يعني <code>WNS &lt; 0</code> على الـ Target Frequency)، المهندس قدامه حل من اتنين في لعبة الـ Latency vs. Throughput:
+      </p>
+      <ul>
+        <li>
+          <strong>1. <code>Pipeline Retiming</code> أو إضافة <code>Pipeline Stage</code>:</strong>
+          بنكسر الـ Critical Path بنقل Gates عبر الـ Flip-Flops أو بإدخال Register Stage جديد.
+          النتيجة؟ بنحافظ على <code>f_clk</code> عالي والـ Throughput عالي، لكن مقابل <code>+1 Cycle Latency</code> (واحتمال زيادة الـ <code>CPI</code> لو الـ Hazards زادت) + Area و Power إضافية للـ Flip-Flops.
+        </li>
+        <li>
+          <strong>2. تقليل الـ Target Frequency (<code>Relaxing f_clk</code>):</strong>
+          بنكبر <code>T_clk</code> عشان الـ Signal تلحق توصل من غير ما نضيف Stages أو Area. ده بيحافظ على الـ <code>CPI</code> لكن بيقلل <code>f_clk</code>، يعني بيخفض الـ Throughput ويرفع الـ Execution Time.
+        </li>
+      </ul>
+
+      <h3 style="margin-top: 22px;">2) <span class="en">CPU</span> (ملك الـ <span class="en">Latency</span>) مقابل <span class="en">GPU</span> (وحش الـ <span class="en">Throughput</span>)</h3>
+      <p>
+        الـ CPU والـ GPU الاتنين عندهم مليارات الـ Transistors على نفس الـ Silicon، بس كل واحد صمّمها لهدف عكس التاني تمامًا:
+      </p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 265" role="img" aria-label="Silicon die area split comparing CPU latency-optimized architecture versus GPU throughput-optimized SIMT architecture">
+            <text x="16" y="24" font-size="13" font-weight="700" class="svg-text-primary">Silicon Budget Trade-off: CPU Die vs. GPU Die</text>
+
+            <!-- Left Die: CPU -->
+            <rect x="20" y="40" width="340" height="196" rx="10" fill="var(--card)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="190" y="62" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-accent">CPU: Latency-Optimized</text>
+
+            <!-- 4 CPU Cores (Control + ALU) -->
+            <rect x="36" y="74" width="144" height="44" rx="5" fill="var(--c5)" fill-opacity="0.14" stroke="var(--c5)"/>
+            <text x="108" y="93" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">Control / OoO / BPU</text>
+            <text x="108" y="108" text-anchor="middle" font-size="9.5" class="svg-text-muted">Branch Pred + Speculation</text>
+
+            <rect x="192" y="74" width="152" height="44" rx="5" fill="var(--c1)" fill-opacity="0.16" stroke="var(--c1)"/>
+            <text x="268" y="93" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-text-c1">Powerful ALUs</text>
+            <text x="268" y="108" text-anchor="middle" font-size="9.5" class="svg-text-muted">Low single-thread latency</text>
+
+            <!-- Giant Cache -->
+            <rect x="36" y="128" width="308" height="92" rx="6" fill="var(--c4)" fill-opacity="0.14" stroke="var(--c4)" stroke-width="1.5"/>
+            <text x="190" y="168" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-c4">Large L1 / L2 / L3 Caches</text>
+            <text x="190" y="188" text-anchor="middle" font-size="10" class="svg-text-muted">Latency Avoidance (~40-50% of Die Area)</text>
+
+            <!-- Right Die: GPU -->
+            <rect x="400" y="40" width="340" height="196" rx="10" fill="var(--card)" stroke="var(--good)" stroke-width="1.8"/>
+            <text x="570" y="62" text-anchor="middle" font-size="12" font-weight="700" class="svg-text-good">GPU: Throughput-Optimized (SIMT)</text>
+
+            <!-- Small Control & Cache -->
+            <rect x="416" y="74" width="148" height="30" rx="4" fill="var(--c5)" fill-opacity="0.14" stroke="var(--c5)"/>
+            <text x="490" y="93" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c5">Small Warp Scheduler</text>
+
+            <rect x="576" y="74" width="148" height="30" rx="4" fill="var(--c4)" fill-opacity="0.14" stroke="var(--c4)"/>
+            <text x="650" y="93" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-c4">Small L1 / Shared Mem</text>
+
+            <!-- Massive ALU Lanes Grid -->
+            <rect x="416" y="112" width="308" height="108" rx="6" fill="var(--c3)" fill-opacity="0.10" stroke="var(--c3)" stroke-width="1.5"/>
+            <!-- 4 rows x 8 ALU small boxes -->
+            <g fill="var(--c3)" fill-opacity="0.32" stroke="var(--c3)" stroke-width="0.9">
+              <rect x="426" y="122" width="32" height="16" rx="2"/><rect x="463" y="122" width="32" height="16" rx="2"/><rect x="500" y="122" width="32" height="16" rx="2"/><rect x="537" y="122" width="32" height="16" rx="2"/>
+              <rect x="574" y="122" width="32" height="16" rx="2"/><rect x="611" y="122" width="32" height="16" rx="2"/><rect x="648" y="122" width="32" height="16" rx="2"/><rect x="685" y="122" width="32" height="16" rx="2"/>
+
+              <rect x="426" y="144" width="32" height="16" rx="2"/><rect x="463" y="144" width="32" height="16" rx="2"/><rect x="500" y="144" width="32" height="16" rx="2"/><rect x="537" y="144" width="32" height="16" rx="2"/>
+              <rect x="574" y="144" width="32" height="16" rx="2"/><rect x="611" y="144" width="32" height="16" rx="2"/><rect x="648" y="144" width="32" height="16" rx="2"/><rect x="685" y="144" width="32" height="16" rx="2"/>
+
+              <rect x="426" y="166" width="32" height="16" rx="2"/><rect x="463" y="166" width="32" height="16" rx="2"/><rect x="500" y="166" width="32" height="16" rx="2"/><rect x="537" y="166" width="32" height="16" rx="2"/>
+              <rect x="574" y="166" width="32" height="16" rx="2"/><rect x="611" y="166" width="32" height="16" rx="2"/><rect x="648" y="166" width="32" height="16" rx="2"/><rect x="685" y="166" width="32" height="16" rx="2"/>
+            </g>
+            <text x="570" y="206" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-good">Thousands of ALU Lanes (Latency Hiding via Warps)</text>
+
+            <text x="190" y="255" text-anchor="middle" font-size="10.5" class="svg-text-muted">CPU hides latency with huge Caches + OoO</text>
+            <text x="570" y="255" text-anchor="middle" font-size="10.5" class="svg-text-muted">GPU hides latency by switching Warps</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 6</span> CPU vs. GPU Architecture Split — الـ CPU بيصرف السيليكون على Cache و OoO لتقليل الـ Latency، والـ GPU بيصرفه على آلاف الـ ALU Lanes لرفع الـ Throughput.</figcaption>
+      </figure>
+
+      <div class="arch-split-grid">
+        <div class="arch-card cpu-card">
+          <h4 class="en">CPU: Latency-Optimized Architecture</h4>
+          <p>
+            هدف الـ CPU إنه يخلص <strong><code>Single Thread</code></strong> بأقل Latency ممكنة حتى لو فيه Branches معقدة (<code>if/else</code>) و Data Dependencies.
+          </p>
+          <ul>
+            <li>مساحة ضخمة للـ <code>L1/L2/L3 Caches</code> لتفادي رحلة الـ DRAM الطويلة (<code>Latency Avoidance</code>).</li>
+            <li>Control Logic ذكي جدًا: <code>Branch Prediction</code>، <code>Out-of-Order (OoO) Execution</code>، و <code>Register Renaming</code>.</li>
+            <li>نسبة الـ ALU الفعلي مقارنة بمساحة الـ Die صغيرة نسبيًا، لأن معظم السيليكون رايح لتقليل الـ Latency.</li>
+          </ul>
+        </div>
+
+        <div class="arch-card gpu-card">
+          <h4 class="en">GPU: Throughput-Optimized Architecture</h4>
+          <p>
+            هدف الـ GPU إنه ينفذ <strong>عشرات الآلاف من الـ Threads</strong> المتشابهة في وقت واحد بأقصى Throughput (<code>TFLOPS</code> و <code>GB/s</code>).
+          </p>
+          <ul>
+            <li>Cache صغير جدًا لكل Core، ومفيش OoO معقد أو Branch Predictor ضخم؛ بدلهم آلاف الـ <code>ALU Lanes</code> (<code>SIMT</code>).</li>
+            <li>استراتيجية <code>Latency Hiding</code>: لما <code>Warp 0</code> يطلب Data من الـ VRAM ويستنى 400 Cycles، الـ Hardware Scheduler بيبدّل فورًا (<code>Zero-Overhead Context Switch</code>) لـ <code>Warp 1, 2, 3...</code>!</li>
+            <li>الـ Single Thread أبطأ من الـ CPU، لكن الـ Aggregate Throughput أعلى عشرات المرات.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="takeaway">
+        في الـ STA الـ <code>Pipeline Retiming</code> بينقذ الـ Throughput مقابل <code>+1 Cycle Latency</code>؛ وعلى مستوى الـ Silicon، الـ <code>CPU</code> مصمم لـ <code>Latency Avoidance</code> والـ <code>GPU</code> مصمم لـ <code>Latency Hiding</code>.
+      </p>
+    </section>
+
+    <!-- Section 7: Interactive Quiz -->
+    <section class="card" id="quiz">
+      <h2>7 · <span class="en">Quick Check &amp; Quiz</span> — اختبر فهمك في سيناريوهات Hardware و STA</h2>
+      <p class="sub">Interactive Engineering Scenarios &amp; Decision Guide</p>
+
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 210" role="img" aria-label="Decision map for optimizing Latency versus Throughput and avoiding saturation cliff">
+            <text x="16" y="24" font-size="13" font-weight="700" class="svg-text-primary">Engineering Decision Map: Which Metric Are You Optimizing?</text>
+
+            <rect x="270" y="38" width="220" height="34" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+            <text x="380" y="59" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-accent">Target Bottleneck?</text>
+
+            <line x1="320" y1="72" x2="180" y2="104" stroke="var(--c1)" stroke-width="1.6"/>
+            <line x1="440" y1="72" x2="580" y2="104" stroke="var(--c3)" stroke-width="1.6"/>
+
+            <!-- Left Branch: Latency -->
+            <rect x="30" y="104" width="300" height="86" rx="8" fill="var(--card)" stroke="var(--c1)" stroke-width="1.6"/>
+            <text x="180" y="125" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c1">Optimize Latency (Single Task)</text>
+            <text x="180" y="145" text-anchor="middle" font-size="10" class="svg-text-muted">• Raise f_clk / Reduce CPI &amp; IC</text>
+            <text x="180" y="162" text-anchor="middle" font-size="10" class="svg-text-muted">• Larger L1/L2 Cache + Branch Pred + OoO</text>
+            <text x="180" y="179" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-bad">Keep ρ &lt; 80% (avoid queue cliff!)</text>
+
+            <!-- Right Branch: Throughput -->
+            <rect x="430" y="104" width="300" height="86" rx="8" fill="var(--card)" stroke="var(--c3)" stroke-width="1.6"/>
+            <text x="580" y="125" text-anchor="middle" font-size="11.5" font-weight="700" class="svg-text-c3">Optimize Throughput (Many Tasks)</text>
+            <text x="580" y="145" text-anchor="middle" font-size="10" class="svg-text-muted">• Pipelining (accept +FF overhead)</text>
+            <text x="580" y="162" text-anchor="middle" font-size="10" class="svg-text-muted">• Multi-Core / GPU SIMT / Request Batching</text>
+            <text x="580" y="179" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-good">Amortize overhead across parallel tasks</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 7</span> Latency vs. Throughput Decision Map — ملخص سريع لاختيار الحل الهندسي الصح حسب الـ Bottleneck.</figcaption>
+      </figure>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <p class="quiz-question">
+          سؤال 1: عندنا Critical Path بدون Pipeline تأخيره <code>4.0 ns</code>.
+          قسمناه بالتساوي لـ <code>4</code> Pipeline Stages، وكل Stage بتحتاج <code>Flip-Flop Overhead = 0.2 ns</code>.
+          إيه اللي هيحصل للـ <code>Single-Task Latency</code> والـ <code>Steady-State Throughput</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'راجع الحسابات! الـ Clock Period الجديدة هي <code>T_clk = (4.0 / 4) + 0.2 = 1.2 ns</code>. الـ Task الواحدة بتعدي على 4 Stages فـ Latency بتاعتها بقت <code>4 × 1.2 = 4.8 ns</code> (زادت، مش قلّت!).')">
+          أ) الـ <code>Latency</code> هتقل إلى <code>1.2 ns</code>، والـ <code>Throughput</code> هيزيد <code>4.0x</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة هندسية دقيقة 100%! <br>• الـ Clock Period الجديدة: <code>T_clk = (4.0 / 4) + 0.2 = 1.2 ns</code>.<br>• وقت الـ Task الواحدة: <code>Latency = 4 × 1.2 = 4.8 ns</code> (يعني زاد بنسبة <code>+20%</code> عن الـ <code>4.0 ns</code> الأصلية!).<br>• الـ Throughput: من <code>1/4.0</code> إلى <code>1/1.2</code>، يعني Speedup <code>4.0 / 1.2 = 3.33x</code>!')">
+          ب) الـ <code>Latency</code> هتزيد من <code>4.0 ns</code> إلى <code>4.8 ns</code> (<code>+20%</code>)، بينما الـ <code>Throughput</code> هيزيد بنسبة <code>3.33x</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'خلي بالك من الـ <code>0.2 ns</code> Register Overhead! لو كانت صفر كان الوقت فضل <code>4.0 ns</code> والسرعة بقت <code>4x</code>، لكن في الـ Silicon الحقيقي الـ FFs ليها Timing Overhead.')">
+          ج) الـ <code>Latency</code> هتفضل ثابتة <code>4.0 ns</code>، والـ <code>Throughput</code> هيزيد <code>4.0x</code>.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <p class="quiz-question">
+          سؤال 2: قدامك Processors بنفس الـ ISA ومتوسط <code>CPI = 1.0</code>:
+          Processor <code>A</code> (<code>4.0 GHz, 1 Core</code>) و Processor <code>B</code> (<code>2.0 GHz, 8 Cores</code>).
+          أي اختيار أنسب لتشغيل: (1) <code>Single-Threaded CAD Solver</code> تسلسلي بحت، و(2) Web Server بيخدم آلاف الـ Users المستقلين؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'صح جدًا! <br>• للـ <code>Single-Threaded CAD</code>: مش هيستفيد غير من Core واحدة، فالمعيار هو <code>Latency</code> الـ Core الواحدة، وهنا <code>A (4 GHz)</code> أسرع مرتين (<code>2.0x</code>) من <code>B (2 GHz)</code>.<br>• للـ Web Server المستقل: المعيار هو <code>Aggregate Throughput</code>، و Processor <code>B</code> عنده قدرة كلية <code>8 × 2.0 = 16 GHz-equivalents</code> مقابل <code>1 × 4.0 = 4.0</code> لـ <code>A</code>، يعني أعلى <strong>4 مرات</strong>!')">
+          أ) Processor <code>A</code> أفضل للـ <code>CAD</code> (أسرع <code>2x</code> في الـ <code>Latency</code>)، و Processor <code>B</code> أفضل للـ Web Server (أعلى <code>4x</code> في الـ <code>Throughput</code>).
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'خد بالك! الـ <code>CAD</code> التسلسلي هيستخدم Core واحدة بس من الـ 8، فهيبقى أبطأ للنص على Processor <code>B</code> مقارنة بـ <code>A</code>.')">
+          ب) Processor <code>B</code> أفضل في الحالتين لأن مجموع Frequencies للـ Cores بتاعته <code>16 GHz</code> أكبر من <code>4 GHz</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'الـ Frequency العالية بتكسب في الـ Single-Task بس، لكن في الـ Web Server وجود 8 Cores شغالة بالتوازي بيخلص Requests أكتر بـ 4 أضعاف في الثانية.')">
+          ج) Processor <code>A</code> أفضل في الحالتين لأن <code>4.0 GHz</code> أعلى.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 3 -->
+      <div class="quiz-box">
+        <p class="quiz-question">
+          سؤال 3: فريق Design وصل بالـ <code>Memory Controller / AXI Bus</code> لنسبة إشغال <code>Utilization (ρ) = 98%</code>، وفرحوا إن الـ <code>Throughput</code> بقى قريب من الـ Max.
+          لكن وقت الـ Testing الفعلي، لاحظوا إن الـ <code>p99 Tail Latency</code> ضرب في السما! إيه التفسير العلمي حسب <code>Little's Law</code>؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'مش ده السبب الرئيسي؛ حتى لو الـ Memory مفيهاش أخطاء، تراكم الـ Requests في الـ Queue عند <code>ρ → 1</code> لوحده بيفجّر وقت الانتظار رياضيًا.')">
+          أ) لأن زيادة الـ <code>Utilization</code> معناها إن الـ Bus Signals بيحصل لها أخطاء كهربائية وبتتعاد.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! حسب نموذج الـ Queue <code>W = T_service / (1 - ρ)</code> و Little\'s Law <code>L = λ × W</code>، لما توصل لـ <code>ρ = 0.98</code> المقام <code>(1 - ρ) = 0.02</code>، فمتوسط الـ Latency بيتضاعف <strong>50 مرة</strong> بسبب الـ Queue المتراكم من الـ Bursts العشوائية، والـ <code>p99 Tail Latency</code> بينهار تمامًا!')">
+          ب) لأن الـ Latency بتتناسب عكسيًا مع <code>(1 - ρ)</code>؛ فعند <code>ρ = 98%</code> المقام يبقى <code>0.02</code> فالـ Queue بيتراكم ويضرب الـ Latency عشرات المرات.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'Little\'s Law بيقول العكس: لما الـ <code>W</code> (الوقت) يزيد بشدة، عدد الـ Requests المحجوزة جوه الـ Queue <code>L = λ × W</code> بيكبر جدًا مش بيصفر.')">
+          ج) لأن حسب <code>L = λ × W</code>، زيادة <code>λ</code> بتخلي <code>L</code> يساوي صفر.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 4 -->
+      <div class="quiz-box">
+        <p class="quiz-question">
+          سؤال 4: في أنظمة <code>ML Inference</code> على GPU أو نقل الـ Data عبر <code>DMA / PCIe</code>، ليه المهندسين بيستخدموا <code>Request Batching</code> (تجميع 32 Request مع بعض قبل تشغيلهم)؟ وإيه الـ Trade-off؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'بالعكس! الـ Batching دايمًا بيزود الـ Latency لأول Request وصل لأنه مضطر يستنى باقي الـ 31 Request يتجمعوا.')">
+          أ) عشان نقلل الـ <code>Latency</code> لأول Request، بس ده بيقلل الـ <code>Throughput</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'تحليل معماري ممتاز! تجميع الـ Requests في <code>Batch</code> بيوزع الـ Fixed Overhead (زي فتح صف الـ DRAM، أو نداء الـ Kernel على الـ GPU، أو الـ PCIe Header) على 32 Request بدل واحد وبيشغل كل الـ ALU Lanes بالتوازي، فبيرفع الـ <code>Throughput</code> بشدة — لكن على حساب رفع الـ <code>Latency</code> للـ Requests الأولى.')">
+          ب) لرفع الـ <code>Throughput</code> بتوزيع الـ Fixed Overhead (<code>Amortizing Overhead</code>) وتشغيل وحدات التوازي بالكامل، على حساب زيادة <code>Latency</code> الـ Requests اللي بتستنى اكتمال الـ <code>Batch</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'الـ Batching مش بيقلل حجم الـ Buffer، بالعكس محتاج Buffer أكبر لتخزين الدفعة.')">
+          ج) عشان نقلل حجم الـ <code>Memory Buffer</code> المطلوب جوه الـ Chip.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 5 -->
+      <div class="quiz-box" style="margin-bottom: 0;">
+        <p class="quiz-question">
+          سؤال 5 (<code>STA</code> Scenario): بتصمم وحدة <code>ALU/MAC</code> بـ Target Frequency <code>1.0 GHz</code> (<code>T_clk = 1.0 ns</code>)، بس تقرير الـ <code>STA</code> طلع <code>WNS = -0.30 ns</code> (الـ Critical Path محتاج <code>1.30 ns</code>).
+          قررت تحل المشكلة بإضافة <code>Pipeline Register</code> في نص الـ Path بدل ما تقلل الـ Frequency لـ <code>769 MHz</code>. إيه الأثر الصحيح لقرارك؟
+        </p>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, true, 'إجابة مهندس ASIC محترف! بإضافة الـ <code>Pipeline Register</code> (Retiming)، حافظت على <code>1.0 GHz</code> (يعني أنقذت الـ <code>Throughput</code>)، بس دفعت تمن 3 حاجات: زيادة وقت الـ Task الواحدة بـ <code>+1 Clock Cycle</code> (ولو فيه dependency loop ممكن الـ <code>CPI</code> يعلى)، وزيادة <code>Area</code> و <code>Power</code> للـ Flip-Flops والـ <code>Clock Tree</code>.')">
+          أ) حافظت على <code>1.0 GHz</code> والـ <code>Throughput</code> العالي، مقابل زيادة <code>Latency</code> بمقدار <code>+1 Cycle</code> (واحتمال زيادة الـ <code>CPI</code> مع الـ Hazards) + زيادة <code>Flip-Flop Area &amp; Power</code>.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'إضافة Flip-Flop جوه الـ Datapath بتزود <code>+1 Cycle</code> في الـ Latency وبتستهلك Area و Power إضافية للـ Clock، مش بتقللهم.')">
+          ب) قللت الـ <code>Latency</code> وقللت الـ <code>Area</code> والـ <code>Power</code> في نفس الوقت.
+        </button>
+        <button type="button" class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ Path لما اتقسم لـ 2 Stages كل واحدة ~0.65 ns (+ FF overhead)، الاتنين بيحققوا الـ <code>1.0 ns</code> عادي من غير ما نضطر ننزل بالـ Frequency.')">
+          ج) الـ Frequency برضه هتنزل غصب عنك لـ <code>769 MHz</code> لأن عدد الـ Cycles مش بيأثر على الـ <code>STA</code>.
+        </button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <p class="takeaway">
+        مافيش نظام "أسرع" مطلقًا؛ دايمًا حدد هدفك: تقليل <code>Latency</code> لمهمة واحدة ولا زيادة <code>Throughput</code> لآلاف الـ Tasks، وحافظ على <code>ρ &lt; 80%</code>.
+      </p>
+    </section>
+
+    <footer class="page-footer">
+      Module 06 · Latency vs. Throughput · Computer Architecture Interactive Lab
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    (function () {
+      /* ======================================================================
+         1. Lab 1: Latency vs. Throughput Design Comparison
+         ====================================================================== */
+      const l1Els = {
+        ic: document.getElementById("l1-ic"),
+        fa: document.getElementById("l1-fa"),
+        cpia: document.getElementById("l1-cpia"),
+        ca: document.getElementById("l1-ca"),
+        fb: document.getElementById("l1-fb"),
+        cpib: document.getElementById("l1-cpib"),
+        cb: document.getElementById("l1-cb")
+      };
+
+      function updateLab1() {
+        const ic = parseFloat(l1Els.ic.value);
+        const fa = parseFloat(l1Els.fa.value);
+        const cpia = parseFloat(l1Els.cpia.value);
+        const ca = parseInt(l1Els.ca.value, 10);
+
+        const fb = parseFloat(l1Els.fb.value);
+        const cpib = parseFloat(l1Els.cpib.value);
+        const cb = parseInt(l1Els.cb.value, 10);
+
+        document.getElementById("val-l1-ic").textContent = ic.toFixed(0) + " B instructions";
+        document.getElementById("val-fa").textContent = fa.toFixed(1) + " GHz";
+        document.getElementById("val-cpia").textContent = cpia.toFixed(1);
+        document.getElementById("val-ca").textContent = ca + (ca === 1 ? " Core" : " Cores");
+
+        document.getElementById("val-fb").textContent = fb.toFixed(1) + " GHz";
+        document.getElementById("val-cpib").textContent = cpib.toFixed(1);
+        document.getElementById("val-cb").textContent = cb + (cb === 1 ? " Core" : " Cores");
+
+        // Single-program Latency (IC in 10^9, f in 10^9 Hz -> 10^9 cancels)
+        const latA = (ic * cpia) / fa;
+        const latB = (ic * cpib) / fb;
+
+        const gipsSingleA = fa / cpia;
+        const gipsSingleB = fb / cpib;
+        const progSecSingleA = 1 / latA;
+        const progSecSingleB = 1 / latB;
+
+        const aggProgA = ca * progSecSingleA;
+        const aggProgB = cb * progSecSingleB;
+        const aggGipsA = ca * gipsSingleA;
+        const aggGipsB = cb * gipsSingleB;
+
+        document.getElementById("res-l1-lata").textContent = latA.toFixed(2) + " s";
+        document.getElementById("res-l1-latb").textContent = latB.toFixed(2) + " s";
+        document.getElementById("res-l1-tclka").textContent = "T_clk = " + (1 / fa).toFixed(3) + " ns | IPC = " + (1 / cpia).toFixed(2);
+        document.getElementById("res-l1-tclkb").textContent = "T_clk = " + (1 / fb).toFixed(3) + " ns | IPC = " + (1 / cpib).toFixed(2);
+
+        document.getElementById("res-l1-gipsa").textContent = gipsSingleA.toFixed(2) + " GIPS";
+        document.getElementById("res-l1-gipsb").textContent = gipsSingleB.toFixed(2) + " GIPS";
+        document.getElementById("res-l1-scpa").textContent = progSecSingleA.toFixed(3) + " programs/s";
+        document.getElementById("res-l1-scpb").textContent = progSecSingleB.toFixed(3) + " programs/s";
+
+        document.getElementById("res-l1-agga").textContent = aggProgA.toFixed(2) + " prog/s";
+        document.getElementById("res-l1-aggb").textContent = aggProgB.toFixed(2) + " prog/s";
+        document.getElementById("res-l1-agg-gipsa").textContent = aggGipsA.toFixed(2) + " GIPS total";
+        document.getElementById("res-l1-agg-gipsb").textContent = aggGipsB.toFixed(2) + " GIPS total";
+
+        // Bars
+        const maxLat = Math.max(latA, latB, 0.01);
+        document.getElementById("l1-bar-lat-a").style.width = ((latA / maxLat) * 100).toFixed(1) + "%";
+        document.getElementById("l1-bar-lat-b").style.width = ((latB / maxLat) * 100).toFixed(1) + "%";
+        document.getElementById("l1-bar-lat-lbl-a").textContent = latA.toFixed(2) + " s";
+        document.getElementById("l1-bar-lat-lbl-b").textContent = latB.toFixed(2) + " s";
+
+        const maxTp = Math.max(aggProgA, aggProgB, 0.001);
+        document.getElementById("l1-bar-tp-a").style.width = ((aggProgA / maxTp) * 100).toFixed(1) + "%";
+        document.getElementById("l1-bar-tp-b").style.width = ((aggProgB / maxTp) * 100).toFixed(1) + "%";
+        document.getElementById("l1-bar-tp-lbl-a").textContent = aggProgA.toFixed(3) + " prog/s";
+        document.getElementById("l1-bar-tp-lbl-b").textContent = aggProgB.toFixed(3) + " prog/s";
+
+        // Winners
+        const latWinEl = document.getElementById("l1-lat-winner");
+        const latPillEl = document.getElementById("l1-lat-pill");
+        let latWinner = "tie";
+        if (Math.abs(latA - latB) < 0.01) {
+          latWinEl.textContent = "تعادل في الـ Single-Task Latency!";
+          latPillEl.textContent = "Latency Speedup = 1.00x (Tie)";
+        } else if (latA < latB) {
+          latWinner = "A";
+          latWinEl.textContent = "Design A أسرع في إنهاء Program واحد!";
+          latPillEl.textContent = "A is " + (latB / latA).toFixed(2) + "x faster (Latency)";
+        } else {
+          latWinner = "B";
+          latWinEl.textContent = "Design B أسرع في إنهاء Program واحد!";
+          latPillEl.textContent = "B is " + (latA / latB).toFixed(2) + "x faster (Latency)";
+        }
+
+        const tpWinEl = document.getElementById("l1-tp-winner");
+        const tpPillEl = document.getElementById("l1-tp-pill");
+        let tpWinner = "tie";
+        if (Math.abs(aggProgA - aggProgB) / Math.max(aggProgA, aggProgB) < 0.005) {
+          tpWinEl.textContent = "تعادل في الـ Aggregate Throughput!";
+          tpPillEl.textContent = "Throughput Ratio = 1.00x (Tie)";
+        } else if (aggProgB > aggProgA) {
+          tpWinner = "B";
+          tpWinEl.textContent = "Design B أعلى في الـ Aggregate Throughput!";
+          tpPillEl.textContent = "B delivers " + (aggProgB / aggProgA).toFixed(2) + "x Throughput";
+        } else {
+          tpWinner = "A";
+          tpWinEl.textContent = "Design A أعلى في الـ Aggregate Throughput!";
+          tpPillEl.textContent = "A delivers " + (aggProgA / aggProgB).toFixed(2) + "x Throughput";
+        }
+
+        // Engineering Verdict
+        const verdictEl = document.getElementById("l1-verdict");
+        let verdictHtml = '<div class="callout-title">Engineering Verdict — الخلاصة</div>';
+        if (latWinner === "A" && tpWinner === "B") {
+          verdictHtml += `دي الحالة الكلاسيكية لانفصال الـ <code>Latency</code> عن الـ <code>Throughput</code>!
+            <code>Design A</code> بيخلص الـ Task الواحدة أسرع بـ <strong><code>${(latB / latA).toFixed(2)}x</code></strong> (<code>${latA.toFixed(2)} s</code> مقابل <code>${latB.toFixed(2)} s</code>) لأن <code>f_clk / CPI</code> للـ Core الواحدة عنده أعلى — فهيكون ممتاز لبرامج الـ <code>Single-Thread</code> والـ <code>UI</code>.
+            لكن بفضل وجود <code>${cb} Cores</code>، <code>Design B</code> بيحقق Aggregate Throughput أعلى بـ <strong><code>${(aggProgB / aggProgA).toFixed(2)}x</code></strong> (<code>${aggProgB.toFixed(2)}</code> مقابل <code>${aggProgA.toFixed(2)} prog/s</code>) — فهيكسب في الـ Servers والـ <code>Batch Workloads</code>!`;
+        } else if (latWinner === "B" && tpWinner === "A") {
+          verdictHtml += `النتيجة معكوسة هنا: <code>Design B</code> أسرع في الـ Single-Task Latency (<code>${(latA / latB).toFixed(2)}x</code>)، لكن <code>Design A</code> بيعوض ده بـ Cores أكتر (<code>${ca} Cores</code>) فبيكسب في الـ <code>Aggregate Throughput</code> بنسبة <code>${(aggProgA / aggProgB).toFixed(2)}x</code>.`;
+        } else if (latWinner === tpWinner && latWinner !== "tie") {
+          const wName = latWinner === "A" ? "Design A" : "Design B";
+          const latSpd = latWinner === "A" ? latB / latA : latA / latB;
+          const tpSpd = latWinner === "A" ? aggProgA / aggProgB : aggProgB / aggProgA;
+          verdictHtml += `<code>${wName}</code> مسيطر على السباقين مع بعض! أسرع بـ <code>${latSpd.toFixed(2)}x</code> في الـ <code>Latency</code> وأعلى بـ <code>${tpSpd.toFixed(2)}x</code> في الـ <code>Throughput</code>.
+            لاحظ ده بيحصل لما نقلل الـ <code>CPI</code> (مثلاً بتحسين الـ Cache أو تقليل الـ Stalls) أو لما يكون Processor الـ Frequency بتاعته عالية بس الـ <code>CPI</code> بتاعه عالي (<code>Clock Boost Trap</code>)!`;
+        } else {
+          verdictHtml += `الأرقام متقاربة جدًا أو متعادلة في أحد المقياسين؛ جرب تغيير الـ <code>CPI</code> أو عدد الـ <code>Cores</code> عشان تشوف الانفصال بين الـ Latency والـ Throughput بوضوح.`;
+        }
+        verdictEl.innerHTML = verdictHtml;
+      }
+
+      window.applyDesignPreset = function (name) {
+        const presets = {
+          default: { ic: 12, fa: 4.0, cpia: 1.0, ca: 1, fb: 2.0, cpib: 1.2, cb: 8 },
+          clockTrap: { ic: 16, fa: 4.8, cpia: 2.4, ca: 2, fb: 3.2, cpib: 1.0, cb: 4 },
+          cacheOpt: { ic: 14, fa: 3.5, cpia: 2.1, ca: 4, fb: 3.5, cpib: 1.1, cb: 4 }
+        };
+        const p = presets[name];
+        if (!p) return;
+        l1Els.ic.value = p.ic;
+        l1Els.fa.value = p.fa;
+        l1Els.cpia.value = p.cpia;
+        l1Els.ca.value = p.ca;
+        l1Els.fb.value = p.fb;
+        l1Els.cpib.value = p.cpib;
+        l1Els.cb.value = p.cb;
+        updateLab1();
+      };
+
+      Object.values(l1Els).forEach((el) => el.addEventListener("input", updateLab1));
+      updateLab1();
+
+      /* ======================================================================
+         2. Lab 2: Live SVG Pipeline Timeline Simulator
+         ====================================================================== */
+      const pipeEls = {
+        tcomb: document.getElementById("p-tcomb"),
+        n: document.getElementById("p-n"),
+        ov: document.getElementById("p-ov")
+      };
+
+      function updatePipeLab() {
+        const tComb = parseFloat(pipeEls.tcomb.value);
+        const N = parseInt(pipeEls.n.value, 10);
+        const ov = parseFloat(pipeEls.ov.value);
+
+        document.getElementById("val-p-tcomb").textContent = tComb.toFixed(1) + " ns";
+        document.getElementById("val-p-n").textContent = N + (N === 1 ? " stage" : " stages");
+        document.getElementById("val-p-ov").textContent = ov.toFixed(2) + " ns";
+
+        const effOv = N === 1 ? 0 : ov;
+        const stageLogic = tComb / N;
+        const tClkPipe = stageLogic + effOv;
+        const latPipe = N * tClkPipe;
+        const latPenaltyPct = ((latPipe - tComb) / tComb) * 100;
+        const fMaxMHz = 1000 / tClkPipe; // 1 / (ns) = GHz -> *1000 = MHz
+        const tpSpeedup = tComb / tClkPipe;
+
+        document.getElementById("res-p-tclk").textContent = tClkPipe.toFixed(2) + " ns";
+        document.getElementById("res-p-fmax").textContent = fMaxMHz >= 1000 ? "f_max = " + (fMaxMHz / 1000).toFixed(2) + " GHz" : "f_max = " + fMaxMHz.toFixed(0) + " MHz";
+        document.getElementById("res-p-lat").textContent = latPipe.toFixed(2) + " ns";
+        document.getElementById("res-p-lat-vs").textContent = "Unpipelined = " + tComb.toFixed(2) + " ns";
+
+        const penEl = document.getElementById("res-p-pen");
+        penEl.textContent = (latPenaltyPct > 0 ? "+" : "") + latPenaltyPct.toFixed(1) + "%";
+        penEl.style.color = latPenaltyPct > 25 ? "var(--bad)" : latPenaltyPct > 0 ? "var(--warn)" : "var(--good)";
+        document.getElementById("res-p-pen-ns").textContent = "+" + (latPipe - tComb).toFixed(2) + " ns from FFs";
+
+        document.getElementById("res-p-tp").textContent = fMaxMHz >= 1000 ? (fMaxMHz / 1000).toFixed(2) + " G/s" : fMaxMHz.toFixed(1) + " M/s";
+        document.getElementById("res-p-tpspd").textContent = "Speedup = " + tpSpeedup.toFixed(2) + "x";
+
+        // Draw SVG Timeline across 4 tasks
+        const tasks = 4;
+        const unpipeTotal = tasks * tComb;
+        const pipeTotal = (N + tasks - 1) * tClkPipe;
+        const maxTime = Math.max(unpipeTotal, pipeTotal, 1);
+
+        const svg = document.getElementById("pipeline-svg");
+        const W = 820, H = 402;
+        const padL = 108, padR = 26, topY = 54;
+        const plotW = W - padL - padR;
+        const xOf = (t) => padL + (t / maxTime) * plotW;
+
+        let out = "";
+
+        // Header label
+        out += `<text x="${padL}" y="24" font-size="13.5" font-weight="700" class="svg-text-primary">Timeline Comparison — ${tasks} Sequential Tasks (Time in ns)</text>`;
+
+        const gridTop = 40;
+        const gridBottom = 320;
+
+        // Time gridlines
+        const ticks = 5;
+        for (let i = 0; i <= ticks; i++) {
+          const tv = (maxTime / ticks) * i;
+          const x = xOf(tv);
+          out += `<line x1="${x.toFixed(1)}" y1="${gridTop}" x2="${x.toFixed(1)}" y2="${gridBottom}" stroke="var(--line)" stroke-width="1"/>`;
+          out += `<text x="${x.toFixed(1)}" y="${gridBottom + 18}" text-anchor="middle" font-size="11" class="svg-text-muted">${tv.toFixed(1)} ns</text>`;
+        }
+
+        // Section A: Unpipelined
+        out += `<text x="${padL - 10}" y="${topY + 16}" text-anchor="end" font-size="12" font-weight="700" class="svg-text-c1">Unpipelined</text>`;
+        out += `<text x="${padL - 10}" y="${topY + 32}" text-anchor="end" font-size="10.5" class="svg-text-muted">(1 stage)</text>`;
+
+        const taskColors = [
+          { fill: "var(--c1)", stroke: "var(--c1)", cls: "svg-text-c1" },
+          { fill: "var(--c3)", stroke: "var(--c3)", cls: "svg-text-c3" },
+          { fill: "var(--c2)", stroke: "var(--c2)", cls: "svg-text-c2" },
+          { fill: "var(--warn)", stroke: "var(--warn)", cls: "svg-text-warn" }
+        ];
+
+        for (let t = 0; t < tasks; t++) {
+          const x1 = xOf(t * tComb);
+          const x2 = xOf((t + 1) * tComb);
+          const bw = Math.max(x2 - x1 - 2, 2);
+          const c = taskColors[t];
+          out += `<rect x="${x1.toFixed(1)}" y="${topY}" width="${bw.toFixed(1)}" height="38" rx="6" fill="${c.fill}" fill-opacity="0.14" stroke="${c.stroke}" stroke-width="1.6"/>`;
+          out += `<text x="${(x1 + bw / 2).toFixed(1)}" y="${topY + 24}" text-anchor="middle" font-size="12" font-weight="700" class="${c.cls}">Task ${t + 1} (${tComb.toFixed(1)} ns)</text>`;
+        }
+
+        // Total unpipelined finish marker
+        const xUnEnd = xOf(unpipeTotal);
+        out += `<line x1="${xUnEnd.toFixed(1)}" y1="${topY - 4}" x2="${xUnEnd.toFixed(1)}" y2="${topY + 50}" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        out += `<text x="${(xUnEnd - 4).toFixed(1)}" y="${topY + 66}" text-anchor="end" font-size="11" font-weight="700" class="svg-text-bad">4 Tasks Done @ ${unpipeTotal.toFixed(1)} ns</text>`;
+
+        // Divider
+        out += `<line x1="${padL}" y1="132" x2="${W - padR}" y2="132" stroke="var(--line)" stroke-dasharray="6 4"/>`;
+
+        // Section B: Pipelined
+        const pipeY0 = 160;
+        const rowH = 30;
+        const rowGap = 9;
+        out += `<text x="${padL}" y="151" font-size="12.5" font-weight="700" class="svg-text-good">Pipelined (${N} Stage${N === 1 ? "" : "s"})</text>`;
+
+        for (let t = 0; t < tasks; t++) {
+          const ry = pipeY0 + t * (rowH + rowGap);
+          const c = taskColors[t];
+          out += `<text x="${padL - 10}" y="${ry + 20}" text-anchor="end" font-size="11.5" font-weight="700" class="${c.cls}">Task ${t + 1}</text>`;
+
+          for (let s = 0; s < N; s++) {
+            const tStart = (t + s) * tClkPipe;
+            const xStart = xOf(tStart);
+            const logicW = Math.max(xOf(tStart + stageLogic) - xStart, 1);
+            const ovW = Math.max(xOf(tStart + tClkPipe) - xOf(tStart + stageLogic), 0);
+            const totalW = Math.max(logicW + ovW - 1.5, 2);
+
+            // Logic portion
+            out += `<rect x="${xStart.toFixed(1)}" y="${ry}" width="${totalW.toFixed(1)}" height="${rowH}" rx="4" fill="${c.fill}" fill-opacity="0.14" stroke="${c.stroke}" stroke-width="1.4"/>`;
+
+            // Overhead FF slice on the right of each stage
+            if (effOv > 0 && ovW >= 2) {
+              const ovX = xStart + Math.max(totalW - ovW, 1);
+              out += `<rect x="${ovX.toFixed(1)}" y="${ry + 1}" width="${Math.max(ovW - 1, 1.5).toFixed(1)}" height="${rowH - 2}" rx="2" fill="var(--warn)" fill-opacity="0.42"/>`;
+            }
+
+            if (totalW >= 24) {
+              out += `<text x="${(xStart + (totalW - ovW * 0.4) / 2).toFixed(1)}" y="${ry + 19}" text-anchor="middle" font-size="10.5" font-weight="700" class="${c.cls}">S${s + 1}</text>`;
+            }
+          }
+
+          // Mark finish of Task 1 vs Unpipelined T_comb
+          if (t === 0) {
+            const xT1End = xOf(latPipe);
+            out += `<line x1="${xT1End.toFixed(1)}" y1="${ry - 4}" x2="${xT1End.toFixed(1)}" y2="${ry + rowH + 10}" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="3 2"/>`;
+            out += `<text x="${Math.min(xT1End + 6, W - padR - 150).toFixed(1)}" y="${ry + 19}" font-size="11" font-weight="700" class="svg-text-warn">Task 1 Latency = ${latPipe.toFixed(2)} ns</text>`;
+          }
+        }
+
+        // Total pipelined 4 tasks finish marker
+        const xPipeEnd = xOf(pipeTotal);
+        out += `<line x1="${xPipeEnd.toFixed(1)}" y1="${pipeY0 - 4}" x2="${xPipeEnd.toFixed(1)}" y2="${gridBottom}" stroke="var(--good)" stroke-width="2" stroke-dasharray="4 3"/>`;
+        const lblAnchor = xPipeEnd > W * 0.62 ? "end" : "start";
+        const lblX = xPipeEnd > W * 0.62 ? xPipeEnd - 6 : xPipeEnd + 6;
+        out += `<text x="${lblX.toFixed(1)}" y="${gridBottom + 36}" text-anchor="${lblAnchor}" font-size="12" font-weight="700" class="svg-text-good">4 Tasks Done @ ${pipeTotal.toFixed(2)} ns (${(unpipeTotal / pipeTotal).toFixed(2)}x batch speedup)</text>`;
+
+        // Legend for FF overhead
+        if (effOv > 0) {
+          out += `<rect x="${padL}" y="${H - 27}" width="12" height="12" rx="2" fill="var(--warn)" fill-opacity="0.42" stroke="var(--warn)"/>`;
+          out += `<text x="${padL + 18}" y="${H - 17}" font-size="11" class="svg-text-warn">FF overhead per stage = ${effOv.toFixed(2)} ns (t_clk-to-Q + t_setup)</text>`;
+        }
+
+        svg.innerHTML = out;
+
+        // Verdict
+        const verdictEl = document.getElementById("pipe-verdict");
+        if (N === 1) {
+          verdictEl.innerHTML = `<div class="callout-title">Pipeline Readout</div>إنت حاليًا على Stage واحدة (<code>N = 1, Unpipelined</code>)، يعني مفيش أي Overlap بين الـ Tasks. زوّد عدد الـ Stages <code>N</code> وشوف إزاي الـ <code>Throughput</code> بيتضاعف بينما الـ <code>Single-Task Latency</code> بيزيد مع <code>t_overhead</code>.`;
+        } else if (effOv === 0) {
+          verdictEl.innerHTML = `<div class="callout-title">Ideal Pipeline (Zero Overhead)</div>مع <code>t_overhead = 0 ns</code>، وقت الـ Task الواحدة فضل زي ما هو بالظبط (<code>${tComb.toFixed(2)} ns</code>)، لكن عشان الـ <code>${N}</code> Stages شغالين بالتوازي، الـ Steady-State Throughput زاد <strong><code>${N}.00x</code></strong>!`;
+        } else {
+          verdictEl.innerHTML = `<div class="callout-title">Realistic Silicon Trade-off</div>
+            الـ Task الواحدة خدت <strong><code>${latPipe.toFixed(2)} ns</code></strong> بدل <code>${tComb.toFixed(2)} ns</code> (يعني أبطأ بنسبة <strong><code>+${latPenaltyPct.toFixed(1)}%</code></strong> بسبب الـ <code>Flip-Flops Overhead</code>).
+            ورغم إن الفردي أبطأ، لكن بفضل الـ Stage Overlap، الـ <code>Steady-State Throughput</code> زاد <strong><code>${tpSpeedup.toFixed(2)}x</code></strong>، والـ 4 Tasks مع بعض خلصوا في <code>${pipeTotal.toFixed(2)} ns</code> بدل <code>${unpipeTotal.toFixed(2)} ns</code>!
+            ${stageLogic < effOv ? `<br><span style="color:var(--bad);">⚠ لاحظ: الـ Register Overhead (${effOv.toFixed(2)} ns) بقى أكبر من شغل الـ Logic نفسه (${stageLogic.toFixed(2)} ns)! ده حد الـ Over-pipelining.</span>` : ""}`;
+        }
+      }
+
+      window.applyPipePreset = function (tComb, n, ov) {
+        pipeEls.tcomb.value = tComb;
+        pipeEls.n.value = n;
+        pipeEls.ov.value = ov;
+        updatePipeLab();
+      };
+
+      Object.values(pipeEls).forEach((el) => el.addEventListener("input", updatePipeLab));
+      updatePipeLab();
+
+      /* ======================================================================
+         3. Lab 3: Little's Law & Saturation Curve
+         ====================================================================== */
+      const qRhoEl = document.getElementById("q-rho");
+      const qTsEl = document.getElementById("q-ts");
+
+      function updateQueueLab() {
+        const rhoPct = parseInt(qRhoEl.value, 10);
+        const rho = rhoPct / 100;
+        const tsMs = parseInt(qTsEl.value, 10); // ms
+        const tsSec = tsMs / 1000;
+
+        document.getElementById("val-q-rho").textContent = rhoPct + "%";
+        document.getElementById("val-q-ts").textContent = tsMs + " ms";
+
+        const mu = 1 / tsSec; // req/s
+        const lambda = rho * mu; // req/s
+        const mult = 1 / (1 - rho);
+        const wMs = tsMs * mult;
+        const waitMs = wMs - tsMs;
+        const p99Ms = Math.log(100) * wMs; // ~4.605 * W for M/M/1 exponential response time
+        const L = lambda * (wMs / 1000); // = rho / (1 - rho)
+
+        document.getElementById("res-q-lam").textContent = lambda.toFixed(1) + " req/s";
+        document.getElementById("res-q-cap").textContent = "Max capacity μ = " + mu.toFixed(1) + " req/s";
+
+        const wEl = document.getElementById("res-q-w");
+        wEl.textContent = wMs.toFixed(1) + " ms";
+        wEl.style.color = rhoPct >= 88 ? "var(--bad)" : rhoPct >= 78 ? "var(--warn)" : "var(--accent)";
+        document.getElementById("res-q-mult").textContent = mult.toFixed(2) + "x of T_service";
+
+        document.getElementById("res-q-p99").textContent = p99Ms >= 1000 ? (p99Ms / 1000).toFixed(2) + " s" : p99Ms.toFixed(1) + " ms";
+        document.getElementById("res-q-wait").textContent = "Queue wait = " + waitMs.toFixed(1) + " ms";
+        document.getElementById("res-q-l").textContent = L.toFixed(2) + " reqs";
+
+        // Draw SVG Curve
+        const svg = document.getElementById("queue-svg");
+        const W = 740, H = 340;
+        const padL = 64, padR = 56, padT = 30, padB = 48;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxMultY = 50; // corresponds to 98% utilization (1 / 0.02 = 50x)
+
+        const xOf = (rPct) => padL + (rPct / 100) * plotW;
+        const yMultOf = (m) => padT + plotH - (Math.min(m, maxMultY) / maxMultY) * plotH;
+        const yTpOf = (rPct) => padT + plotH - (rPct / 100) * plotH;
+
+        let out = "";
+
+        // Operating zones background
+        const x60 = xOf(60), x80 = xOf(80), x85 = xOf(85), x100 = xOf(100);
+        out += `<rect x="${x60.toFixed(1)}" y="${padT}" width="${(x80 - x60).toFixed(1)}" height="${plotH}" fill="var(--good-soft)"/>`;
+        out += `<text x="${((x60 + x80) / 2).toFixed(1)}" y="${padT + 16}" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-good">Safe Zone</text>`;
+        out += `<text x="${((x60 + x80) / 2).toFixed(1)}" y="${padT + 29}" text-anchor="middle" font-size="9.5" class="svg-text-good">(60-80%)</text>`;
+
+        out += `<rect x="${x85.toFixed(1)}" y="${padT}" width="${(x100 - x85).toFixed(1)}" height="${plotH}" fill="var(--bad-soft)"/>`;
+        out += `<text x="${((x85 + x100) / 2).toFixed(1)}" y="${padT + 16}" text-anchor="middle" font-size="10" font-weight="700" class="svg-text-bad">Cliff</text>`;
+        out += `<text x="${((x85 + x100) / 2).toFixed(1)}" y="${padT + 29}" text-anchor="middle" font-size="9.5" class="svg-text-bad">(&gt;85%)</text>`;
+
+        // Horizontal grid & Y ticks (Latency Multiplier)
+        [0, 10, 20, 30, 40, 50].forEach((mVal) => {
+          const py = yMultOf(mVal);
+          out += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>`;
+          out += `<text x="${padL - 8}" y="${(py + 4).toFixed(1)}" text-anchor="end" font-size="10.5" class="svg-text-bad">${mVal === 0 ? "1x" : mVal + "x"}</text>`;
+        });
+
+        // Right Y ticks (Throughput % of max capacity)
+        [0, 25, 50, 75, 100].forEach((tpVal) => {
+          const py = yTpOf(tpVal);
+          out += `<text x="${W - padR + 8}" y="${(py + 4).toFixed(1)}" text-anchor="start" font-size="10.5" class="svg-text-good">${tpVal}%</text>`;
+        });
+
+        // Vertical grid & X ticks
+        [0, 20, 40, 60, 80, 90, 98].forEach((rVal) => {
+          const px = xOf(rVal);
+          out += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="var(--line)" stroke-width="1"/>`;
+          out += `<text x="${px.toFixed(1)}" y="${H - padB + 17}" text-anchor="middle" font-size="10.5" class="svg-text-muted">${rVal}%</text>`;
+        });
+
+        // Axes
+        out += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1.5"/>`;
+        out += `<line x1="${W - padR}" y1="${padT}" x2="${W - padR}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1.5"/>`;
+        out += `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1.5"/>`;
+
+        out += `<text x="${padL + plotW / 2}" y="${H - 10}" text-anchor="middle" font-size="11.5" class="svg-text-primary">System Utilization ρ (%)</text>`;
+        out += `<text x="16" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" transform="rotate(-90 16 ${padT + plotH / 2})" class="svg-text-bad">Latency Multiplier W / T_service</text>`;
+        out += `<text x="${W - 14}" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" transform="rotate(90 ${W - 14} ${padT + plotH / 2})" class="svg-text-good">Throughput (% of μ)</text>`;
+
+        // Linear Throughput line (dashed green)
+        out += `<line x1="${xOf(0).toFixed(1)}" y1="${yTpOf(0).toFixed(1)}" x2="${xOf(100).toFixed(1)}" y2="${yTpOf(100).toFixed(1)}" stroke="var(--good)" stroke-width="2.2" stroke-dasharray="6 4"/>`;
+
+        // Latency curve W/Ts = 1/(1-rho) from 0% to 98%
+        let pathD = "";
+        for (let r = 0; r <= 98; r += 1) {
+          const m = 1 / (1 - r / 100);
+          const px = xOf(r);
+          const py = yMultOf(m);
+          pathD += (r === 0 ? "M " : " L ") + px.toFixed(1) + " " + py.toFixed(1);
+        }
+        out += `<path d="${pathD}" fill="none" stroke="var(--bad)" stroke-width="2.6"/>`;
+
+        // Current point markers
+        const curX = xOf(rhoPct);
+        const curLatY = yMultOf(mult);
+        const curTpY = yTpOf(rhoPct);
+
+        out += `<line x1="${curX.toFixed(1)}" y1="${padT}" x2="${curX.toFixed(1)}" y2="${H - padB}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        out += `<circle cx="${curX.toFixed(1)}" cy="${curTpY.toFixed(1)}" r="5.5" fill="var(--good)" stroke="var(--card)" stroke-width="2"/>`;
+        out += `<circle cx="${curX.toFixed(1)}" cy="${curLatY.toFixed(1)}" r="6.5" fill="var(--bad)" stroke="var(--card)" stroke-width="2"/>`;
+
+        // Floating badge
+        const badgeW = 156;
+        const bx = curX + 12 + badgeW > W - padR ? curX - badgeW - 12 : curX + 12;
+        const by = Math.max(padT + 36, Math.min(curLatY - 14, H - padB - 34));
+        out += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${badgeW}" height="28" rx="6" fill="var(--card)" stroke="var(--warn)"/>`;
+        out += `<text x="${(bx + badgeW / 2).toFixed(1)}" y="${(by + 18).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" class="svg-text-warn">ρ=${rhoPct}% → W=${mult.toFixed(1)}x (${wMs.toFixed(0)}ms)</text>`;
+
+        svg.innerHTML = out;
+
+        // Diagnostic verdict
+        const qVerdict = document.getElementById("queue-verdict");
+        if (rhoPct < 60) {
+          qVerdict.className = "callout tip";
+          qVerdict.innerHTML = `<div class="callout-title">Under-Utilized (${rhoPct}%)</div>عند <code>ρ = ${rhoPct}%</code>، الـ System مستريح جدًا؛ الـ Latency فقط <code>${mult.toFixed(2)}x</code> من وقت الخدمة الأصلي (<code>${wMs.toFixed(1)} ms</code>)، لكن عندك <code>${100 - rhoPct}%</code> من طاقة الـ Hardware مش مستغلة.`;
+        } else if (rhoPct <= 80) {
+          qVerdict.className = "callout tip";
+          qVerdict.innerHTML = `<div class="callout-title">Safe Operating Sweet Spot (60%–80%)</div>عند <code>ρ = ${rhoPct}%</code>، إنت واخد Throughput عالي (<code>${lambda.toFixed(1)} req/s</code>) وفي نفس الوقت الـ Queue صغير (<code>L = ${L.toFixed(2)}</code>) والـ Latency لسه تحت السيطرة (<code>${wMs.toFixed(1)} ms</code>). ده الهدف في معظم الـ Servers والـ <code>Memory Controllers</code>!`;
+        } else if (rhoPct < 92) {
+          qVerdict.className = "callout warning";
+          qVerdict.innerHTML = `<div class="callout-title">Approaching Saturation (${rhoPct}%)</div>بداية زحمة! عند <code>ρ = ${rhoPct}%</code>، الـ <code>Throughput</code> زاد حاجة بسيطة، لكن الـ Avg Latency نط لـ <strong><code>${mult.toFixed(2)}x</code></strong> (<code>${wMs.toFixed(1)} ms</code>) والـ <code>p99 Tail Latency</code> وصل لـ <code>${p99Ms.toFixed(0)} ms</code>!`;
+        } else {
+          qVerdict.className = "callout pitfall";
+          qVerdict.innerHTML = `<div class="callout-title">⚠ Saturation Cliff (${rhoPct}%)</div>كارثة في الـ <code>Latency</code>! عند <code>ρ = ${rhoPct}%</code> إنت كسبت كام Request زيادة بالعافية في الـ <code>Throughput</code>، لكن الـ Latency انفجرت لـ <strong><code>${mult.toFixed(1)}x</code></strong> (<code>${wMs.toFixed(1)} ms</code>) والـ <code>p99</code> وصل <strong><code>${(p99Ms / 1000).toFixed(2)} s</code></strong> وعندك <code>${L.toFixed(1)}</code> Requests محبوسين في الـ Queue!`;
+        }
+      }
+
+      window.applyQueuePreset = function (rhoVal) {
+        qRhoEl.value = rhoVal;
+        updateQueueLab();
+      };
+
+      qRhoEl.addEventListener("input", updateQueueLab);
+      qTsEl.addEventListener("input", updateQueueLab);
+      updateQueueLab();
+    })();
+  </script>
+</body>
+</html>
