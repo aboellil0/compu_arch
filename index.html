@@ -14,8 +14,23 @@
     .app-shell {
       display: flex;
       height: 100vh;
-      width: 100vw;
+      height: 100dvh;
+      width: 100%;
       background: var(--bg);
+      overflow: hidden;
+    }
+
+    /* Mobile backdrop overlay for sidebar drawer */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 25;
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
     }
 
     /* Sidebar */
@@ -34,6 +49,16 @@
     .brand {
       padding: 16px 18px 14px;
       border-bottom: 1px solid var(--line);
+      position: relative;
+    }
+
+    .sidebar-close {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 4px 9px;
+      font-size: 0.88rem;
     }
 
     .brand-kicker {
@@ -230,8 +255,10 @@
 
     .frame-wrap {
       flex: 1;
+      min-height: 0;
       position: relative;
       background: var(--bg);
+      overflow: hidden;
     }
 
     iframe#page-frame {
@@ -248,26 +275,67 @@
         top: 0;
         right: 0;
         bottom: 0;
+        width: min(300px, 86vw);
         transform: translateX(100%);
       }
       .sidebar.open {
         transform: translateX(0);
       }
+      .sidebar-close {
+        display: inline-flex;
+      }
       .menu-toggle {
         display: inline-flex;
+        flex-shrink: 0;
       }
       .topbar-sub,
       .hide-mobile {
         display: none;
       }
     }
+
+    @media (max-width: 720px) {
+      .topbar {
+        height: auto;
+        padding: 8px 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .topbar-right {
+        width: 100%;
+        gap: 8px;
+      }
+      .topbar-title-wrap {
+        flex: 1;
+        min-width: 0;
+      }
+      .topbar-title {
+        font-size: 0.92rem;
+      }
+      .topbar-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr auto auto;
+        gap: 6px;
+      }
+      .topbar-actions .btn-sm {
+        padding: 6px 8px;
+        font-size: 0.8rem;
+        min-height: 36px;
+        text-align: center;
+        white-space: nowrap;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
+        <button class="btn sidebar-close" id="sidebar-close" type="button" aria-label="إغلاق القائمة">✕</button>
         <div class="brand-kicker">ITI · Computer Architecture</div>
         <h1>Computer Architecture Lab</h1>
         <p>شرح بالمصري · English terms زي ما المهندسين بيقولوها · Interactive labs</p>
@@ -402,7 +470,19 @@
       const progressText = document.getElementById("progress-text");
       const progressBar = document.getElementById("progress-bar");
       const sidebar = document.getElementById("sidebar");
+      const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+      const sidebarClose = document.getElementById("sidebar-close");
       const menuToggle = document.getElementById("menu-toggle");
+
+      function closeSidebar() {
+        sidebar.classList.remove("open");
+        sidebarBackdrop.classList.remove("open");
+      }
+
+      function toggleSidebar() {
+        const isOpen = sidebar.classList.toggle("open");
+        sidebarBackdrop.classList.toggle("open", isOpen);
+      }
 
       let currentIndex = 0;
       let doneSet = new Set();
@@ -466,7 +546,7 @@
           `;
           btn.addEventListener("click", () => {
             loadModule(idx);
-            sidebar.classList.remove("open");
+            closeSidebar();
           });
           navList.appendChild(btn);
         });
@@ -519,9 +599,9 @@
         renderNav(e.target.value);
       });
 
-      menuToggle.addEventListener("click", () => {
-        sidebar.classList.toggle("open");
-      });
+      menuToggle.addEventListener("click", toggleSidebar);
+      sidebarBackdrop.addEventListener("click", closeSidebar);
+      sidebarClose.addEventListener("click", closeSidebar);
 
       frame.addEventListener("load", () => {
         if (frame.contentWindow) {

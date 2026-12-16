@@ -110,7 +110,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      min-width: 240px;
+      min-width: min(240px, 100%);
       flex: 1;
       max-width: 340px;
     }
@@ -392,10 +392,12 @@
     .bitfield-bar {
       direction: ltr;
       display: grid;
-      grid-template-columns: repeat(32, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(32, minmax(16px, 1fr));
+      gap: 3px;
       margin: 14px 0 10px;
       background: var(--input);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 10px;
       border-radius: var(--radius-md);
       border: 1px solid var(--line);
