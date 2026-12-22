@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Hazards &amp; Forwarding | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific restrained styles (CSS variables only — zero hex/rgba/gradients/shadows) */
+    .code-block {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin: 12px 0;
+      line-height: 1.7;
+      overflow-x: auto;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .code-line .ln {
+      color: var(--muted);
+      font-weight: 700;
+      min-width: 26px;
+    }
+
+    .code-line.hl-src {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .code-line.hl-dst {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+    }
+
+    .code-line.hl-bad {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+    }
+
+    .code-line.hl-good {
+      background: var(--good-soft);
+      border-color: var(--good);
+    }
+
+    .reg-d {
+      color: var(--c2);
+      font-weight: 700;
+    }
+
+    .reg-s {
+      color: var(--c1);
+      font-weight: 700;
+    }
+
+    /* Info mini-cards inside grids */
+    .info-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+    }
+
+    .info-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    .info-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    .tag-pill {
+      display: inline-block;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+    }
+
+    .tag-pill.bad {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .tag-pill.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .tag-pill.good {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .tag-pill.accent {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Dependency Explorer Cards */
+    .dep-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .dep-item {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .dep-item:hover,
+    .dep-item.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dep-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .dep-pair {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Solution cards */
+    .sol-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .sol-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sol-card.bad-sol {
+      border-inline-start: 3px solid var(--bad);
+    }
+
+    .sol-card.warn-sol {
+      border-inline-start: 3px solid var(--warn);
+    }
+
+    .sol-card.good-sol {
+      border-inline-start: 3px solid var(--good);
+    }
+
+    .sol-card.accent-sol {
+      border-inline-start: 3px solid var(--accent);
+    }
+
+    .sol-card h4 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    .sol-card p,
+    .sol-card ul {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    .sol-card ul {
+      padding-inline-start: 18px;
+    }
+
+    /* Pipeline Space-Time tables inside Simulator */
+    table.pipe-grid {
+      width: 100%;
+      border-collapse: collapse;
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+      min-width: 660px;
+      background: var(--card);
+    }
+
+    table.pipe-grid th,
+    table.pipe-grid td {
+      border: 1px solid var(--line);
+      padding: 7px 5px;
+      text-align: center;
+    }
+
+    table.pipe-grid th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    table.pipe-grid th.cur-cc {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    table.pipe-grid th.inst-col,
+    table.pipe-grid td.inst-col {
+      text-align: left;
+      padding: 7px 10px;
+      min-width: 155px;
+      color: var(--ink);
+      font-weight: 700;
+      background: var(--bg);
+    }
+
+    table.pipe-grid td.future-col {
+      opacity: 0.35;
+    }
+
+    .stg {
+      display: inline-block;
+      min-width: 40px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.76rem;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .stg.if { border-color: var(--c1); color: var(--c1); }
+    .stg.id { border-color: var(--c4); color: var(--c4); }
+    .stg.ex { border-color: var(--c5); color: var(--c5); }
+    .stg.mem { border-color: var(--accent); color: var(--accent); }
+    .stg.wb { border-color: var(--c3); color: var(--c3); }
+
+    .stg.stall {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .stg.stale {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .stg.fwd {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    .math-inline {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <!-- HEADER & TOC -->
+    <header class="top">
+      <div class="kicker">MODULE 09 · DATA HAZARDS &amp; BYPASSING</div>
+      <h1>Data Hazards &amp; Forwarding — مشاكل الاعتماد على البيانات وحلولها الهندسية</h1>
+      <p>
+        لما نرص الـ Instructions ورا بعض في Pipeline واحد، بيظهر أكبر عدو للـ Throughput:
+        إن Instruction جديدة تقرأ Register قبل ما الـ Instruction اللي قبلها تكتب فيه! في الدرس ده هنفهم جذور الـ Data Dependencies، ليه الحلول السهلة بتفشل، وإزاي الـ Forwarding بيحل المشكلة — وبأي تمن في الـ Hardware.
+      </p>
+      <nav class="toc" aria-label="Module Sections">
+        <a href="#sec1">1 · المشكلة الأساسية</a>
+        <a href="#sec2">2 · تصنيف الـ Dependencies</a>
+        <a href="#sec3">3 · حلول الـ RAW (الناجح والفاشل)</a>
+        <a href="#sec4">4 · معمارية الـ Forwarding</a>
+        <a href="#sec5">5 · محاكي الـ Pipeline</a>
+        <a href="#sec6">6 · معادلات الأداء</a>
+        <a href="#sec7">7 · منظور الـ PnR والاختبار</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1 -->
+    <section class="card" id="sec1">
+      <h2>1 · The Core Problem — Why Data Dependencies Break a Pipeline (المشكلة الأساسية)</h2>
+      <p class="sub">
+        ليه الاعتماد على نفس الـ Register بيتحول لكارثة بمجرد ما نشغل الـ Pipelining؟
+      </p>
+
+      <p>
+        في الـ Single-Cycle Processor، كل Instruction بتخلص تماماً وتكتب نتيجتها في الـ <code>Register File</code> قبل ما الـ Instruction اللي بعدها تبدأ أصلاً.
+        إنما في الـ 5-Stage Pipeline (<span class="en">F → D → EX → M → WB</span>)، الـ Instructions بتشتغل <strong>Overlapped</strong> في نفس الوقت.
+      </p>
+
+      <p>
+        وهنا بتظهر الـ <strong>Data Hazard</strong>، يعني:
+        <b class="en-def">An instruction attempts to read a register before a preceding instruction has written its new value back to the Register File.</b>
+        بمعنى إن الـ Instruction الجديدة <code>I2</code> بتدخل مرحلة <code>D</code> (Decode &amp; Register Read) في Cycle 3 عشان تقرأ <code>R3</code> من الـ Register File،
+        في حين إن <code>I1</code> اللي بتحسب <code>R3</code> لسه مخلصتش — <code>I1</code> مش هتكتب النتيجة في الـ Register File غير في Cycle 5 (مرحلة <code>WB</code>)!
+        فالنتيجة إن <code>I2</code> بتقرأ <strong>Stale Data</strong> (القيمة القديمة اللي كانت في <code>R3</code> قبل <code>I1</code>)، والبرنامج بيطلع ناتج غلط تماماً.
+      </p>
+
+      <div class="note">
+        <strong>سياق هندسي مهم (Deeper Pipelines &amp; Fixed-Format ISA):</strong>
+        كل ما نزود عدد مراحل الـ Pipeline (Deeper Pipeline)، نقدر نرفع الـ Clock Frequency (<span class="math-inline">f<sub>max</sub></span>) لأن الـ Combinational Logic في كل Stage بيقل؛
+        لكن في المقابل بندفع تمنين: زيادة الـ <strong>Pipeline Latch Overhead</strong> (تأخير الـ Flip-Flops بين المراحل)، وزيادة عدد الـ <strong>Data Hazards</strong> لأن في Instructions أكتر In-Flight في نفس اللحظة.
+        اللي بيخلّي الـ Hardware قادر يكتشف الـ Hazards دي بسرعة هو استخدام <strong>Fixed-Format Instructions</strong> (زي RISC):
+        لأن مكان الـ Source Registers (<code>rs1</code>, <code>rs2</code>) والـ Destination Register (<code>rd</code>) ثابت في نفس الـ Bit Positions لكل الـ Instructions، فدوائر الـ Decode والمقارنة (Comparators) بتكون موحدة وسريعة جداً.
+      </div>
+
+      <!-- FIGURE 1 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 250" role="img" aria-label="5-stage pipeline overlap causing RAW data hazard between I1 and I2">
+            <rect x="8" y="8" width="744" height="234" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+
+            <!-- Cycle headers -->
+            <text x="18" y="34" font-size="12" font-weight="700" fill="var(--muted)">Instruction</text>
+            <text x="200" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">CC1</text>
+            <text x="295" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">CC2</text>
+            <text x="390" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--bad)">CC3 (Read!)</text>
+            <text x="485" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">CC4</text>
+            <text x="580" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--good)">CC5 (Write!)</text>
+            <text x="675" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">CC6</text>
+
+            <line x1="18" y1="44" x2="736" y2="44" stroke="var(--line)" stroke-width="1" />
+
+            <!-- I1 row -->
+            <text x="18" y="82" font-size="12.5" font-weight="700" fill="var(--ink)">I1: ADD R3, R1, R2</text>
+            <rect x="162" y="60" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="200" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">F</text>
+
+            <rect x="257" y="60" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.4" />
+            <text x="295" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c4)">D</text>
+
+            <rect x="352" y="60" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c5)" stroke-width="1.4" />
+            <text x="390" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c5)">EX (R3 ready)</text>
+
+            <rect x="447" y="60" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.4" />
+            <text x="485" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">M</text>
+
+            <rect x="542" y="60" width="76" height="32" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.8" />
+            <text x="580" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--good)">WB (R3→RF)</text>
+
+            <!-- I2 row -->
+            <text x="18" y="150" font-size="12.5" font-weight="700" fill="var(--ink)">I2: SUB R5, R3, R4</text>
+            <rect x="257" y="128" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.4" />
+            <text x="295" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">F</text>
+
+            <rect x="352" y="128" width="76" height="32" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.8" />
+            <text x="390" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--bad)">D (Reads R3!)</text>
+
+            <rect x="447" y="128" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c5)" stroke-width="1.4" />
+            <text x="485" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c5)">EX (Stale!)</text>
+
+            <rect x="542" y="128" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.4" />
+            <text x="580" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">M</text>
+
+            <rect x="637" y="128" width="76" height="32" rx="6" fill="var(--bg)" stroke="var(--c3)" stroke-width="1.4" />
+            <text x="675" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c3)">WB</text>
+
+            <!-- Time-travel backward arrow showing impossible RF write-before-read -->
+            <path d="M 580 94 L 580 190 L 390 190 L 390 165" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4" />
+            <polygon points="385,168 395,168 390,160" fill="var(--bad)" />
+
+            <rect x="405" y="176" width="165" height="26" rx="6" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.2" />
+            <text x="487" y="193" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">Time Gap: 2 Cycles Too Late!</text>
+
+            <text x="18" y="224" font-size="11.5" fill="var(--muted)">
+              Notice: I1 computes R3 at the end of EX (CC3), but does not write RF until CC5 — while I2 reads RF in CC3!
+            </text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 1</span>
+          The Classic RAW Data Hazard — الـ Instruction <code>I2</code> بتقرأ <code>R3</code> من الـ Register File في Cycle 3 قبل ما <code>I1</code> تكتب القيمة الجديدة في Cycle 5، والنتيجة إن <code>I2</code> بتشتغل بـ Stale Data.
+        </figcaption>
+      </figure>
+
+      <div class="takeaway">
+        الـ <code>Data Hazard</code> بيحصل لما Pipeline Overlap يخلي Instruction تقرأ Register من الـ Register File قبل ما Instruction أقدم منها تخلص مرحلة <code>WB</code>، يعني: <b class="en-def">Reading stale register state due to overlapped pipeline execution</b>.
+      </div>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section class="card" id="sec2">
+      <h2>2 · The 4 Types of Dependencies — RAW, RAR, WAW, WAR (تصنيف الـ Dependencies)</h2>
+      <p class="sub">
+        مش كل اعتماد على نفس الـ Register بيعمل مشكلة! تعالَ نحلل الـ 4 أنواع على مثال عملي من 5 Instructions.
+      </p>
+
+      <p>
+        لو عندنا Instruction أقدم <span class="math-inline">i</span> و Instruction أحدث <span class="math-inline">j</span> (يعني <span class="math-inline">i</span> بتسبق <span class="math-inline">j</span> في الـ Program Order)، وكل واحدة ليها Destination Register <code>D</code> و Source Registers <code>S<sub>1</sub>, S<sub>2</sub></code>.
+        بمقارنة مخرجات ومدخلات الاتنين (<code>D<sub>i</sub>, S<sub>i</sub></code> مع <code>D<sub>j</sub>, S<sub>j</sub></code>) بيطلع عندنا 4 احتمالات أساسية للـ Dependencies:
+      </p>
+
+      <div class="grid-2">
+        <div class="info-card">
+          <span class="tag-pill bad">RAW · TRUE / ESSENTIAL</span>
+          <h4>Read After Write (<span class="math-inline">D<sub>i</sub> &cap; S<sub>j</sub> &ne; &empty;</span>)</h4>
+          <p>
+            يعني: <b class="en-def">Instruction j reads a register written by older instruction i.</b>
+            ده <strong>True Data Dependency</strong> — في قيمة حقيقية بتتنقل من <span class="math-inline">i</span> لـ <span class="math-inline">j</span> (Data Flow). لو الترتيب اتكسر، البرنامج يطلع ناتج غلط! ده النوع الوحيد اللي بيعمل Hazard في الـ 5-Stage In-Order Pipeline العادي.
+          </p>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill good">RAR · NOT A HAZARD</span>
+          <h4>Read After Read (<span class="math-inline">S<sub>i</sub> &cap; S<sub>j</sub> &ne; &empty;</span>)</h4>
+          <p>
+            يعني: <b class="en-def">Both instructions only read the same register.</b>
+            القراءة مبتغيرش القيمة! فممكن <span class="math-inline">i</span> و <span class="math-inline">j</span> يقرأوا نفس الـ Register في أي ترتيب أو حتى في نفس الـ Cycle من غير أي Hazard.
+          </p>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill warn">WAW · OUTPUT / NAME DEP</span>
+          <h4>Write After Write (<span class="math-inline">D<sub>i</sub> &cap; D<sub>j</sub> &ne; &empty;</span>)</h4>
+          <p>
+            يعني: <b class="en-def">Both instructions write to the same destination register.</b>
+            دي <strong>False (Name) Dependency</strong> — مفيش Data بتتنقل بينهم، هما بس اتفقوا يستخدموا نفس اسم الـ Register!
+            آمنة في 5-Stage In-Order، لكنها خطيرة جداً في <strong>Multi-Cycle Units</strong> (زي <code>DIV</code>/<code>MUL</code>) أو <strong>Out-of-Order (OoO)</strong> لو <span class="math-inline">j</span> خلصت وكتبت قبل <span class="math-inline">i</span>.
+          </p>
+        </div>
+
+        <div class="info-card">
+          <span class="tag-pill warn">WAR · ANTI-DEPENDENCY</span>
+          <h4>Write After Read (<span class="math-inline">S<sub>i</sub> &cap; D<sub>j</sub> &ne; &empty;</span>)</h4>
+          <p>
+            يعني: <b class="en-def">Instruction j writes a register that older instruction i still needs to read.</b>
+            برضه <strong>False (Name) Dependency</strong>! آمنة في الـ 5-Stage In-Order لأن <span class="math-inline">i</span> بتقرأ بدري في <code>D</code> قبل ما <span class="math-inline">j</span> تكتب في <code>WB</code>.
+            لكنها بتعمل Hazard لو الـ Pipeline بيقرأ متأخر أو بينفذ <strong>Out-of-Order</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- FIGURE 2 -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 220" role="img" aria-label="2x2 matrix of RAW, RAR, WAW, WAR dependencies">
+            <rect x="8" y="8" width="744" height="204" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+
+            <!-- Axis headers -->
+            <text x="115" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">Older (i) \ Younger (j)</text>
+            <text x="355" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c1)">j Reads (S_j)</text>
+            <text x="605" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c2)">j Writes (D_j)</text>
+
+            <text x="115" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c2)">i Writes (D_i)</text>
+            <text x="115" y="168" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--c1)">i Reads (S_i)</text>
+
+            <!-- Cell: RAW -->
+            <rect x="235" y="56" width="240" height="66" rx="8" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.5" />
+            <text x="355" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="var(--bad)">RAW (Read After Write)</text>
+            <text x="355" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">True Data Flow · Hazard in In-Order!</text>
+
+            <!-- Cell: WAW -->
+            <rect x="490" y="56" width="240" height="66" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="610" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn)">WAW (Write After Write)</text>
+            <text x="610" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">Name Dep · Risk in Multi-Cycle / OoO</text>
+
+            <!-- Cell: RAR -->
+            <rect x="235" y="132" width="240" height="66" rx="8" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="355" y="156" text-anchor="middle" font-size="13" font-weight="700" fill="var(--good)">RAR (Read After Read)</text>
+            <text x="355" y="176" text-anchor="middle" font-size="11" fill="var(--ink)">No Data Mutation · Never a Hazard</text>
+
+            <!-- Cell: WAR -->
+            <rect x="490" y="132" width="240" height="66" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.5" />
+            <text x="610" y="156" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn)">WAR (Write After Read)</text>
+            <text x="610" y="176" text-anchor="middle" font-size="11" fill="var(--ink)">Name Dep · Risk in OoO / Late-Read</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 2</span>
+          2×2 Dependency Classification Matrix — الـ <code>RAW</code> بس هو الـ True Dependency (نقل بيانات حقيقي)، أما <code>WAW</code> و<code>WAR</code> فهما Name Dependencies ناتجة عن إعادة استخدام نفس أسماء الـ Registers.
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE DEPENDENCY EXPLORER -->
+      <div class="lab-panel" id="dep-explorer">
+        <div class="lab-header">
+          <h3>Interactive Dependency Explorer: Analyze I1..I5</h3>
+          <span class="lab-badge">RAW · RAR · WAW · WAR</span>
+        </div>
+        <p class="sub">
+          اختار نوع الـ Dependency عشان تشوف كل الأزواج المتأثرة في الكود، أو دوس على أي زوج عشان يعلّم على الـ Source والـ Destination في الكود:
+        </p>
+
+        <div class="btn-row" id="dep-filter-btns">
+          <button type="button" class="btn btn-sm active" data-type="ALL">Show All (8)</button>
+          <button type="button" class="btn btn-sm" data-type="RAW">RAW (True)</button>
+          <button type="button" class="btn btn-sm" data-type="RAR">RAR (Safe)</button>
+          <button type="button" class="btn btn-sm" data-type="WAW">WAW (Output)</button>
+          <button type="button" class="btn btn-sm" data-type="WAR">WAR (Anti)</button>
+        </div>
+
+        <div class="code-block" id="dep-code-box">
+          <div class="code-line" data-inst="I1"><span class="ln">I1:</span><span>DIV  <span class="reg-d">R3</span>, <span class="reg-s">R1</span>, <span class="reg-s">R2</span></span></div>
+          <div class="code-line" data-inst="I2"><span class="ln">I2:</span><span>ADD  <span class="reg-d">R5</span>, <span class="reg-s">R3</span>, <span class="reg-s">R2</span></span></div>
+          <div class="code-line" data-inst="I3"><span class="ln">I3:</span><span>MUL  <span class="reg-d">R1</span>, <span class="reg-s">R2</span>, <span class="reg-s">R6</span></span></div>
+          <div class="code-line" data-inst="I4"><span class="ln">I4:</span><span>ADD  <span class="reg-d">R5</span>, <span class="reg-s">R1</span>, <span class="reg-s">R5</span></span></div>
+          <div class="code-line" data-inst="I5"><span class="ln">I5:</span><span>MUL  <span class="reg-d">R4</span>, <span class="reg-s">R2</span>, <span class="reg-s">R6</span></span></div>
+        </div>
+
+        <div class="dep-list" id="dep-list"></div>
+      </div>
+
+      <div class="takeaway">
+        الـ <code>RAW</code> هي <strong>True (Essential) Dependency</strong> بتفرض ترتيب تنفيذي حقيقي، أما <code>WAW</code> و<code>WAR</code> فهما <strong>False (Name) Dependencies</strong> بسبب تكرار أسماء الـ Registers، والـ <code>RAR</code> مش Hazard أصلاً.
+      </div>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section class="card" id="sec3">
+      <h2>3 · All Possible Solutions for RAW Hazards — Including Bad Ones &amp; Why They Fail!</h2>
+      <p class="sub">
+        عشان تفهم ليه المهندسين استقروا على الـ Forwarding، لازم تشوف كل الحلول البديلة وتعرف ليه الحلول السهلة بتنهار.
+      </p>
+
+      <div class="sol-grid">
+        <div class="sol-card bad-sol">
+          <span class="tag-pill bad">SOLUTION 1 · BAD</span>
+          <h4>Software NOP Insertion (Static Interlocking)</h4>
+          <p>
+            الـ Compiler يحط <code>NOP</code> (No-Operation) يدوي بين كل Instruction واللي بتعتمد عليها لحد ما الأولى توصل لـ <code>WB</code>.
+          </p>
+          <ul>
+            <li><strong>Code Bloat:</strong> حجم البرنامج بيكبر جداً وبيستنزف الـ <code>I-Cache</code>.</li>
+            <li><strong>Breaks Binary Compatibility:</strong> لو الـ CPU الجيل الجديد بقى 7 Stages بدل 5، الكود القديم اللي فيه اتنين <code>NOP</code> هيشتغل غلط وهتضطر تعمل Recompile لكل البرامج!</li>
+          </ul>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">SOLUTION 2 · SIMPLE HW, BAD CPI</span>
+          <h4>Hardware Stalling / Interlocking</h4>
+          <p>
+            الـ Hardware يكتشف التطابق بين <code>ID.rs</code> و <code>EX.rd</code> أو <code>M.rd</code>، فيجمّد الـ <code>PC</code> و <code>IF/ID</code> latch ويدخّل <strong>Bubble (NOP)</strong> في <code>ID/EX</code>.
+          </p>
+          <ul>
+            <li>صحيح بيحافظ على صحة البيانات والـ Binary Compatibility.</li>
+            <li><strong>CPI Disaster:</strong> في الكود المتسلسل المعتاد، كل RAW بيعمل 1–2 Stall Cycles، فـ <code>CPI</code> بينط من <code>1.0</code> لـ <code>2.5–3.0</code>!</li>
+          </ul>
+        </div>
+
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">SOLUTION 3 · COMPILER HELPER</span>
+          <h4>Instruction Scheduling / Reordering</h4>
+          <p>
+            الـ Compiler يعيد ترتيب الـ Instructions عشان يحشر Instructions مستقلة بين <code>I1</code> و <code>I2</code> فتشتغل بدل الـ Stall.
+          </p>
+          <ul>
+            <li><strong>Incomplete Solution:</strong> مفيد جداً، لكنه محدود بحجم الـ <strong>Basic Block</strong> (عادة 4–6 Instructions قبل أي Branch) وبمشكلة الـ <strong>Pointer Aliasing</strong> في الذاكرة.</li>
+          </ul>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">SOLUTION 4 · BAD EX→RF vs. HALF-CYCLE</span>
+          <h4>Direct EX→RF Write vs. Half-Cycle WB/D</h4>
+          <p>
+            طب ليه منكتبش من <code>EX</code> مباشرة للـ Register File؟ ده <strong>فاشل هندسياً</strong> لأنك هتحتاج Multiple Write Ports (مساحة وطاقة بتزيد بـ <span class="math-inline">O(P<sup>2</sup>)</span>) وكمان هتكسر الـ <strong>In-Order Commit &amp; Precise Exceptions</strong> لو <code>I2</code> عملت Exception في <code>M</code>!
+          </p>
+          <p>
+            <strong>إنما الخدعة الذكية (Half-Cycle Trick):</strong> نخلي الـ Register File يكتب في <strong>النص الأول من الـ Cycle</strong> (Falling Edge في <code>WB</code>) ويقرأ في <strong>النص التاني</strong> (Rising Edge في <code>D</code>). ده بيحل مشكلة المسافة 3 Cycles (<code>I1</code> في <code>WB</code> و<code>I4</code> في <code>D</code>) ببلاش!
+          </p>
+        </div>
+
+        <div class="sol-card good-sol">
+          <span class="tag-pill good">SOLUTION 5 · STANDARD (WITH REAL COSTS!)</span>
+          <h4>Forwarding / Bypassing (Feedback + 64-bit MUXes)</h4>
+          <p>
+            النتيجة بتجهز فعلياً في نهاية <code>EX</code> (أو <code>M</code> لـ Load)! فبدل ما نستنى <code>WB</code>، بناخد الأسلاك مباشرة من <code>EX/M</code> و <code>M/WB</code> latches ونرجّعها لـ <strong>64-bit MUXes</strong> قبل الـ ALU في مرحلة <code>EX</code>.
+          </p>
+          <ul>
+            <li><strong>1. Routing Congestion:</strong> 64-bit Feedback Buses راجعة لورا بتاكل الـ Metal Layers وتعمل Crosstalk.</li>
+            <li><strong>2. Critical Path (<span class="math-inline">f<sub>max</sub></span>) Penalty:</strong> الـ 3-to-1 / 4-to-1 64-bit MUX + Wire RC Delay قبل الـ ALU بيبطئوا الـ Clock.</li>
+            <li><strong>3. Area &amp; Dynamic Power:</strong> MUXes عريضة وComparators بتحرق طاقة كل Cycle.</li>
+            <li><strong>4. Still Incomplete:</strong> الـ <strong>Load-Use Hazard</strong> لسه محتاج 1 Stall Cycle، وفي الـ <strong>Superscalar</strong> (<span class="math-inline">W</span>-wide, <span class="math-inline">S</span>-stage) الأسلاك بتنفجر كـ <span class="math-inline">O(W<sup>2</sup> &times; S)</span>!</li>
+          </ul>
+        </div>
+
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">SOLUTION 6 · FOR WAW &amp; WAR</span>
+          <h4>Register Renaming (Brief Preview)</h4>
+          <p>
+            لحل الـ False Dependencies (<code>WAW</code> و<code>WAR</code>) في الـ Out-of-Order CPUs، الـ Hardware بيفصل بين الـ <strong>Architectural Registers</strong> (<code>R1..R31</code>) وعدد أكبر من الـ <strong>Physical Registers</strong> (<code>P1..P64</code>).
+          </p>
+          <p>
+            فلو <code>I3</code> هتكتب في <code>R1</code>، الـ Rename Table بيديها Physical Register جديد <code>P33</code>، فتنتهي مشكلة الـ <code>WAR</code> والـ <code>WAW</code> تماماً!
+          </p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Solution</th>
+              <th>Target Hazard</th>
+              <th>CPI Impact</th>
+              <th>Hardware Cost</th>
+              <th>Binary Compat.</th>
+              <th>Engineering Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>1. Software NOPs</code></td>
+              <td>RAW</td>
+              <td>Very Bad (Bloated)</td>
+              <td>Zero</td>
+              <td>Broken!</td>
+              <td>غير مقبول في الـ Modern CPUs</td>
+            </tr>
+            <tr>
+              <td><code>2. HW Stall Only</code></td>
+              <td>RAW</td>
+              <td>Bad (2.5–3.0 CPI)</td>
+              <td>Low (Comparators)</td>
+              <td>Yes</td>
+              <td>بيستخدم بس لما الـ Forwarding ميعرفش يلحق (Load-Use)</td>
+            </tr>
+            <tr>
+              <td><code>3. Compiler Scheduling</code></td>
+              <td>RAW / Load-Use</td>
+              <td>Helps hide 1-cycle stalls</td>
+              <td>Zero</td>
+              <td>Yes</td>
+              <td>مكمل ممتاز للـ Hardware</td>
+            </tr>
+            <tr>
+              <td><code>4. Half-Cycle WB/D</code></td>
+              <td>RAW (Distance = 3)</td>
+              <td>Zero Stalls</td>
+              <td>Tiny (Clocking)</td>
+              <td>Yes</td>
+              <td>أساسي في كل الـ Pipelines</td>
+            </tr>
+            <tr>
+              <td><code>5. Forwarding + MUXes</code></td>
+              <td>RAW (Distance = 1, 2)</td>
+              <td>Near 1.0 CPI</td>
+              <td>High (Routing, <span class="math-inline">f<sub>max</sub></span>, Power)</td>
+              <td>Yes</td>
+              <td>الحل القياسي، بس محتاج حذر في الـ PnR والـ Superscalar</td>
+            </tr>
+            <tr>
+              <td><code>6. Register Renaming</code></td>
+              <td>WAW &amp; WAR</td>
+              <td>Enables OoO ILP</td>
+              <td>High (RAT + Phys RF)</td>
+              <td>Yes</td>
+              <td>أساسي في كل معالجات الـ OoO</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="takeaway">
+        الـ <code>Forwarding</code> مع الـ <code>Half-Cycle WB/D</code> والـ <code>1-Cycle Load-Use Stall</code> هما التوليفة القياسية في الـ In-Order Pipeline، لكن الـ Forwarding مش مجاني — بيكلفنا <strong>Routing Congestion</strong> و <strong>Critical Path MUX Delay</strong> و <strong>Dynamic Power</strong>.
+      </div>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section class="card" id="sec4">
+      <h2>4 · Whiteboard Datapath Architecture — معمارية الـ Forwarding والـ MUXes</h2>
+      <p class="sub">
+        بص على الرسمة الكاملة للـ 5-Stage Datapath وإزاي أسلاك الـ 64-bit Bypass بترجع من <code>EX/M</code> و <code>M/WB</code> لمداخل الـ ALU.
+      </p>
+
+      <p>
+        الـ <strong>Forwarding Unit</strong> بتقارن رقم الـ Destination Register في الـ Pipeline Latches اللي قدام (<code>EX/M.rd</code> و <code>M/WB.rd</code>) مع أرقام الـ Source Registers في مرحلة التنفيذ (<code>ID/EX.rs1</code> و <code>ID/EX.rs2</code>):
+      </p>
+      <ul>
+        <li><code>Select = 00</code>: خد القيمة العادية من الـ Register File (<code>ID/EX</code>).</li>
+        <li><code>Select = 10</code> (<strong>EX/M Forward</strong>): خد النتيجة الطازة من <code>EX/M</code> latch (المسافة 1 Cycle).</li>
+        <li><code>Select = 01</code> (<strong>M/WB Forward</strong>): خد النتيجة من <code>M/WB</code> latch (المسافة 2 Cycles).</li>
+      </ul>
+
+      <div class="callout tip">
+        <div class="callout-title">Double Data Hazard Priority (أولوية الـ EX/M على الـ M/WB):</div>
+        لو عندنا 3 Instructions ورا بعض بيكتبوا ويقرأوا نفس الـ Register (زي <code>ADD R1,R1,R2</code> ثم <code>ADD R1,R1,R3</code> ثم <code>ADD R1,R1,R4</code>)، الاتنين <code>EX/M.rd</code> و <code>M/WB.rd</code> هيساووا <code>R1</code>!
+        ساعتها الـ Forwarding Unit لازم تدي الأولوية لـ <strong>EX/M</strong> (<code>10</code>) لأنه هو الأحدث، وتمنع الـ <code>M/WB</code> (<code>01</code>) إلا لو <code>EX/M.rd != ID/EX.rs</code>.
+      </div>
+
+      <!-- FIGURE 3: Whiteboard Datapath -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 820 340" role="img" aria-label="5-stage pipeline datapath with EX/M and M/WB 64-bit forwarding buses and MUXes">
+            <rect x="6" y="6" width="808" height="328" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="1.2" />
+
+            <!-- Stage labels at top -->
+            <text x="58" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c1)">F</text>
+            <text x="170" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c4)">D</text>
+            <text x="380" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c5)">EX (MUXes + ALU)</text>
+            <text x="585" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">M</text>
+            <text x="740" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c3)">WB</text>
+
+            <!-- I-Mem (F) -->
+            <rect x="20" y="68" width="76" height="90" rx="6" fill="var(--bg)" stroke="var(--c1)" stroke-width="1.5" />
+            <text x="58" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">I-Mem</text>
+            <text x="58" y="126" text-anchor="middle" font-size="10" fill="var(--muted)">PC → Inst</text>
+
+            <!-- IF/ID Latch -->
+            <rect x="108" y="54" width="14" height="124" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="115" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">IF/ID</text>
+
+            <!-- Register File (D) -->
+            <rect x="134" y="68" width="84" height="96" rx="6" fill="var(--bg)" stroke="var(--c4)" stroke-width="1.5" />
+            <text x="176" y="106" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Reg File</text>
+            <text x="176" y="122" text-anchor="middle" font-size="10" fill="var(--muted)">Read rs1, rs2</text>
+            <text x="176" y="136" text-anchor="middle" font-size="9.5" fill="var(--good)">Half-Cycle WB</text>
+
+            <!-- ID/EX Latch -->
+            <rect x="230" y="54" width="14" height="124" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="237" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">ID/EX</text>
+
+            <!-- Wires from IF/ID -> RF -> ID/EX -->
+            <line x1="96" y1="114" x2="108" y2="114" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="122" y1="114" x2="134" y2="114" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="218" y1="88" x2="230" y2="88" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="218" y1="142" x2="230" y2="142" stroke="var(--ink)" stroke-width="1.5" />
+
+            <!-- 64-bit MUX A & MUX B -->
+            <polygon points="295,62 325,70 325,104 295,112" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="310" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">MUX A</text>
+
+            <polygon points="295,120 325,128 325,162 295,170" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="310" y="148" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">MUX B</text>
+
+            <!-- Wires ID/EX -> MUXes with /64 slash -->
+            <line x1="244" y1="88" x2="295" y2="88" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="264" y1="82" x2="270" y2="94" stroke="var(--ink)" stroke-width="1.3" />
+            <text x="267" y="78" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">64</text>
+
+            <line x1="244" y1="142" x2="295" y2="142" stroke="var(--ink)" stroke-width="1.5" />
+            <line x1="264" y1="136" x2="270" y2="148" stroke="var(--ink)" stroke-width="1.3" />
+            <text x="267" y="132" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">64</text>
+
+            <!-- ALU -->
+            <polygon points="365,68 425,90 425,140 365,162 365,126 382,115 365,104" fill="var(--bg)" stroke="var(--c5)" stroke-width="1.8" />
+            <text x="398" y="119" text-anchor="middle" font-size="12" font-weight="700" fill="var(--c5)">ALU</text>
+
+            <!-- MUX -> ALU -->
+            <line x1="325" y1="88" x2="365" y2="88" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="325" y1="142" x2="365" y2="142" stroke="var(--ink)" stroke-width="1.6" />
+
+            <!-- EX/M Latch -->
+            <rect x="478" y="54" width="14" height="124" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="485" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">EX/M</text>
+
+            <!-- ALU -> EX/M -->
+            <line x1="425" y1="115" x2="478" y2="115" stroke="var(--ink)" stroke-width="1.6" />
+            <line x1="448" y1="109" x2="454" y2="121" stroke="var(--ink)" stroke-width="1.3" />
+            <text x="451" y="104" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">64</text>
+
+            <!-- D-Mem (M) -->
+            <rect x="540" y="76" width="84" height="80" rx="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="582" y="112" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">D-Mem</text>
+            <text x="582" y="128" text-anchor="middle" font-size="10" fill="var(--muted)">Load / Store</text>
+
+            <line x1="492" y1="115" x2="540" y2="115" stroke="var(--ink)" stroke-width="1.5" />
+
+            <!-- M/WB Latch -->
+            <rect x="652" y="54" width="14" height="124" rx="3" fill="var(--elevated)" stroke="var(--line-strong)" stroke-width="1.4" />
+            <text x="659" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)">M/WB</text>
+
+            <line x1="624" y1="115" x2="652" y2="115" stroke="var(--ink)" stroke-width="1.5" />
+
+            <!-- WB stage -->
+            <rect x="700" y="86" width="82" height="58" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5" />
+            <text x="741" y="112" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--good)">WB MUX</text>
+            <text x="741" y="128" text-anchor="middle" font-size="9.5" fill="var(--ink-2)">Write to RF</text>
+
+            <line x1="666" y1="115" x2="700" y2="115" stroke="var(--ink)" stroke-width="1.5" />
+
+            <!-- WB back to RF (top rail) -->
+            <path d="M 741 86 L 741 42 L 176 42 L 176 64" fill="none" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="4 3" />
+            <polygon points="171,61 181,61 176,68" fill="var(--good)" />
+            <text x="460" y="37" text-anchor="middle" font-size="10" font-weight="700" fill="var(--good)">WB Write-Back Path (Half-Cycle)</text>
+
+            <!-- FORWARDING BUS 1: EX/M -> MUX A & B (64-bit) -->
+            <path d="M 514 115 L 514 236 L 278 236 L 278 98 L 295 98" fill="none" stroke="var(--c2)" stroke-width="2" />
+            <path d="M 278 152 L 295 152" fill="none" stroke="var(--c2)" stroke-width="2" />
+            <circle cx="514" cy="115" r="3.5" fill="var(--c2)" />
+            <text x="405" y="229" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c2)">EX/M Bypass Bus (64-bit) → Select = 10</text>
+
+            <!-- FORWARDING BUS 2: M/WB -> MUX A & B (64-bit) -->
+            <path d="M 680 115 L 680 264 L 260 264 L 260 76 L 295 76" fill="none" stroke="var(--c3)" stroke-width="2" />
+            <path d="M 260 130 L 295 130" fill="none" stroke="var(--c3)" stroke-width="2" />
+            <circle cx="680" cy="115" r="3.5" fill="var(--c3)" />
+            <text x="470" y="258" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c3)">M/WB Bypass Bus (64-bit) → Select = 01</text>
+
+            <!-- Forwarding Unit Box -->
+            <rect x="260" y="280" width="290" height="40" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="405" y="298" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">Forwarding Unit (Comparators)</text>
+            <text x="405" y="313" text-anchor="middle" font-size="9.5" fill="var(--ink-2)">Checks EX/M.rd &amp; M/WB.rd == ID/EX.rs1, rs2</text>
+
+            <!-- Control select lines to MUXes -->
+            <path d="M 310 280 L 310 170" fill="none" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="3 2" />
+            <text x="328" y="206" font-size="9.5" font-weight="700" fill="var(--accent)">Sel A/B</text>
+          </svg>
+        </div>
+        <figcaption>
+          <span class="fig-num">Figure 3</span>
+          Forwarding Datapath Architecture — أسلاك الـ <code>64-bit Bypass</code> بترجع من <code>EX/M</code> و <code>M/WB</code> لـ <code>MUX A</code> و <code>MUX B</code> قبل الـ ALU، والـ <code>Forwarding Unit</code> بتختار القيمة الصح أوتوماتيكياً.
+        </figcaption>
+      </figure>
+
+      <div class="takeaway">
+        الـ <code>Forwarding Unit</code> بتغذي <code>MUX A</code> و <code>MUX B</code> (بعرض 64-bit) بإشارات <code>Select</code> لاختيار أحدث قيمة من <code>EX/M</code> (أولوية أولى) أو <code>M/WB</code> (أولوية تانية) قبل ما تدخل الـ ALU.
+      </div>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section class="card" id="sec5">
+      <h2>5 · Interactive Pipeline &amp; Forwarding Simulator — محاكي الـ Pipeline والـ Bypassing</h2>
+      <p class="sub">
+        جرب بنفسك فرق الأداء وصحة البيانات بين: (1) بدون حماية، (2) Hardware Stall بس، و (3) Forwarding + MUXes — وكمان جرب تبدّل <code>Add</code> لـ <code>LW</code> عشان تشوف الـ Load-Use Hazard!
+      </p>
+
+      <div class="lab-panel" id="fwd-sim">
+        <div class="lab-header">
+          <h3>Interactive Lab: 4-Instruction Chain Simulator</h3>
+          <span class="lab-badge" id="sim-badge">FORWARDING + MUXES</span>
+        </div>
+
+        <div class="controls">
+          <div class="btn-row" id="sim-mode-btns" style="margin:0;">
+            <button type="button" class="btn btn-sm" data-mode="none">1. No Protection (Wrong Data)</button>
+            <button type="button" class="btn btn-sm" data-mode="stall">2. Hardware Stall Only</button>
+            <button type="button" class="btn btn-sm active" data-mode="fwd">3. Forwarding + MUXes</button>
+          </div>
+          <label>
+            <input type="checkbox" id="sim-loaduse" />
+            <span>حوّل <code>I1</code> لـ <code>LW R5, 0(R3)</code> (Load-Use Hazard)</span>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-sm btn-primary" id="sim-step">Step +1 Cycle</button>
+          <button type="button" class="btn btn-sm" id="sim-run">Auto Run</button>
+          <button type="button" class="btn btn-sm" id="sim-all">Show Full Execution</button>
+          <button type="button" class="btn btn-sm" id="sim-reset">Reset</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Current Cycle</div>
+            <div class="metric-val" id="m-cc">CC 1</div>
+            <div class="metric-sub" id="m-total">Total: 8 cycles</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Effective CPI</div>
+            <div class="metric-val" id="m-cpi">1.00</div>
+            <div class="metric-sub" id="m-bubbles">0 Stall Bubbles</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Active Bypass</div>
+            <div class="metric-val" id="m-bypass" style="font-size:0.98rem;">—</div>
+            <div class="metric-sub" id="m-mux">MUX Select: 00 (RF)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Data Correctness</div>
+            <div class="metric-val" id="m-status" style="font-size:1.05rem;">SAFE</div>
+            <div class="metric-sub" id="m-status-sub">All reads valid</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="pipe-grid" id="sim-table"></table>
+        </div>
+
+        <div class="callout" id="sim-explain"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section class="card" id="sec6">
+      <h2>6 · Equations &amp; Performance Trade-off — معادلات الأداء والـ Speedup</h2>
+      <p class="sub">
+        هل الـ Forwarding دايماً بيكسب؟ المعادلات بتورينا الصراع الحقيقي بين تقليل الـ <code>CPI</code> وبطء الـ <code>Clock Frequency</code> بسبب الـ 64-bit MUXes.
+      </p>
+
+      <div class="formula-box">
+        <div class="formula-main">CPI<sub>eff</sub> = CPI<sub>ideal</sub> + Stall Cycles per Instruction</div>
+        <ul class="var-list">
+          <li><code>CPI<sub>eff</sub></code>: Effective Cycles Per Instruction (unit: cycles/instruction)</li>
+          <li><code>CPI<sub>ideal</sub></code>: Ideal Pipeline CPI with zero hazards (typically <code>1.0</code> for single-issue scalar)</li>
+          <li><code>Stall Cycles / Inst</code>: Average pipeline bubbles injected per instruction due to hazards (unit: cycles/instruction)</li>
+        </ul>
+      </div>
+
+      <div class="formula-box">
+        <div class="formula-main">Speedup = (CPI<sub>stall</sub> / CPI<sub>fwd</sub>) × (f<sub>fwd</sub> / f<sub>stall</sub>)</div>
+        <ul class="var-list">
+          <li><code>CPI<sub>stall</sub></code>: Effective CPI using Hardware Stalling only (cycles/inst)</li>
+          <li><code>CPI<sub>fwd</sub></code>: Effective CPI with Forwarding enabled (cycles/inst)</li>
+          <li><code>f<sub>fwd</sub></code>: Maximum clock frequency with Forwarding MUXes in EX stage (GHz)</li>
+          <li><code>f<sub>stall</sub></code>: Maximum clock frequency without Forwarding MUXes (GHz)</li>
+        </ul>
+      </div>
+
+      <p>
+        <strong>المعنى الفيزيائي:</strong>
+        الـ Forwarding بيقلل الـ <code>CPI</code> جداً (من ~2.0 لـ ~1.05 مثلاً)، وده بيدي مكسب ضخم في البسط (<code>CPI<sub>stall</sub> / CPI<sub>fwd</sub></code>).
+        لكن لأننا حطينا 64-bit 3-to-1 MUX + أسلاك طويلة في مسار الـ <code>EX</code>، الـ Clock Frequency ممكن تقل شوية (<code>f<sub>fwd</sub> &lt; f<sub>stall</sub></code>، مثلاً تخسر 5%–10% من التردد).
+        طول ما مكسب الـ CPI أكبر من خسارة الـ Frequency، الـ Speedup هيكون أكبر من 1 والـ Forwarding كسبان!
+      </p>
+
+      <div class="callout">
+        <div class="callout-title">Worked Numerical Example (مثال بالأرقام):</div>
+        افترض إن برنامج فيه 30% من الـ Instructions بتعتمد على الـ Instruction اللي قبلها مباشرة (1-cycle or 2-cycle RAW)، فبدون Forwarding كان <code>CPI<sub>stall</sub> = 1.80</code> وبـ Forwarding بقى <code>CPI<sub>fwd</sub> = 1.05</code> (بسبب شوية Load-Use stalls).
+        لكن الـ 64-bit Forwarding MUXes قللت التردد من <code>f<sub>stall</sub> = 2.20 GHz</code> إلى <code>f<sub>fwd</sub> = 2.00 GHz</code> (خسارة ~9% في التردد).
+        <br />
+        <span class="math-inline">Speedup = (1.80 / 1.05) × (2.00 / 2.20) = 1.714 × 0.909 = 1.56×</span>
+        <br />
+        يعني رغم إن الـ Clock بقى أبطأ بـ 9%، الـ Processor كله بقى <strong>أسرع بنسبة 56%</strong> بفضل الـ Forwarding!
+      </div>
+
+      <div class="takeaway">
+        الـ Speedup الحقيقي هو حاصل ضرب تحسّن الـ <code>CPI</code> في نسبة تغيّر الـ <code>f<sub>max</sub></code>؛ في الـ 5-Stage Scalar CPU مكسب الـ CPI (~1.7×) بيكسح خسارة تردد الـ MUXes (~5–10%).
+      </div>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section class="card" id="sec7">
+      <h2>7 · Engineering Perspective &amp; Self-Check Quiz — منظور الـ Physical Design واختبار الفهم</h2>
+      <p class="sub">
+        إزاي مهندس الـ Place &amp; Route (PnR) بيشوف شبكة الـ Forwarding، وإزاي الـ Modern CPUs بتتعامل مع انفجار الأسلاك؟
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-title">Physical Design / PnR Reality — Why Wide Superscalars Limit Bypasses:</div>
+        في معالج 1-wide بسيط، عندك 2 MUXes بس. إنما في معالج <strong>4-wide Superscalar</strong> بـ 10 مراحل، عدد مسارات الـ Bypass المطلوبة بينفجر لـ <span class="math-inline">O(W<sup>2</sup> &times; S)</span> — يعني عشرات الـ 64-bit buses بتلف فوق الـ Execution Units!
+        في الـ PnR (Place &amp; Route)، ده بيعمل <strong>Routing Congestion</strong> شديدة و <strong>Crosstalk</strong> (تداخل سعات بين الأسلاك المتجاورة) وبيخلي الـ Static Timing Analysis (STA) تفشل في مرحلة <code>EX</code>.
+        عشان كده معماريات حقيقية (زي Alpha 21264) اتجهت لـ <strong>Clustered Microarchitecture</strong>: تقسيم الـ ALUs لـ Clusters، الـ Forwarding جوه الـ Cluster بياخد 0 cycles، وبين الـ Clusters بياخد 1 cycle إضافي لتخفيف ضغط الأسلاك!
+      </div>
+
+      <h3>Self-Check Quiz — اختبر فهمك</h3>
+
+      <div class="quiz-box">
+        <p><strong>Q1:</strong> في الكود <code>I1: DIV R3, R1, R2</code> وبعده <code>I3: MUL R1, R2, R6</code>، إيه نوع الـ Dependency على <code>R1</code> وهل بتعمل Hazard في 5-Stage In-Order Pipeline؟</p>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، ركز مين قرأ ومين كتب: I1 قرأت R1 الأول، وبعدين I3 كتبت في R1.')">A) RAW Dependency، وبتعمل Data Hazard</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'صح! I1 بتقرأ R1 في مرحلة D بدري، و I3 بتكتب في R1 في مرحلة WB متأخر. ده WAR (Anti-Dependency) وهي Name Dependency آمنة في الـ 5-Stage In-Order، لكنها خطيرة في الـ OoO.')">B) WAR (Anti-Dependency)، وآمنة في 5-Stage In-Order</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'WAW معناها الاتنين بيكتبوا في نفس الـ Register، هنا I1 بتقرأ R1 مش بتكتبه.')">C) WAW (Output Dependency)، وبتعمل Stall</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box">
+        <p><strong>Q2:</strong> ليه إدخال <code>NOP</code> بالـ Software (Compiler) حل مرفوض كحل أساسي لمشاكل الـ RAW Hazards؟</p>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، الـ NOP فعلاً بتحل صحة البيانات على Pipeline معين، المشكلة مش في الصحة على جيل واحد.')">A) لأنه مبيحلش الـ RAW Hazard أصلاً</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'ممتاز! غير الـ Code Bloat واستهلاك الـ I-Cache، ده بيكسر الـ Binary Compatibility: أي تغيير في عمق الـ Pipeline في جيل جديد هيخلي البرامج القديمة تطلع نتايج غلط.')">B) لأنه بيعمل Code Bloat وبيكسر الـ Binary Compatibility بين أجيال الـ CPUs</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'العكس تماماً، الـ NOP بالـ Software مبيحتاجش Hardware إضافي.')">C) لأنه بيحتاج 64-bit MUXes غالية في الـ Hardware</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box">
+        <p><strong>Q3:</strong> إيه الحالة اللي حتى الـ Forwarding العادي (من <code>EX/M</code> و <code>M/WB</code>) مبيقدرش يمنع فيها وجود 1 Stall Cycle؟</p>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'لأ، ADD → SUB بتتحل بالكامل بالـ EX/M Forwarding بـ 0 Stall Cycles.')">A) ADD يتبعه SUB معتمد على نفس الـ Register</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'بالظبط! ده الـ Load-Use Hazard: الـ LW نتيجتها مش بتجهز غير في نهاية مرحلة M، بينما الـ ADD اللي بعدها مباشرة محتاجاها في بداية EX، فمحتاجين 1 Stall Cycle + Forwarding من M/WB.')">B) Load-Use Hazard (LW يتبعه مباشرة ADD معتمد على نفس الـ Register)</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'المسافة 3 Cycles بتتحل ببساطة بالـ Half-Cycle Register File (WB في النص الأول، D في النص التاني).')">C) Instruction تكتب في WB والتالتة بعدها تقرأ في D (مسافة 3 Cycles)</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-box">
+        <p><strong>Q4:</strong> لما يحصل Double Data Hazard (<code>EX/M.rd == ID/EX.rs1</code> وفي نفس الوقت <code>M/WB.rd == ID/EX.rs1</code>)، الـ Forwarding Unit المفروض تختار مين؟</p>
+        <button class="quiz-option" onclick="checkQuizOption(this, true, 'صح جداً! EX/M شايلة نتيجة أحدث Instruction كتبت في الـ Register، فليها الأولوية (Select = 10) على M/WB (Select = 01).')">A) تختار EX/M (Select = 10) لأنها القيمة الأحدث</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'M/WB شايلة قيمة أقدم؛ لو اختارتها هتستخدم قيمة قديمة اتعدلت خلاص!')">B) تختار M/WB (Select = 01) لأنها وصلت الأول</button>
+        <button class="quiz-option" onclick="checkQuizOption(this, false, 'الـ Register File لسه فيه قيمة أقدم وأقدم؛ الـ Forwarding موجود مخصوص عشان يتجنبها.')">C) تختار Register File (Select = 00) وتعمل Stall</button>
+        <div class="quiz-feedback"></div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Computer Architecture Interactive Lab · Module 09 — Data Hazards &amp; Forwarding
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    /* ========================================================================
+       INTERACTIVE LAB 1: Dependency Explorer (I1..I5)
+       ======================================================================== */
+    (function () {
+      const DEPS = [
+        {
+          id: "d1", type: "RAW", pair: "I1 → I2", reg: "R3",
+          src: "I1", dst: "I2", badge: "bad",
+          desc: "I1 بتحسب R3 وتكتبها في WB، و I2 محتاجة تقرأ R3 في D. (True Data Flow — بيعمل Hazard في 5-stage!)"
+        },
+        {
+          id: "d2", type: "RAW", pair: "I3 → I4", reg: "R1",
+          src: "I3", dst: "I4", badge: "bad",
+          desc: "I3 بتحسب R1 و I4 بتقرأها. (True Data Flow — محتاج Forwarding أو Stall)"
+        },
+        {
+          id: "d3", type: "RAW", pair: "I2 → I4", reg: "R5",
+          src: "I2", dst: "I4", badge: "bad",
+          desc: "I2 بتكتب في R5، و I4 بتقرأ R5 كـ Source تاني قبل ما تحدثها. (True Data Flow)"
+        },
+        {
+          id: "d4", type: "RAR", pair: "I1 & I2", reg: "R2",
+          src: "I1", dst: "I2", badge: "good",
+          desc: "الاتنين بيقرأوا R2 بس من غير ما يغيروها. (Read After Read — مش Hazard نهائياً)"
+        },
+        {
+          id: "d5", type: "RAR", pair: "I3 & I5", reg: "R2, R6",
+          src: "I3", dst: "I5", badge: "good",
+          desc: "I3 و I5 بيقرأوا R2 و R6 فقط. (Read After Read — آمن تماماً)"
+        },
+        {
+          id: "d6", type: "WAW", pair: "I2 → I4", reg: "R5",
+          src: "I2", dst: "I4", badge: "warn",
+          desc: "I2 و I4 الاتنين بيكتبوا في R5! (Output/Name Dependency — آمنة في 5-Stage In-Order، خطيرة في OoO أو Multi-Cycle)"
+        },
+        {
+          id: "d7", type: "WAR", pair: "I1 → I3", reg: "R1",
+          src: "I1", dst: "I3", badge: "warn",
+          desc: "I1 بتقرأ R1 بدري، و I3 بتكتب فوق R1 بعدين. (Anti-Dependency — آمنة في 5-Stage In-Order، خطيرة في OoO)"
+        },
+        {
+          id: "d8", type: "WAR", pair: "I4 → I4 (Self)", reg: "R5",
+          src: "I4", dst: "I4", badge: "warn",
+          desc: "في نفس الـ Instruction: بتقرأ R5 في مرحلة D وبعدين تكتب النتيجة الجديدة في R5 في WB. (طبيعي في In-Order)"
+        }
+      ];
+
+      const filterBtns = document.getElementById("dep-filter-btns");
+      const listEl = document.getElementById("dep-list");
+      const codeLines = document.querySelectorAll("#dep-code-box .code-line");
+      let activeFilter = "ALL";
+      let selectedId = null;
+
+      function highlightCode(srcInst, dstInst, badge) {
+        codeLines.forEach((el) => {
+          el.classList.remove("hl-src", "hl-dst", "hl-bad", "hl-good");
+          const inst = el.getAttribute("data-inst");
+          if (inst === srcInst && inst === dstInst) {
+            el.classList.add("hl-dst");
+          } else if (inst === srcInst) {
+            el.classList.add("hl-src");
+          } else if (inst === dstInst) {
+            el.classList.add(badge === "bad" ? "hl-bad" : badge === "good" ? "hl-good" : "hl-dst");
+          }
+        });
+      }
+
+      function renderDeps() {
+        const items = activeFilter === "ALL" ? DEPS : DEPS.filter((d) => d.type === activeFilter);
+        listEl.innerHTML = "";
+        items.forEach((d, idx) => {
+          const div = document.createElement("div");
+          div.className = "dep-item" + (selectedId === d.id || (!selectedId && idx === 0) ? " selected" : "");
+          if (!selectedId && idx === 0) {
+            highlightCode(d.src, d.dst, d.badge);
+          }
+          div.innerHTML = `
+            <div class="dep-item-head">
+              <span class="dep-pair">${d.pair} &nbsp;|&nbsp; Reg: <code>${d.reg}</code></span>
+              <span class="tag-pill ${d.badge}" style="margin:0;">${d.type}</span>
+            </div>
+            <div style="font-size:0.88rem; color:var(--ink-2);">${d.desc}</div>
+          `;
+          div.addEventListener("click", () => {
+            selectedId = d.id;
+            highlightCode(d.src, d.dst, d.badge);
+            renderDeps();
+          });
+          listEl.appendChild(div);
+        });
+      }
+
+      filterBtns.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filterBtns.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeFilter = btn.getAttribute("data-type");
+          selectedId = null;
+          renderDeps();
+        });
+      });
+
+      renderDeps();
+    })();
+
+    /* ========================================================================
+       INTERACTIVE LAB 2: Pipeline & Forwarding Simulator
+       ======================================================================== */
+    (function () {
+      const modeBtns = document.getElementById("sim-mode-btns");
+      const loadUseChk = document.getElementById("sim-loaduse");
+      const btnStep = document.getElementById("sim-step");
+      const btnRun = document.getElementById("sim-run");
+      const btnAll = document.getElementById("sim-all");
+      const btnReset = document.getElementById("sim-reset");
+
+      const badgeEl = document.getElementById("sim-badge");
+      const tableEl = document.getElementById("sim-table");
+      const explainEl = document.getElementById("sim-explain");
+
+      const mCc = document.getElementById("m-cc");
+      const mTotal = document.getElementById("m-total");
+      const mCpi = document.getElementById("m-cpi");
+      const mBubbles = document.getElementById("m-bubbles");
+      const mBypass = document.getElementById("m-bypass");
+      const mMux = document.getElementById("m-mux");
+      const mStatus = document.getElementById("m-status");
+      const mStatusSub = document.getElementById("m-status-sub");
+
+      let mode = "fwd";
+      let loadUse = false;
+      let curCycle = 1;
+      let timer = null;
+
+      function buildScenario() {
+        const i1Label = loadUse ? "I1: LW  R5, 0(R3)" : "I1: ADD R5, R3, R2";
+        const insts = [
+          i1Label,
+          "I2: SUB R6, R5, R1",
+          "I3: ADD R4, R5, R7",
+          "I4: ADD R8, R5, R4"
+        ];
+
+        let totalCols = 8;
+        let bubbles = 0;
+        let rows = [];
+        let events = {};
+
+        if (mode === "none") {
+          totalCols = 8;
+          bubbles = 0;
+          rows = [
+            { label: insts[0], cells: { 1: ["IF","if"], 2: ["ID","id"], 3: ["EX","ex"], 4: ["M","mem"], 5: ["WB","wb"] } },
+            { label: insts[1], cells: { 2: ["IF","if"], 3: ["ID!","stale"], 4: ["EX!","stale"], 5: ["M","mem"], 6: ["WB","wb"] } },
+            { label: insts[2], cells: { 3: ["IF","if"], 4: ["ID!","stale"], 5: ["EX!","stale"], 6: ["M","mem"], 7: ["WB","wb"] } },
+            { label: insts[3], cells: { 4: ["IF","if"], 5: ["ID","id"], 6: ["EX!","stale"], 7: ["M","mem"], 8: ["WB","wb"] } }
+          ];
+          events = {
+            3: { bypass: "NONE", mux: "00 (Stale RF)", msg: "CC3: I2 بتقرأ R5 في ID قبل ما I1 تكتبها في WB (CC5) — دخلت Stale Data!" },
+            4: { bypass: "NONE", mux: "00 (Stale RF)", msg: "CC4: I3 هي كمان قرأت R5 القديمة في ID! و I2 نفذت على قيمة غلط في EX." },
+            5: { bypass: "NONE", mux: "00 (RF)", msg: "CC5: I1 أخيراً كتبت R5 في WB، و I4 لحقتها بالـ Half-Cycle، لكن I2 و I3 خلاص باظوا!" }
+          };
+        } else if (mode === "stall") {
+          totalCols = 11;
+          bubbles = 3;
+          rows = [
+            { label: insts[0], cells: { 1: ["IF","if"], 2: ["ID","id"], 3: ["EX","ex"], 4: ["M","mem"], 5: ["WB","wb"] } },
+            { label: insts[1], cells: { 2: ["IF","if"], 3: ["STALL","stall"], 4: ["STALL","stall"], 5: ["ID","id"], 6: ["EX","ex"], 7: ["M","mem"], 8: ["WB","wb"] } },
+            { label: insts[2], cells: { 3: ["STALL","stall"], 4: ["STALL","stall"], 5: ["IF","if"], 6: ["ID","id"], 7: ["EX","ex"], 8: ["M","mem"], 9: ["WB","wb"] } },
+            { label: insts[3], cells: { 6: ["IF","if"], 7: ["ID","id"], 8: ["STALL","stall"], 9: ["EX","ex"], 10: ["M","mem"], 11: ["WB","wb"] } }
+          ];
+          events = {
+            3: { bypass: "STALL", mux: "Bubble → ID/EX", msg: "CC3: الـ Hazard Unit وقّفت I2 في ID (وقّفت PC) عشان I1 لسه مخلصتش R5." },
+            4: { bypass: "STALL", mux: "Bubble → ID/EX", msg: "CC4: لسه I1 في M، فـ I2 مستنية Bubble تانية! كده خسرنا 2 Cycles." },
+            5: { bypass: "Half-Cycle WB", mux: "00 (Valid RF)", msg: "CC5: I1 كتبت R5 في النص الأول من CC5 (WB)، و I2 قرأتها صح في النص التاني (ID)!" },
+            8: { bypass: "STALL", mux: "Bubble → ID/EX", msg: "CC8: I4 معتمدة على R4 اللي I3 لسه بتحسبها، فحصل Stall تالت! إجمالي 11 Cycles." }
+          };
+        } else {
+          // Forwarding + MUXes
+          if (!loadUse) {
+            totalCols = 8;
+            bubbles = 0;
+            rows = [
+              { label: insts[0], cells: { 1: ["IF","if"], 2: ["ID","id"], 3: ["EX","ex"], 4: ["M","mem"], 5: ["WB","wb"] } },
+              { label: insts[1], cells: { 2: ["IF","if"], 3: ["ID","id"], 4: ["EX (Fwd)","fwd"], 5: ["M","mem"], 6: ["WB","wb"] } },
+              { label: insts[2], cells: { 3: ["IF","if"], 4: ["ID","id"], 5: ["EX (Fwd)","fwd"], 6: ["M","mem"], 7: ["WB","wb"] } },
+              { label: insts[3], cells: { 4: ["IF","if"], 5: ["ID","id"], 6: ["EX (Fwd)","fwd"], 7: ["M","mem"], 8: ["WB","wb"] } }
+            ];
+            events = {
+              4: { bypass: "EX/M → EX", mux: "Sel A = 10", msg: "CC4: I2 محتاجة R5 في EX؛ الـ Forwarding Unit عملت Bypass من EX/M (نتيجة I1) على طول من غير أي Stall!" },
+              5: { bypass: "M/WB → EX", mux: "Sel A = 01", msg: "CC5: I3 محتاجة R5؛ الـ Forwarding Unit جابتها من M/WB. وفي نفس اللحظة I4 قرأت R5 من Half-Cycle WB!" },
+              6: { bypass: "EX/M → EX", mux: "Sel B = 10", msg: "CC6: I4 محتاجة R4 من I3؛ الـ Forwarding Unit عملت Bypass من EX/M لمدخل B في ALU. النتيجة: 0 Stalls و CPI = 1.00!" }
+            };
+          } else {
+            // Load-Use: 1 stall cycle between I1 (LW) and I2 (SUB)
+            totalCols = 9;
+            bubbles = 1;
+            rows = [
+              { label: insts[0], cells: { 1: ["IF","if"], 2: ["ID","id"], 3: ["EX","ex"], 4: ["M (D$)","mem"], 5: ["WB","wb"] } },
+              { label: insts[1], cells: { 2: ["IF","if"], 3: ["ID","id"], 4: ["STALL","stall"], 5: ["EX (Fwd)","fwd"], 6: ["M","mem"], 7: ["WB","wb"] } },
+              { label: insts[2], cells: { 3: ["IF","if"], 4: ["STALL","stall"], 5: ["ID","id"], 6: ["EX","ex"], 7: ["M","mem"], 8: ["WB","wb"] } },
+              { label: insts[3], cells: { 5: ["IF","if"], 6: ["ID","id"], 7: ["EX (Fwd)","fwd"], 8: ["M","mem"], 9: ["WB","wb"] } }
+            ];
+            events = {
+              4: { bypass: "LOAD-USE STALL", mux: "1 Bubble!", msg: "CC4: I1 (LW) لسه بتقرأ الداتا من D-Cache في مرحلة M، فمستحيل نبعتها لـ EX بتاعة I2 في CC4! غصب عننا عملنا 1 Stall Cycle." },
+              5: { bypass: "M/WB → EX", mux: "Sel A = 01", msg: "CC5: داتا الـ LW وصلت M/WB، فاتعملها Forward فوراً لـ I2 في EX! و I3 قرأت R5 من Half-Cycle WB." },
+              7: { bypass: "EX/M → EX", mux: "Sel B = 10", msg: "CC7: I4 أخدت R4 بالـ Forwarding من EX/M لـ I3. الإجمالي 9 Cycles (1 Stall فقط بسبب الـ Load-Use)." }
+            };
+          }
+        }
+        return { totalCols, bubbles, rows, events };
+      }
+
+      function render() {
+        const sc = buildScenario();
+        if (curCycle > sc.totalCols) curCycle = sc.totalCols;
+
+        badgeEl.textContent = mode === "none" ? "NO PROTECTION" : mode === "stall" ? "HARDWARE STALL ONLY" : "FORWARDING + MUXES";
+        mCc.textContent = `CC ${curCycle}`;
+        mTotal.textContent = `Total: ${sc.totalCols} cycles`;
+        const cpi = (sc.totalCols - 4) / 4; // steady-state + stalls approx: total cycles for 4 insts / 4 or ideal + bubbles/4
+        const effCpi = (1 + sc.bubbles / 4).toFixed(2);
+        mCpi.textContent = mode === "none" ? "1.00*" : effCpi;
+        mBubbles.textContent = `${sc.bubbles} Stall Bubble(s)`;
+
+        const ev = sc.events[curCycle] || {
+          bypass: "—",
+          mux: "00 (RF)",
+          msg: `CC${curCycle}: الـ Pipeline شغال في المراحل العادية بدون تدخل خاص في الـ Cycle دي.`
+        };
+        mBypass.textContent = ev.bypass;
+        mMux.textContent = `MUX: ${ev.mux}`;
+
+        if (mode === "none") {
+          mStatus.textContent = "WRONG DATA!";
+          mStatus.className = "metric-val bad";
+          mStatusSub.textContent = "Stale reads in I2 & I3";
+          explainEl.className = "callout pitfall";
+        } else if (mode === "stall") {
+          mStatus.textContent = "SAFE (SLOW)";
+          mStatus.className = "metric-val warn";
+          mStatusSub.textContent = `${sc.bubbles} wasted stall cycles`;
+          explainEl.className = "callout warning";
+        } else {
+          mStatus.textContent = loadUse ? "SAFE (1 STALL)" : "SAFE (OPTIMAL)";
+          mStatus.className = "metric-val good";
+          mStatusSub.textContent = loadUse ? "1 unavoidable Load-Use stall" : "Zero stalls via Bypass";
+          explainEl.className = "callout tip";
+        }
+
+        explainEl.innerHTML = `<div class="callout-title">Cycle ${curCycle} Trace:</div>${ev.msg}`;
+
+        let head = '<thead><tr><th class="inst-col">Instruction</th>';
+        for (let c = 1; c <= sc.totalCols; c++) {
+          head += `<th class="${c === curCycle ? "cur-cc" : ""}">CC${c}</th>`;
+        }
+        head += "</tr></thead>";
+
+        let body = "<tbody>";
+        sc.rows.forEach((r) => {
+          body += `<tr><td class="inst-col">${r.label}</td>`;
+          for (let c = 1; c <= sc.totalCols; c++) {
+            const cell = r.cells[c];
+            const futureCls = c > curCycle ? ' class="future-col"' : "";
+            if (cell) {
+              body += `<td${futureCls}><span class="stg ${cell[1]}">${cell[0]}</span></td>`;
+            } else {
+              body += `<td${futureCls}></td>`;
+            }
+          }
+          body += "</tr>";
+        });
+        body += "</tbody>";
+        tableEl.innerHTML = head + body;
+      }
+
+      function stopTimer() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          btnRun.textContent = "Auto Run";
+        }
+      }
+
+      modeBtns.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          stopTimer();
+          modeBtns.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          mode = btn.getAttribute("data-mode");
+          curCycle = buildScenario().totalCols;
+          render();
+        });
+      });
+
+      loadUseChk.addEventListener("change", () => {
+        stopTimer();
+        loadUse = loadUseChk.checked;
+        curCycle = buildScenario().totalCols;
+        render();
+      });
+
+      btnStep.addEventListener("click", () => {
+        stopTimer();
+        const maxC = buildScenario().totalCols;
+        curCycle = curCycle < maxC ? curCycle + 1 : 1;
+        render();
+      });
+
+      btnAll.addEventListener("click", () => {
+        stopTimer();
+        curCycle = buildScenario().totalCols;
+        render();
+      });
+
+      btnReset.addEventListener("click", () => {
+        stopTimer();
+        curCycle = 1;
+        render();
+      });
+
+      btnRun.addEventListener("click", () => {
+        if (timer) {
+          stopTimer();
+          return;
+        }
+        curCycle = 1;
+        render();
+        btnRun.textContent = "Pause";
+        timer = setInterval(() => {
+          const maxC = buildScenario().totalCols;
+          if (curCycle >= maxC) {
+            stopTimer();
+          } else {
+            curCycle++;
+            render();
+          }
+        }, 850);
+      });
+
+      curCycle = buildScenario().totalCols;
+      render();
+    })();
+  </script>
+</body>
+</html>
