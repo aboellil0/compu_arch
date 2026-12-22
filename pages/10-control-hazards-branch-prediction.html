@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Hazards &amp; Branch Prediction | Computer Architecture</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <style>
+    /* Page-specific restrained styles (CSS variables only — zero hardcoded hex/rgba/gradients/shadows) */
+    .math-inline {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 0 5px;
+      margin: 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .code-block {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      margin: 12px 0;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .code-comment {
+      color: var(--muted);
+    }
+
+    .code-kw {
+      color: var(--c1);
+      font-weight: 700;
+    }
+
+    .code-warn {
+      color: var(--bad);
+      font-weight: 700;
+    }
+
+    .code-good {
+      color: var(--good);
+      font-weight: 700;
+    }
+
+    /* Info & Solution cards */
+    .sol-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .sol-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sol-card.bad-sol { border-inline-start: 3px solid var(--bad); }
+    .sol-card.warn-sol { border-inline-start: 3px solid var(--warn); }
+    .sol-card.good-sol { border-inline-start: 3px solid var(--good); }
+    .sol-card.accent-sol { border-inline-start: 3px solid var(--accent); }
+
+    .sol-card h4 {
+      margin: 0;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    .sol-card p,
+    .sol-card ul {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-2);
+    }
+
+    .sol-card ul {
+      padding-inline-start: 18px;
+    }
+
+    .tag-pill {
+      display: inline-block;
+      align-self: flex-start;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+    }
+
+    .tag-pill.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+    .tag-pill.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+    .tag-pill.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+    .tag-pill.accent { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    /* Trace tables inside Dynamic Predictor Lab */
+    table.trace-table {
+      width: 100%;
+      border-collapse: collapse;
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      background: var(--card);
+      min-width: 600px;
+    }
+
+    table.trace-table th,
+    table.trace-table td {
+      border: 1px solid var(--line);
+      padding: 6px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    table.trace-table th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    table.trace-table td.row-lbl {
+      text-align: left;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--bg);
+      padding-inline: 10px;
+      position: sticky;
+      left: 0;
+    }
+
+    table.trace-table td.cell-hit {
+      background: var(--good-soft);
+      color: var(--good);
+      font-weight: 700;
+    }
+
+    table.trace-table td.cell-miss {
+      background: var(--bad-soft);
+      color: var(--bad);
+      font-weight: 700;
+    }
+
+    table.trace-table td.cell-act-t {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    table.trace-table td.cell-act-n {
+      background: var(--elevated);
+      color: var(--ink-2);
+      font-weight: 700;
+    }
+
+    /* Status badges inside tables */
+    .badge-ok,
+    .badge-bad,
+    .badge-warn {
+      display: inline-block;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+    }
+
+    .badge-ok { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+    .badge-bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+    .badge-warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+
+    /* Checkbox control inside CPI Lab */
+    .toggle-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+
+    .toggle-box input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Comparison bars for 5-stage vs 15-stage */
+    .depth-compare {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .depth-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .depth-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+    }
+
+    .depth-head strong { color: var(--ink); }
+    .depth-head span {
+      direction: ltr;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-fill.warn-fill { background: var(--warn); }
+    .bar-fill.bad-fill { background: var(--bad); }
+    .bar-fill.good-fill { background: var(--good); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- ==================== HEADER & TOC ==================== -->
+    <header class="top">
+      <div class="kicker">MODULE 10 · CONTROL HAZARDS &amp; BRANCH PREDICTION</div>
+      <h1>Control Hazards &amp; Branch Prediction — مشاكل الـ Branches والـ Speculation من الصفر للـ TAGE</h1>
+      <p>إزاي الـ Branches بتهدد الـ Pipeline Throughput، ليه الحلول القديمة (زي الـ Stall والـ Delay Slot) فشلت أو اتلغت، وإزاي بنبني Predictors من 1-Bit BHT و 2-Bit Hysteresis/Saturating Counter لحد BTB و GShare و Tournament و RAS و TAGE.</p>
+      <nav class="toc" aria-label="Table of Contents">
+        <a href="#sec-problem">1 · Core Problem &amp; 4 Branch Types</a>
+        <a href="#sec-early">2 · Early Solutions &amp; Delay Slots</a>
+        <a href="#sec-static">3 · Speculation &amp; Static Prediction</a>
+        <a href="#sec-dynamic">4 · Dynamic BHT (1-Bit vs 2-Bit + Lab)</a>
+        <a href="#sec-btb">5 · BPB vs BTB (7-Case Matrix)</a>
+        <a href="#sec-advanced">6 · GShare, Tournament, RAS &amp; TAGE</a>
+        <a href="#sec-math">7 · CPI Equations &amp; Simulator</a>
+        <a href="#sec-engineering">8 · Hardware Reality, Spectre &amp; Quiz</a>
+      </nav>
+    </header>
+
+    <!-- ==================== SECTION 1 ==================== -->
+    <section class="card" id="sec-problem">
+      <h2>1 · The Core Problem — Control Hazards &amp; The Two Critical Questions</h2>
+      <p class="sub">ليه الـ Branches هي أخطر حاجة بتكسر الـ Instruction Pipeline حتى لو حلّينا كل الـ Data Hazards بالـ Forwarding؟</p>
+
+      <p>
+        في أي <code>Instruction Pipeline</code> شغال بشكل مثالي (<span class="math-inline">CPI = 1</span>)، لازم الـ <code>IF</code> (Instruction Fetch) stage تجيب Instruction جديدة <strong>في كل Clock Cycle</strong>. المشكلة بتظهر لما تقابل <strong>Control Hazard</strong> (أو Branch Hazard)، يعني: <b class="en-def">The pipeline needs to fetch the next instruction before knowing whether a preceding branch is taken or where it jumps.</b>
+      </p>
+
+      <p>
+        في برامج الـ Integer العادية (زي Compilers، Databases، و OS Kernels)، حوالي <strong>15% لـ 25%</strong> من الـ Instructions عبارة عن Branches و Jumps — يعني تقريباً <strong>كل 4 إلى 6 Instructions</strong> فيه Branch! لو استنيت الـ Branch يخلص عشان تعرف تجيب أنهي Instruction بعده، الـ Pipeline كله بيتشل.
+      </p>
+
+      <div class="callout">
+        <div class="callout-title">السؤالين المصيريين (The Two Critical Questions)</div>
+        عشان الـ <code>IF</code> stage تعرف الـ <code>Next PC</code> صح، محتاجة إجابة سؤالين مختلفين تماماً في الـ Hardware:
+        <ol style="margin:6px 0 0; padding-inline-start:20px;">
+          <li><strong>When is the Target Address ready?</strong> — عنوان الوجهة اللي الـ Branch هينط عليه (<span class="math-inline">PC + Offset</span> أو قيمة من Register) بيكون جاهز في أنهي Stage؟</li>
+          <li><strong>When is the Condition resolved?</strong> — قرار الـ Branch نفسه (<code>Taken</code> ولا <code>Not Taken</code>) بيتحسم في أنهي Stage؟</li>
+        </ol>
+      </div>
+
+      <h3>All 4 Branch Types — أنواع الـ Branches الأربعة في الـ ISA</h3>
+      <p>مش كل الـ Branches زي بعض في الـ Hardware. صعوبة كل نوع بتعتمد على إمتى نعرف الـ <code>Target Address</code> وإمتى نعرف الـ <code>Condition</code>:</p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Branch Type</th>
+              <th>Examples</th>
+              <th>Condition Known?</th>
+              <th>Target Address Known?</th>
+              <th>Hardware Challenge</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Unconditional Direct</strong></td>
+              <td><code>J</code>, <code>JAL</code></td>
+              <td>Always Taken (في <code>ID</code>)</td>
+              <td><code>ID</code> (<span class="math-inline">PC + Imm</span>)</td>
+              <td>مفيش Condition، بس في <code>IF</code> لسه مش عارفين أصلاً إنها Jump من غير BTB!</td>
+            </tr>
+            <tr>
+              <td><strong>2. Conditional Direct</strong></td>
+              <td><code>BEQ</code>, <code>BNE</code>, <code>BLT</code></td>
+              <td><code>EX</code> (أو <code>ID</code> مع Fast Branch)</td>
+              <td><code>ID</code> أو <code>EX</code> (<span class="math-inline">PC + Offset</span>)</td>
+              <td>أكتر نوع منتشر (Loops و <code>if/else</code>). محتاج نعرف Direction + Target.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Indirect Jump</strong></td>
+              <td><code>JR</code>, <code>JALR</code> (switch / virtual calls)</td>
+              <td>Always Taken (في <code>ID</code>)</td>
+              <td><code>ID</code>/<code>EX</code> (من Register File)</td>
+              <td>الـ Target بيتغير ديناميكياً في الـ Runtime (Polymorphism / Function Pointers).</td>
+            </tr>
+            <tr>
+              <td><strong>4. Function Return</strong></td>
+              <td><code>RET</code> (<code>JALR x0, ra, 0</code>)</td>
+              <td>Always Taken (في <code>ID</code>)</td>
+              <td><code>ID</code>/<code>EX</code> (من <code>ra</code> Register)</td>
+              <td>نفس الـ <code>RET</code> بتتنده من أماكن مختلفة؛ محتاجة <code>RAS</code> Stack عشان نتوقعها صح.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FIGURE 1: Pipeline Control Hazard Timeline (EX resolve vs Fast Branch in D) -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 325" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Control Hazard Pipeline Timeline comparing EX resolution versus Fast Branch in Decode">
+            <!-- Title Bar A -->
+            <text x="16" y="22" font-size="13" font-weight="700" fill="var(--ink)">Case A: Standard 5-Stage Pipeline — Branch Resolved in EX (2-Cycle Flush / Penalty)</text>
+
+            <!-- Cycle Headers -->
+            <g font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--muted)" text-anchor="middle">
+              <text x="180" y="42">CC1</text>
+              <text x="250" y="42">CC2</text>
+              <text x="320" y="42">CC3</text>
+              <text x="390" y="42">CC4</text>
+              <text x="460" y="42">CC5</text>
+              <text x="530" y="42">CC6</text>
+              <text x="600" y="42">CC7</text>
+              <text x="670" y="42">CC8</text>
+            </g>
+
+            <!-- Vertical Grid Lines (Case A) -->
+            <g stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="145" y1="48" x2="145" y2="152" />
+              <line x1="215" y1="48" x2="215" y2="152" />
+              <line x1="285" y1="48" x2="285" y2="152" />
+              <line x1="355" y1="48" x2="355" y2="152" />
+              <line x1="425" y1="48" x2="425" y2="152" />
+              <line x1="495" y1="48" x2="495" y2="152" />
+              <line x1="565" y1="48" x2="565" y2="152" />
+              <line x1="635" y1="48" x2="635" y2="152" />
+              <line x1="705" y1="48" x2="705" y2="152" />
+            </g>
+
+            <!-- Row Labels Case A -->
+            <g font-family="var(--font-mono)" font-size="11" fill="var(--ink)">
+              <text x="16" y="68" font-weight="700">BEQ r1,r2,Tgt</text>
+              <text x="16" y="94" fill="var(--bad)">PC+4 (wrong)</text>
+              <text x="16" y="120" fill="var(--bad)">PC+8 (wrong)</text>
+              <text x="16" y="146" fill="var(--good)" font-weight="700">Target Inst</text>
+            </g>
+
+            <!-- BEQ stages -->
+            <g font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">
+              <rect x="150" y="52" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="180" y="67" fill="var(--accent)">IF</text>
+              <rect x="220" y="52" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="250" y="67" fill="var(--accent)">ID</text>
+              <rect x="290" y="52" width="60" height="22" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+              <text x="320" y="67" fill="var(--warn)">EX *</text>
+              <rect x="360" y="52" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="390" y="67" fill="var(--accent)">MEM</text>
+              <rect x="430" y="52" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="460" y="67" fill="var(--accent)">WB</text>
+
+              <!-- PC+4 Flushed -->
+              <rect x="220" y="78" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+              <text x="250" y="93" fill="var(--bad)">IF</text>
+              <rect x="290" y="78" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+              <text x="320" y="93" fill="var(--bad)">ID</text>
+              <rect x="360" y="78" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" />
+              <text x="390" y="93" fill="var(--bad)">FLUSH</text>
+
+              <!-- PC+8 Flushed -->
+              <rect x="290" y="104" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+              <text x="320" y="119" fill="var(--bad)">IF</text>
+              <rect x="360" y="104" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" />
+              <text x="390" y="119" fill="var(--bad)">FLUSH</text>
+
+              <!-- Target Instruction -->
+              <rect x="360" y="130" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="390" y="145" fill="var(--good)">IF</text>
+              <rect x="430" y="130" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="460" y="145" fill="var(--good)">ID</text>
+              <rect x="500" y="130" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="530" y="145" fill="var(--good)">EX</text>
+              <rect x="570" y="130" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="600" y="145" fill="var(--good)">MEM</text>
+              <rect x="640" y="130" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="670" y="145" fill="var(--good)">WB</text>
+            </g>
+
+            <!-- Arrow from EX to Target IF -->
+            <path d="M 350 63 L 356 63 L 356 141 L 360 141" fill="none" stroke="var(--warn)" stroke-width="1.8" />
+            <text x="505" y="96" font-size="11" fill="var(--bad)" font-weight="700">2 wasted cycles (CC2, CC3 fetches killed)</text>
+
+            <!-- Divider -->
+            <line x1="16" y1="170" x2="744" y2="170" stroke="var(--line)" stroke-width="1.2" />
+
+            <!-- Title Bar B -->
+            <text x="16" y="192" font-size="13" font-weight="700" fill="var(--ink)">Case B: Fast Branch Hardware in Decode (ID) — Reduced to 1-Cycle Bubble</text>
+
+            <!-- Vertical Grid Lines (Case B) -->
+            <g stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="145" y1="202" x2="145" y2="288" />
+              <line x1="215" y1="202" x2="215" y2="288" />
+              <line x1="285" y1="202" x2="285" y2="288" />
+              <line x1="355" y1="202" x2="355" y2="288" />
+              <line x1="425" y1="202" x2="425" y2="288" />
+              <line x1="495" y1="202" x2="495" y2="288" />
+              <line x1="565" y1="202" x2="565" y2="288" />
+              <line x1="635" y1="202" x2="635" y2="288" />
+            </g>
+
+            <!-- Row Labels Case B -->
+            <g font-family="var(--font-mono)" font-size="11" fill="var(--ink)">
+              <text x="16" y="222" font-weight="700">BEQ r1,r2,Tgt</text>
+              <text x="16" y="248" fill="var(--bad)">PC+4 (wrong)</text>
+              <text x="16" y="274" fill="var(--good)" font-weight="700">Target Inst</text>
+            </g>
+
+            <!-- Fast Branch stages -->
+            <g font-family="var(--font-mono)" font-size="11" font-weight="700" text-anchor="middle">
+              <rect x="150" y="206" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="180" y="221" fill="var(--accent)">IF</text>
+              <rect x="220" y="206" width="60" height="22" rx="4" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+              <text x="250" y="221" fill="var(--warn)">ID *</text>
+              <rect x="290" y="206" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="320" y="221" fill="var(--accent)">EX</text>
+              <rect x="360" y="206" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="390" y="221" fill="var(--accent)">MEM</text>
+              <rect x="430" y="206" width="60" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" />
+              <text x="460" y="221" fill="var(--accent)">WB</text>
+
+              <!-- PC+4 Flushed -->
+              <rect x="220" y="232" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" />
+              <text x="250" y="247" fill="var(--bad)">IF</text>
+              <rect x="290" y="232" width="60" height="22" rx="4" fill="var(--bad-soft)" stroke="var(--bad)" stroke-dasharray="3 2" />
+              <text x="320" y="247" fill="var(--bad)">FLUSH</text>
+
+              <!-- Target Inst starts in CC3 -->
+              <rect x="290" y="258" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="320" y="273" fill="var(--good)">IF</text>
+              <rect x="360" y="258" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="390" y="273" fill="var(--good)">ID</text>
+              <rect x="430" y="258" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="460" y="273" fill="var(--good)">EX</text>
+              <rect x="500" y="258" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="530" y="273" fill="var(--good)">MEM</text>
+              <rect x="570" y="258" width="60" height="22" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+              <text x="600" y="273" fill="var(--good)">WB</text>
+            </g>
+
+            <path d="M 280 217 L 286 217 L 286 269 L 290 269" fill="none" stroke="var(--warn)" stroke-width="1.8" />
+            <text x="410" y="247" font-size="11" fill="var(--good)" font-weight="700">Only 1 wasted cycle (CC2 fetch killed)</text>
+
+            <!-- Legend -->
+            <text x="16" y="312" font-size="11" fill="var(--muted)">* Stage where Branch Target &amp; Condition are resolved. Note: In deeper 15-stage pipelines, EX resolution costs 10–14 cycles!</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 1.</span> مقارنة بين حل الـ Branch في مرحلة الـ <code>EX</code> (بيسبب 2 Cycles Flush لو الـ Branch طلع Taken) وبين الـ Fast Branch في مرحلة الـ <code>ID</code> (بيقلل الـ Penalty لـ 1 Cycle بس، لكن لسه مش صفر).</figcaption>
+      </figure>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الـ <strong>Control Hazard</strong> معناه إن <b class="en-def">IF cannot know the next PC immediately when a branch enters the pipeline</b>. عشان تحلّه صح، لازم تجاوب على سؤالين: إمتى نعرف الـ <code>Target Address</code> وإمتى نعرف الـ <code>Condition</code> — وكل ما الـ Pipeline يبقى أعمق، الغلطة بتكلف Cycles أكتر.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2 ==================== -->
+    <section class="card" id="sec-early">
+      <h2>2 · Early Non-Speculative Solutions — الحلول الأولية (وليه أغلبها فشل أو اتلغى!)</h2>
+      <p class="sub">قبل ما المهندسين يخترعوا الـ Branch Prediction الحديث، جربوا 3 حلول مشهورة. تعالَ نشوف كل واحد بيشتغل إزاي، وإيه عيوبه الحقيقية.</p>
+
+      <div class="sol-grid">
+        <div class="sol-card bad-sol">
+          <span class="tag-pill bad">Solution 1 · Naive / Bad CPI</span>
+          <h4>Stall / Freeze Pipeline</h4>
+          <p><strong>الفكرة:</strong> أول ما الـ Pipeline يكتشف إن فيه Branch، يوقف الـ <code>IF</code> (يحط Bubbles / <code>NOP</code>s) لحد ما الـ Branch يخلص قراره والـ Target بتاعه.</p>
+          <p><strong>ليه بيفشل؟</strong> بيدمّر الـ CPI! لو 20% من الكود Branches:</p>
+          <ul>
+            <li>في 5-stage pipeline (Penalty = 3 cycles بدون Fast Branch): <span class="math-inline">CPI = 1 + 0.20 &times; 3 = 1.60</span> (خسارة 37.5% من الأداء!).</li>
+            <li>في 15-stage pipeline (Penalty = 12 cycles): <span class="math-inline">CPI = 1 + 0.20 &times; 12 = 3.40</span> — الـ Processor شغال بأقل من تلت سرعته!</li>
+          </ul>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">Solution 2 · Partial Fix + Real Downsides</span>
+          <h4>Fast Branch in Decode (<code>D</code>)</h4>
+          <p><strong>الفكرة:</strong> بدال ما نستنى الـ ALU في <code>EX</code>، نحط Dedicated Target Adder + Comparator بسيط (زي <code>XOR</code> tree لـ <code>BEQ/BNE</code>) جوه مرحلة الـ <code>ID</code> عشان نحسم الـ Branch بدري في Cycle واحدة بس.</p>
+          <p><strong>العيوب والـ Trade-offs الحقيقية:</strong></p>
+          <ul>
+            <li>الـ Complex tests (زي <code>&lt;</code> أو <code>&ge;</code> أو Floating-Point) مينفعش تتعمل في <code>ID</code> بسرعة؛ فتضطر تفصلها لـ 2 Instructions (<code>SLT</code> ثم <code>BNE</code>) وده يزوّد الـ Instruction Count.</li>
+            <li>مرحلة <code>ID</code> بتبقى أبطأ وأعقد وممكن تطوّل الـ Clock Period (Critical Path).</li>
+            <li>بتحتاج مسارات <strong>Forwarding إضافية لـ <code>ID</code></strong>، ولو الـ Producer قبل الـ <code>BEQ</code> مباشرة (مثلاً <code>ADD</code> ثم <code>BEQ</code>) هتضطر تعمل <strong>Extra Stall Cycle</strong> لأن نتيجة الـ ALU لسه مخلصتش!</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Solution 3 (Abandoned ISA Trick): Delayed Branches — الـ Branch Delay Slot</h3>
+      <p>
+        في التمانينات (زي MIPS الكلاسيكي و SPARC)، المهندسين قالوا: "ما دام الـ Fast Branch في <code>ID</code> بيسيب 1 Cycle فاضي كده كده، ليه نعمل Flush للـ Instruction اللي في <code>PC+4</code>؟ ما نغيّر الـ ISA نفسه ونقول إن الـ Instruction اللي بعد الـ Branch مباشرة (<code>i+1</code>) <strong>هتتنفذ دايماً</strong> سواء الـ Branch كان Taken ولا Not Taken!" المكان ده اسمه <strong>Branch Delay Slot</strong>، يعني: <b class="en-def">An instruction slot immediately following a branch that always executes regardless of whether the branch is taken.</b>
+      </p>
+
+      <p>الـ Compiler بيحاول يملى الـ Delay Slot ده بـ Instruction مفيدة بدل <code>NOP</code> باستخدام <strong>3 استراتيجيات (Fill Strategies)</strong>:</p>
+
+      <div class="sol-grid">
+        <div class="sol-card good-sol">
+          <span class="tag-pill good">Strategy A · Best &amp; Always Safe</span>
+          <h4>1. From Before the Branch</h4>
+          <p>نسحب Instruction مستقلة كانت قبل الـ Branch (مش بتأثر على الـ Branch Condition ولا معتمدة عليه) ونحطها في الـ Delay Slot.</p>
+          <p><strong>إمتى تنفع؟</strong> دايماً آمنة وبتحسن الأداء سواء الـ Branch طلع Taken أو Not Taken.</p>
+        </div>
+
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">Strategy B · Good for Loops</span>
+          <h4>2. From Target (Taken Path)</h4>
+          <p>ننسخ أول Instruction من الـ Target Address ونحطها في الـ Delay Slot (ونخلي الـ Branch ينط على <code>Target + 4</code>).</p>
+          <p><strong>شرط الأمان:</strong> لازم تكون <strong>Harmless</strong> لو الـ Branch طلع Not Taken (مثلاً بتكتب في Register مش هيُستخدم في مسار الـ Fall-Through).</p>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">Strategy C · Rare / Conditional</span>
+          <h4>3. From Fall-Through (Not-Taken Path)</h4>
+          <p>نسحب أول Instruction بعد الـ Branch (مسار الـ Not Taken) ونحطها في الـ Delay Slot.</p>
+          <p><strong>شرط الأمان:</strong> لازم تكون <strong>Harmless</strong> لو الـ Branch طلع Taken. لو الـ Compiler مالقاش ولا واحدة آمنة من التلاتة، بيضطر يحط <code>NOP</code> (وده بيحصل في ~40% من الحالات!).</p>
+        </div>
+      </div>
+
+      <div class="callout pitfall">
+        <div class="callout-title">ليه الـ Modern ISAs (زي RISC-V و ARMv8 و x86) لغت الـ Branch Delay Slot تماماً؟ (3 أسباب قاتلة)</div>
+        <ol style="margin:6px 0 0; padding-inline-start:20px;">
+          <li><strong>Breaks Binary Compatibility (بتفضح الـ Microarchitecture جوه الـ ISA):</strong> الـ 1 Delay Slot مناسب لـ 5-stage pipeline فيه 1-cycle branch delay. طب لو الجيل الجاي عمل Pipeline بعمق 15 stage و 4-wide Superscalar؟ هل هتعمل 40 Delay Slots في الـ ISA؟! مستحيل — الكود القديم هيبوظ.</li>
+          <li><strong>Exceptions &amp; Interrupts Nightmare:</strong> تخيل لو حصل Page Fault أو Interrupt جوه الـ Delay Slot نفسه! الـ OS لما يرجع مش كفاية يحفظ <code>EPC</code> واحد؛ لازم يحفظ <code>EPC</code> + <code>nPC</code> (Next PC) عشان يعرف يكمل الـ Jump بعد ما يرجع.</li>
+          <li><strong>Useless in Superscalar &amp; Out-of-Order:</strong> الـ Modern Processors بتعمل Fetch لـ 4–8 Instructions في الـ Cycle الواحدة وبتعتمد على Branch Predictors دقيقة جداً، فالـ Delay Slot بقى عبء هندسي بدون أي فايدة.</li>
+        </ol>
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Early Approach</th>
+              <th>Branch Penalty</th>
+              <th>Hardware Cost</th>
+              <th>Major Engineering Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Stall / Freeze</strong></td>
+              <td>2–3 cycles (5-stage) / 10+ (deep)</td>
+              <td>Minimal</td>
+              <td><span class="badge-bad">Rejected</span> — CPI collapse</td>
+            </tr>
+            <tr>
+              <td><strong>Fast Branch in <code>ID</code></strong></td>
+              <td>1 cycle (+ data stall risk)</td>
+              <td>Extra Adder + Comparator + Forward paths</td>
+              <td><span class="badge-warn">Limited</span> — hurts clock &amp; complex ops</td>
+            </tr>
+            <tr>
+              <td><strong>Delayed Branch</strong></td>
+              <td>0 cycles (if filled) / 1 cycle (<code>NOP</code>)</td>
+              <td>Complex Exception state (<code>EPC</code> + <code>nPC</code>)</td>
+              <td><span class="badge-bad">Abandoned</span> — breaks ISA abstraction</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الحلول غير التنبؤية (Non-Speculative) إما بتدمر الـ CPI (Stall)، أو بتبطّأ مرحلة الـ <code>ID</code> (Fast Branch)، أو بتبوظ استقلالية الـ ISA عن الـ Microarchitecture (Delayed Branch). من هنا كان لازم ندخل عالم الـ <strong>Speculation &amp; Branch Prediction</strong>.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3 ==================== -->
+    <section class="card" id="sec-static">
+      <h2>3 · The Speculation Game — الـ Speculation والـ Fixed/Static Branch Prediction</h2>
+      <p class="sub">بدل ما نستنى القرار ونضيع Cycles، بنخمّن المسار، نكمل شغل، ولو طلعنا غلط نمسح اللي عملناه ونرجع.</p>
+
+      <p>
+        كل الـ Processors الحديثة بتلعب لعبة اسمها <strong>Speculative Execution</strong>، يعني: <b class="en-def">Guessing the branch outcome and executing instructions along the predicted path before the branch is resolved.</b> اللعبة دي دايماً بتتكون من <strong>3 خطوات أساسية</strong>:
+      </p>
+
+      <ol>
+        <li><strong>Predict (Guess):</strong> في مرحلة الـ <code>IF</code> (أو بدري جداً)، نتوقع الـ Direction (Taken ولا Not Taken) والـ Target Address.</li>
+        <li><strong>Speculate:</strong> نعمل Fetch و Decode و Execute للـ Instructions على المسار المتوقّع — بس <strong>ممنوع نغيّر الـ Architectural State</strong> (الـ Registers أو الـ Memory) بشكل نهائي قبل ما نتأكد!</li>
+        <li><strong>Verify &amp; Recover:</strong> لما الـ Branch يتحسم: لو التوقع صح، كسبنا الوقت وكأن مفيش Branch أصلاً! لو غلط (<strong>Misprediction</strong>)، نعمل <code>Flush</code> (Squash) لكل الـ Speculative Instructions ونعيد الـ Fetch من المسار الصحيح.</li>
+      </ol>
+
+      <div class="callout warning">
+        <div class="callout-title">القاعدة الذهبية (The Golden Insight)</div>
+        حتى لو اخترعت Predictor دقته <strong>100% في توقع الـ Direction</strong> (Taken / Not Taken)، ده بس بيحوّل الـ Conditional Branch لـ Unconditional Branch! لو لسه مش عارف الـ <code>Target Address</code> جوه مرحلة الـ <code>IF</code>، هتفضل تدفع 1-Cycle Bubble على كل Taken Branch. عشان كده تقليل الـ <strong>Branch Target Delay</strong> مهم بنفس قدر زيادة الـ <strong>Prediction Accuracy</strong>!
+      </div>
+
+      <h3>Fixed &amp; Static Branch Prediction Strategies — استراتيجيات التوقع الثابت</h3>
+      <p>أبسط أنواع الـ Predictors هي اللي قرارها <strong>مبيتغيرش أثناء تشغيل البرنامج</strong> (لا تعتمد على الـ Runtime History):</p>
+
+      <div class="sol-grid">
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">Fixed · ~33–40% Accuracy</span>
+          <h4>1. Always Not-Taken (In-Line <code>PC + 4</code>)</h4>
+          <p><strong>الآلية:</strong> دايماً كمل Fetch من <code>PC + 4</code> كأن الـ Branch مش هيحصل. لو طلع Taken، اعمل Flush.</p>
+          <p><strong>الميزة:</strong> صفر Hardware إضافي لحساب الـ Target في <code>IF</code>. <strong>العيب:</strong> أغلب الـ Branches في البرامج (حوالي 60–67%، خصوصاً الـ Loops) بتكون Taken، فالأداء ضعيف.</p>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">Fixed · ~60–67% Accuracy</span>
+          <h4>2. Always Taken</h4>
+          <p><strong>الآلية:</strong> دايماً توقع إن الـ Branch هيبقى Taken ونط على الـ Target.</p>
+          <p><strong>الميزة:</strong> دقة أعلى بكتير من Always Not-Taken. <strong>العيب:</strong> بدون <code>BTB</code>، الـ Target Address مش جاهز في <code>IF</code>، فهتدفع 1-Cycle Bubble حتى لو توقعك صح!</p>
+        </div>
+
+        <div class="sol-card good-sol">
+          <span class="tag-pill good">Static · ~80–85% Accuracy</span>
+          <h4>3. BTFNT (Backward Taken, Forward Not Taken)</h4>
+          <p><strong>الآلية:</strong> بنبص على الـ Sign Bit بتاعة الـ Branch Offset فقط! لو سالب (<strong>Backward</strong>) يبقى غالباً نهاية <code>Loop</code> فنتوقع <code>Taken</code>. لو موجب (<strong>Forward</strong>) يبقى غالباً <code>if</code> أو error check فنتوقع <code>Not Taken</code>.</p>
+          <p><strong>الميزة:</strong> ذكاء عالي بتكلفة Hardware شبه صفر (1 bit check).</p>
+        </div>
+
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">Static · Profile-Guided (PGO)</span>
+          <h4>4. Opcode-Based &amp; Hint Bits</h4>
+          <p><strong>الآلية:</strong> الـ Compiler بيشغل البرنامج على Sample Inputs (Profiling) ويكتشف كل Branch بيميل لإيه، ويحط <strong>Hint Bit</strong> جوه الـ Instruction Opcode (أو يبني قاعدة حسب نوع الـ Opcode زي <code>BEQ</code> vs <code>BNE</code>).</p>
+          <p><strong>العيب:</strong> لو الـ Runtime Input الحقيقي سلوكه اتغير عن الـ Profile Input، الدقة بتقع فوراً لأن القرار متجمّد في الـ Binary.</p>
+        </div>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الـ <strong>Static Prediction</strong> (خصوصاً <code>BTFNT</code>) بيوصل لدقة ~80–85% بدون History Hardware، بس في الـ Deep Pipelines الـ 15–20% Misprediction دول كارثة. محتاجين Hardware يتعلم من سلوك البرنامج وهو شغال: <strong>Dynamic Branch Prediction</strong>.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4 ==================== -->
+    <section class="card" id="sec-dynamic">
+      <h2>4 · Dynamic Branch Prediction — 1-Bit BHT مقابل 2-Bit Hysteresis و 2-Bit Saturating Counter</h2>
+      <p class="sub">إزاي بنستغل الـ Temporal Locality في الـ Branches، وإيه الفرق الجوهري بين تصميم الـ 2-Bit Hysteresis وتصميم الـ 2-Bit Saturating Counter؟</p>
+
+      <h3>أولاً: 1-Bit Branch History Table (BHT) — ومشكلتيه الكبيرتين</h3>
+      <p>
+        الـ <strong>Branch History Table (BHT)</strong> هي جدول صغير من الـ Bits متفهرس بالـ Lower Bits بتاعة الـ <code>PC</code> (بعد ما نرمي آخر 2 bits <code>PC[1:0]</code> لأن الـ Instructions في RISC طولها 4 bytes / word-aligned). كل خانة فيها <strong>1 Bit</strong> بيحفظ آخر نتيجة للـ Branch: لو آخر مرة كان <code>Taken (1)</code> توقّع <code>T</code>، ولو كان <code>Not Taken (0)</code> توقّع <code>N</code>.
+      </p>
+
+      <p>المشكلة إن الـ 1-Bit BHT بيعاني من مشكلتين خطيرتين:</p>
+      <ol>
+        <li><strong>Aliasing (Interference):</strong> لأننا بنستخدم الـ LSBs بس من الـ <code>PC</code> (من غير Tags)، اتنين Branches مختلفين في الذاكرة ممكن يقعوا في نفس الخانة! لو سلوكهم متشابه ده <strong>Constructive Aliasing</strong> (صدفة حلوة)، ولو عكس بعض ده <strong>Destructive Aliasing</strong> (كل واحد بيبوظ توقع التاني).</li>
+        <li><strong>Double Misprediction on Loops (كارثة الـ Loops):</strong> تخيل Inner Loop بتلف 4 مرات (<code>T T T N</code>) وتتكرر 3 مرات ورا بعض:
+          <div class="code-block"><span class="code-comment">// 4-Iteration Inner Loop repeating 3 times (starts at state 0 = N)</span>
+Actual:    T   T   T   N  |  T   T   T   N  |  T   T   T   N
+1-Bit Prd: N   T   T   T  |  N   T   T   T  |  N   T   T   T
+Miss (+):  <span class="code-warn">+</span>   .   .   <span class="code-warn">+</span>  |  <span class="code-warn">+</span>   .   .   <span class="code-warn">+</span>  |  <span class="code-warn">+</span>   .   .   <span class="code-warn">+</span>   &larr; <span class="code-warn">2 misses every 4 iterations (50% accuracy!)</span></div>
+          الـ 1-Bit Predictor بيغلط <strong>مرتين</strong> في كل Loop: مرة عند الخروج من الـ Loop (توقّع <code>T</code> وطلع <code>N</code> فقلب الـ Bit لـ <code>0</code>)، ومرة تانية أول ما يرجع يدخل الـ Loop (توقّع <code>N</code> وطلع <code>T</code>)!
+        </li>
+      </ol>
+
+      <h3>ثانياً: الحل بـ 2-Bit Predictors — تصميمين مختلفين (Variant A vs. Variant B)</h3>
+      <p>
+        الفكرة العبقرية: الـ Predictor مينفعش يغيّر رأيه من غلطة واحدة شاذة (زي خروج الـ Loop). لازم <strong>يغلط مرتين</strong> عشان يقتنع يغيّر الـ Prediction بتاعه! في الـ Hardware فيه طريقتين مشهورتين لبناء الـ 2-Bit FSM (وبنستخدم الـ MSB لتحديد التوقع: <code>1x &rarr; Taken</code>، <code>0x &rarr; Not Taken</code>):
+      </p>
+
+      <div class="sol-grid">
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">Variant A · Hysteresis FSM ("Miss-Twice")</span>
+          <h4>2-Bit Hysteresis Predictor</h4>
+          <p><strong>الـ States:</strong> <code>11</code> (Taken)، <code>10</code> (Taken)، <code>01</code> (Not Taken)، <code>00</code> (Not Taken).</p>
+          <p><strong>الـ Transitions المميزة:</strong> لما تغلط مرتين، بتنط مباشرة للـ Strong State العكسي (<code>10 --N--&gt; 00</code> و <code>01 --T--&gt; 11</code>)!</p>
+          <ul>
+            <li><code>11</code>: لو <code>T</code> يفضل <code>11</code>، لو <code>N</code> يروح <code>10</code>.</li>
+            <li><code>10</code>: لو <code>T</code> يرجع <code>11</code>، لو <code>N</code> ينط لـ <code>00</code>.</li>
+            <li><code>00</code>: لو <code>N</code> يفضل <code>00</code>، لو <code>T</code> يروح <code>01</code>.</li>
+            <li><code>01</code>: لو <code>N</code> يرجع <code>00</code>، لو <code>T</code> ينط لـ <code>11</code>.</li>
+          </ul>
+          <p>في الـ 4-Iteration Loop: في الـ Steady State بيغلط <strong>مرة واحدة بس كل 4 مرات (75% Accuracy)</strong>.</p>
+        </div>
+
+        <div class="sol-card good-sol">
+          <span class="tag-pill good">Variant B · Smith Predictor (Up-Down Counter)</span>
+          <h4>2-Bit Saturating Counter</h4>
+          <p><strong>الـ States:</strong> <code>00</code> (Strong NT = <code>N</code>)، <code>01</code> (Weak NT = <code>n</code>)، <code>10</code> (Weak T = <code>t</code>)، <code>11</code> (Strong T = <code>T</code>).</p>
+          <p><strong>الـ Transitions المميزة:</strong> عدّاد عادي بيجمع 1 ويطرح 1 مع Saturation (Clamp):</p>
+          <ul>
+            <li>لو النتيجة <code>T</code>: <span class="math-inline">State = min(State + 1, 3)</span> (يعني <code>00&rarr;01&rarr;10&rarr;11</code>).</li>
+            <li>لو النتيجة <code>N</code>: <span class="math-inline">State = max(State &minus; 1, 0)</span> (يعني <code>11&rarr;10&rarr;01&rarr;00</code>).</li>
+          </ul>
+          <p>في الـ 4-Iteration Loop: برضه في الـ Steady State بيغلط <strong>مرة واحدة بس كل 4 مرات (75% Accuracy)</strong>.</p>
+        </div>
+      </div>
+
+      <!-- FIGURE 2: Side-by-Side FSM Diagrams -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 285" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side-by-side FSM diagrams of 2-Bit Hysteresis Predictor and 2-Bit Saturating Counter">
+            <defs>
+              <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--good)" />
+              </marker>
+              <marker id="arr-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+              </marker>
+            </defs>
+
+            <!-- Divider -->
+            <line x1="380" y1="12" x2="380" y2="275" stroke="var(--line)" stroke-width="1.2" stroke-dasharray="4 4" />
+
+            <!-- ===== LEFT: 2-BIT HYSTERESIS FSM ===== -->
+            <text x="190" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">A. 2-Bit Hysteresis FSM ("Miss-Twice")</text>
+
+            <!-- States (2x2 layout: Top=Taken 11, 10; Bottom=NT 01, 00) -->
+            <!-- 11 (Top-Left) -->
+            <circle cx="95" cy="95" r="28" fill="var(--good-soft)" stroke="var(--good)" stroke-width="2" />
+            <text x="95" y="92" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="var(--good)">11</text>
+            <text x="95" y="107" text-anchor="middle" font-size="10" fill="var(--good)">Pred: T</text>
+
+            <!-- 10 (Top-Right) -->
+            <circle cx="285" cy="95" r="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+            <text x="285" y="92" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="var(--accent)">10</text>
+            <text x="285" y="107" text-anchor="middle" font-size="10" fill="var(--accent)">Pred: T</text>
+
+            <!-- 01 (Bottom-Left) -->
+            <circle cx="95" cy="215" r="28" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+            <text x="95" y="212" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="var(--warn)">01</text>
+            <text x="95" y="227" text-anchor="middle" font-size="10" fill="var(--warn)">Pred: N</text>
+
+            <!-- 00 (Bottom-Right) -->
+            <circle cx="285" cy="215" r="28" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2" />
+            <text x="285" y="212" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="var(--bad)">00</text>
+            <text x="285" y="227" text-anchor="middle" font-size="10" fill="var(--bad)">Pred: N</text>
+
+            <!-- Self-loops: 11(T), 00(N) -->
+            <path d="M 74 75 C 52 45, 108 42, 99 66" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="72" y="50" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--good)">T</text>
+
+            <path d="M 306 235 C 328 265, 272 268, 281 244" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="308" y="264" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--bad)">N</text>
+
+            <!-- 11 -> 10 (N) and 10 -> 11 (T) -->
+            <path d="M 123 86 Q 190 66 257 86" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="190" y="72" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--bad)">N</text>
+
+            <path d="M 257 104 Q 190 124 123 104" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="190" y="123" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--good)">T</text>
+
+            <!-- 00 -> 01 (T) and 01 -> 00 (N) -->
+            <path d="M 257 206 Q 190 186 123 206" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="190" y="191" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--good)">T</text>
+
+            <path d="M 123 224 Q 190 244 257 224" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="190" y="248" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--bad)">N</text>
+
+            <!-- Cross jumps: 10 -> 00 (N) and 01 -> 11 (T) -->
+            <path d="M 285 123 L 285 185" fill="none" stroke="var(--bad)" stroke-width="1.8" marker-end="url(#arr-n)" />
+            <text x="296" y="159" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--bad)">N (jump!)</text>
+
+            <path d="M 95 187 L 95 125" fill="none" stroke="var(--good)" stroke-width="1.8" marker-end="url(#arr-t)" />
+            <text x="34" y="159" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--good)">T (jump!)</text>
+
+            <!-- ===== RIGHT: 2-BIT SATURATING COUNTER ===== -->
+            <text x="570" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">B. 2-Bit Saturating Counter (Up/Down)</text>
+
+            <!-- Linear 4 states: 00, 01, 10, 11 -->
+            <circle cx="430" cy="155" r="26" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2" />
+            <text x="430" y="152" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--bad)">00</text>
+            <text x="430" y="166" text-anchor="middle" font-size="9.5" fill="var(--bad)">Strong N</text>
+
+            <circle cx="523" cy="155" r="26" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+            <text x="523" y="152" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--warn)">01</text>
+            <text x="523" y="166" text-anchor="middle" font-size="9.5" fill="var(--warn)">Weak N</text>
+
+            <circle cx="617" cy="155" r="26" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+            <text x="617" y="152" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--accent)">10</text>
+            <text x="617" y="166" text-anchor="middle" font-size="9.5" fill="var(--accent)">Weak T</text>
+
+            <circle cx="710" cy="155" r="26" fill="var(--good-soft)" stroke="var(--good)" stroke-width="2" />
+            <text x="710" y="152" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--good)">11</text>
+            <text x="710" y="166" text-anchor="middle" font-size="9.5" fill="var(--good)">Strong T</text>
+
+            <!-- Forward (+1 on T) arcs -->
+            <path d="M 452 138 Q 476 112 501 138" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="476" y="118" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--good)">T (+1)</text>
+
+            <path d="M 545 138 Q 570 112 595 138" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="570" y="118" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--good)">T (+1)</text>
+
+            <path d="M 639 138 Q 663 112 688 138" fill="none" stroke="var(--good)" stroke-width="1.6" marker-end="url(#arr-t)" />
+            <text x="663" y="118" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--good)">T (+1)</text>
+
+            <!-- Backward (-1 on N) arcs -->
+            <path d="M 688 172 Q 663 198 639 172" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="663" y="202" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--bad)">N (-1)</text>
+
+            <path d="M 595 172 Q 570 198 545 172" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="570" y="202" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--bad)">N (-1)</text>
+
+            <path d="M 501 172 Q 476 198 452 172" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arr-n)" />
+            <text x="476" y="202" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--bad)">N (-1)</text>
+
+            <!-- Clamp Self-loops -->
+            <path d="M 412 135 C 392 100, 444 96, 434 127" fill="none" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#arr-n)" />
+            <text x="415" y="102" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--bad)">N</text>
+
+            <path d="M 728 135 C 748 100, 696 96, 706 127" fill="none" stroke="var(--good)" stroke-width="1.5" marker-end="url(#arr-t)" />
+            <text x="722" y="102" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--good)">T</text>
+
+            <!-- Prediction boundary -->
+            <line x1="570" y1="82" x2="570" y2="232" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" />
+            <text x="500" y="248" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">&larr; Predict Not Taken (MSB=0)</text>
+            <text x="642" y="248" text-anchor="middle" font-size="11" font-weight="700" fill="var(--good)">Predict Taken (MSB=1) &rarr;</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 2.</span> مقارنة بين الـ <strong>2-Bit Hysteresis FSM</strong> (على الشمال — بينط مباشرة للـ Strong State العكسي عند الغلطة التانية) وبين الـ <strong>2-Bit Saturating Counter</strong> (على اليمين — عدّاد خطي <code>+1/-1</code> بين <code>00</code> و <code>11</code>).</figcaption>
+      </figure>
+
+      <div class="callout warning">
+        <div class="callout-title">فخ المقارنة (Edge Case): نمط الـ Alternating <code>T N T N T N</code>!</div>
+        لو بدأنا من الحالة <code>01</code> وجالنا نمط متذبذب <code>T N T N T N</code>:
+        <ul style="margin:6px 0 0; padding-inline-start:20px;">
+          <li><strong>Saturating Counter:</strong> يفضل يعمل Ping-Pong بين <code>01</code> و <code>10</code> (يتوقع <code>N</code> يطلع <code>T</code> فيروح <code>10</code>، يتوقع <code>T</code> يطلع <code>N</code> فيرجع <code>01</code>) &larr; <strong>0% Accuracy!</strong></li>
+          <li><strong>Hysteresis FSM:</strong> من <code>01</code> لما ييجي <code>T</code> ينط فوراً لـ <code>11</code>! فبعدها يفضل بين <code>11</code> و <code>10</code> (يتوقع دايماً <code>T</code>) &larr; <strong>50% Accuracy!</strong></li>
+        </ul>
+        <strong>طب ليه الصناعة (Intel/AMD/ARM) لسه بتستخدم Saturating Counters؟</strong> عشان الـ Hardware بتاعها أبسط بكتير (مجرد <code>+1/-1</code> adder)، بتتوسع بسهولة لـ <code>n</code>-bit counters (زي 3-bit في TAGE)، والـ Real Programs نادر جداً فيها branch متذبذب <code>TNTN</code> بشكل نقي (ولو حصل، الـ Global History Predictor بيصطاده بـ 100%).
+      </div>
+
+      <!-- INTERACTIVE LAB 1: DYNAMIC PREDICTOR SIMULATOR -->
+      <div class="lab-panel" id="pred-lab">
+        <div class="lab-header">
+          <h3>Interactive Lab · 1-Bit vs. 2-Bit Hysteresis vs. 2-Bit Saturating Counter</h3>
+          <span class="lab-badge">LIVE FSM SIMULATOR</span>
+        </div>
+
+        <div class="btn-row" role="group" aria-label="Branch pattern presets">
+          <button class="btn active" type="button" data-preset="TTTNTTTNTTTN" data-init="00">4-Iter Loop (TTTN &times;3)</button>
+          <button class="btn" type="button" data-preset="TNTNTNTN" data-init="01">Alternating Trap (TNTN...)</button>
+          <button class="btn" type="button" data-preset="TTTTTNTTTTTN" data-init="00">6-Iter Loop (TTTTTN &times;2)</button>
+          <button class="btn" type="button" data-preset="TTTTTNNNNN" data-init="11">Phase Change (5T then 5N)</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="seq-input">Branch Outcomes (<code>T</code> / <code>N</code>)</label>
+              <span class="slider-value" id="seq-len-badge">12 branches</span>
+            </div>
+            <input type="text" id="seq-input" value="TTTNTTTNTTTN" maxlength="24" placeholder="e.g. TTTNTTTNTTTN" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="init-state-sel">Initial State (2-Bit / 1-Bit MSB)</label>
+            </div>
+            <select id="init-state-sel">
+              <option value="00" selected>00 (Strong NT / 1-bit: 0)</option>
+              <option value="01">01 (Weak NT / 1-bit: 0)</option>
+              <option value="10">10 (Weak T / 1-bit: 1)</option>
+              <option value="11">11 (Strong T / 1-bit: 1)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="readout" id="pred-readout">
+          <div class="chip">1-Bit BHT: <b id="acc-1bit">--</b></div>
+          <div class="chip">2-Bit Hysteresis: <b id="acc-hyst">--</b></div>
+          <div class="chip">2-Bit Saturating: <b id="acc-sat">--</b></div>
+        </div>
+
+        <div class="scroll">
+          <table class="trace-table" id="pred-trace-table"></table>
+        </div>
+        <p style="font-size:0.84rem; color:var(--muted); margin-top:8px;">
+          ملاحظة: العلامة <code>+</code> الحمراء معناها <strong>Misprediction</strong>، والنقطة <code>&middot;</code> الخضراء معناها <strong>Correct Prediction</strong>. جرّب الـ <code>Alternating Trap</code> من Initial State <code>01</code> وشوف فرق الـ 0% مقابل 50% بعينك!
+        </p>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الـ <strong>2-Bit Predictor</strong> بيحل مشكلة الـ Double Misprediction في الـ Loops بإنّه يحتاج غلطتين لتغيير قراره. الـ <strong>Hysteresis FSM</strong> يتفوق في حالة الـ Alternating <code>TNTN</code>، بينما الـ <strong>Saturating Counter</strong> أسهل في الـ Hardware وبيتوسع بسهولة لأي عدد من الـ Bits.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 5 ==================== -->
+    <section class="card" id="sec-btb">
+      <h2>5 · Branch Prediction Buffer (BPB) vs. Branch Target Buffer (BTB) — والـ 7 حالات كاملة</h2>
+      <p class="sub">ليه الـ BHT/BPB لوحده لسه بيدفعنا 1 Cycle على كل Taken Branch، وإزاي الـ BTB بيوصلنا لـ Zero-Cycle Branch Penalty؟</p>
+
+      <p>
+        خلّي بالك من فرق هندسي مهم جداً: الـ <strong>BHT / BPB (Branch Prediction Buffer)</strong> بيقولك بس <em>Direction</em> (<code>Taken</code> ولا <code>Not Taken</code>). طب لما الـ Instruction تدخل مرحلة الـ <code>IF</code>، هل الـ Processor عارف أصلاً إنها Branch؟ لأ! وهل عارف الـ <code>Target Address</code> بتاعها؟ لأ، لسه ماعملش Decode! يعني حتى لو الـ BPB قالك "Taken" بدقة 100%، هتضطر تستنى لآخر الـ <code>ID</code> عشان تحسب الـ Target &larr; يعني <strong>1-Cycle Penalty</strong>!
+      </p>
+
+      <p>
+        الحل هو الـ <strong>Branch Target Buffer (BTB)</strong>، يعني: <b class="en-def">A small hardware cache accessed in the IF stage that stores the PC tag, prediction bits, and target address of recently taken branches.</b>
+      </p>
+
+      <p>كل سطر (Entry) في الـ BTB بيخزن <strong>3 أعمدة أساسية</strong>:</p>
+      <ul>
+        <li><strong>Branch PC Tag:</strong> عنوان الـ Branch Instruction نفسها (عشان نتأكد إن الـ <code>PC</code> الحالي هو فعلاً Branch متسجل هنا، مش Instruction عادية عاملة Aliasing!).</li>
+        <li><strong>Prediction Statistics:</strong> الـ 2-Bit Predictor State (أو إشارة من الـ Direction Predictor).</li>
+        <li><strong>Branch Target Address:</strong> العنوان اللي هننط عليه فوراً في الـ Cycle الجاية!</li>
+      </ul>
+
+      <!-- FIGURE 3: Fetch-Stage BTB Architecture -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 275" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fetch-Stage Branch Target Buffer (BTB) Architecture Diagram">
+            <defs>
+              <marker id="arr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+              <marker id="arr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              </marker>
+            </defs>
+
+            <!-- PC Register -->
+            <rect x="20" y="105" width="62" height="54" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+            <text x="51" y="137" text-anchor="middle" font-family="var(--font-mono)" font-size="14" font-weight="700" fill="var(--accent)">PC</text>
+
+            <!-- PC + 4 Adder -->
+            <rect x="135" y="20" width="90" height="40" rx="6" fill="var(--card)" stroke="var(--ink)" stroke-width="1.5" />
+            <text x="180" y="45" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">PC + 4</text>
+
+            <!-- Instruction Memory (I-Cache) -->
+            <rect x="135" y="198" width="130" height="54" rx="6" fill="var(--card)" stroke="var(--line-strong)" stroke-width="1.6" />
+            <text x="200" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">I-Cache (IF)</text>
+            <text x="200" y="240" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" fill="var(--muted)">Fetch Inst[PC]</text>
+
+            <!-- BTB Table Block -->
+            <rect x="175" y="82" width="295" height="96" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="322" y="100" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--accent)">Branch Target Buffer (BTB)</text>
+
+            <!-- 3 columns inside BTB -->
+            <rect x="186" y="110" width="92" height="56" rx="4" fill="var(--bg)" stroke="var(--line)" />
+            <text x="232" y="132" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">Branch PC</text>
+            <text x="232" y="148" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Tag</text>
+
+            <rect x="284" y="110" width="76" height="56" rx="4" fill="var(--bg)" stroke="var(--line)" />
+            <text x="322" y="132" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">2-Bit</text>
+            <text x="322" y="148" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Pred</text>
+
+            <rect x="366" y="110" width="94" height="56" rx="4" fill="var(--good-soft)" stroke="var(--good)" />
+            <text x="413" y="132" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">Predicted</text>
+            <text x="413" y="148" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--good)">Target PC</text>
+
+            <!-- Tag Compare + AND Gate -->
+            <rect x="505" y="108" width="96" height="46" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.6" />
+            <text x="553" y="128" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)">Hit &amp;&amp;</text>
+            <text x="553" y="144" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" fill="var(--warn)">Pred==Taken</text>
+
+            <!-- Next PC MUX -->
+            <polygon points="650,42 702,62 702,132 650,152" fill="var(--card)" stroke="var(--ink)" stroke-width="1.8" />
+            <text x="676" y="101" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">MUX</text>
+            <text x="659" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--muted)">0</text>
+            <text x="659" y="136" font-family="var(--font-mono)" font-size="9.5" fill="var(--good)">1</text>
+
+            <!-- Wires from PC -->
+            <path d="M 82 132 L 173 132" class="wire" marker-end="url(#arr-ink)" />
+            <path d="M 105 132 L 105 40 L 133 40" class="wire" marker-end="url(#arr-ink)" />
+            <path d="M 105 132 L 105 225 L 133 225" class="wire" marker-end="url(#arr-ink)" />
+            <circle cx="105" cy="132" r="3.5" fill="var(--ink)" />
+
+            <!-- PC+4 to MUX(0) -->
+            <path d="M 225 40 L 620 40 L 620 64 L 648 64" class="wire" marker-end="url(#arr-ink)" />
+
+            <!-- BTB Target to MUX(1) -->
+            <path d="M 460 162 L 624 162 L 624 132 L 648 132" fill="none" stroke="var(--good)" stroke-width="1.8" marker-end="url(#arr-acc)" />
+
+            <!-- BTB Hit & Pred to AND box -->
+            <path d="M 470 131 L 503 131" class="wire" marker-end="url(#arr-ink)" />
+
+            <!-- AND box to MUX select -->
+            <path d="M 601 131 L 614 131 L 614 185 L 676 185 L 676 144" fill="none" stroke="var(--warn)" stroke-width="1.6" marker-end="url(#arr-ink)" />
+            <text x="645" y="198" text-anchor="middle" font-size="10" fill="var(--warn)" font-weight="700">Select</text>
+
+            <!-- MUX output back to Next PC -->
+            <path d="M 702 97 L 738 97 L 738 262 L 51 262 L 51 161" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr-acc)" />
+            <text x="455" y="255" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--accent)">Next PC (ready in SAME IF cycle &rarr; 0-cycle taken branch penalty!)</text>
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 3.</span> معمارية الـ <strong>BTB</strong> في مرحلة الـ <code>IF</code>: بالتوازي مع قراءة الـ Instruction من الـ I-Cache، الـ <code>PC</code> بيدخل الـ BTB؛ لو حصل <code>Hit</code> والـ 2-bit predictor قال <code>Taken</code>، الـ MUX بيختار الـ Target Address فوراً في نفس الـ Cycle!</figcaption>
+      </figure>
+
+      <h3>Complete 7-Case BTB + Outcome Penalty Matrix — جدول الـ 7 حالات الكامل</h3>
+      <p>عشان تفهم الـ BTB بعمق هندسي، لازم تراجع كل السيناريوهات الممكنة بين اللي حصل في الـ <code>IF</code> (الـ BTB) وبين الحقيقة اللي ظهرت في الـ <code>EX/ID</code>:</p>
+
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>BTB Lookup (in <code>IF</code>)</th>
+              <th>Predicted</th>
+              <th>Actual Outcome</th>
+              <th>Penalty</th>
+              <th>Hardware Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><strong>BTB Hit</strong></td>
+              <td>Taken</td>
+              <td>Taken (Target matches)</td>
+              <td><span class="badge-ok">0 cycles</span></td>
+              <td>أفضل سيناريو! كمّل شغل وحدّث الـ 2-bit counter.</td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><strong>BTB Hit</strong></td>
+              <td>Taken</td>
+              <td>Not Taken</td>
+              <td><span class="badge-bad">Full Flush</span></td>
+              <td>اعمل Flush للـ Speculative path، اجلب <code>PC+4</code>، وحدّث الـ 2-bit counter.</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td><strong>BTB Hit</strong></td>
+              <td>Not Taken</td>
+              <td>Not Taken</td>
+              <td><span class="badge-ok">0 cycles</span></td>
+              <td>الـ MUX اختار <code>PC+4</code> صح! كمّل وحدّث الـ counter.</td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td><strong>BTB Hit</strong></td>
+              <td>Not Taken</td>
+              <td>Taken</td>
+              <td><span class="badge-bad">Full Flush</span></td>
+              <td>اعمل Flush، اجلب الـ Target الحقيقي، وحدّث الـ counter.</td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td><strong>BTB Miss</strong></td>
+              <td>Not Taken (default)</td>
+              <td>Not Taken (or Non-Branch)</td>
+              <td><span class="badge-ok">0 cycles</span></td>
+              <td>ده حال أغلب الـ Instructions العادية. لا تضفها للـ BTB.</td>
+            </tr>
+            <tr>
+              <td>6</td>
+              <td><strong>BTB Miss</strong></td>
+              <td>Not Taken (default)</td>
+              <td>Taken (Cold / Eviction Miss)</td>
+              <td><span class="badge-warn">Full Flush</span></td>
+              <td>اعمل Flush، اجلب الـ Target، <strong>واحجز Entry جديدة في الـ BTB</strong>.</td>
+            </tr>
+            <tr>
+              <td>7</td>
+              <td><strong>BTB Hit</strong></td>
+              <td>Taken (Old Target)</td>
+              <td>Taken (<strong>Different Target!</strong>)</td>
+              <td><span class="badge-bad">Target Flush</span></td>
+              <td>بتحصل في <code>RET</code> و Indirect Jumps (<code>JALR</code>)! ده اللي خلانا نحتاج <code>RAS</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الـ <strong>BPB/BHT</strong> بيجاوب على "Taken ولا لأ؟"، أما الـ <strong>BTB</strong> بيجاوب على "هل دي Branch؟ وإيه الـ Target بتاعها؟" في مرحلة الـ <code>IF</code> مباشرةً عشان نحقق <strong>0-Cycle Taken Penalty</strong>. لكن الحالة رقم 7 (تغيّر الـ Target في <code>RET</code>) بتكشف إن الـ BTB لوحده مش كفاية!
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 6 ==================== -->
+    <section class="card" id="sec-advanced">
+      <h2>6 · Advanced &amp; Modern Predictors — GShare، Tournament، RAS، و TAGE</h2>
+      <p class="sub">ليه الـ Local 2-Bit Predictor بيقف عند ~85–90%، وإزاي الـ Modern Processors بتعدّي 99% دقة؟</p>
+
+      <h3>1. Correlating Predictors — Global History Register (GHR) &amp; GShare</h3>
+      <p>
+        الـ 2-Bit BHT العادي (Local Predictor) بيبص على تاريخ الـ Branch <em>نفسه فقط</em>. بس في البرامج الحقيقية، نتيجة Branch معين غالباً <strong>مرتبطة (Correlated)</strong> بنتيجة الـ Branches اللي قبله! شوف المثال ده:
+      </p>
+
+      <div class="code-block"><span class="code-kw">if</span> (d == 0)  d = 1;       <span class="code-comment">// Branch B1</span>
+<span class="code-kw">if</span> (d == 1)  ...          <span class="code-comment">// Branch B2: لو B1 كان Taken، يبقى B2 مستحيل يكون Not-Taken!</span></div>
+
+      <p>
+        لو الـ Predictor عرف نتيجة <code>B1</code>، هيعرف نتيجة <code>B2</code> بدقة <strong>100%</strong>! عشان كده عملنا <strong>Global History Register (GHR)</strong>: Shift Register طوله <code>m</code> bits بيحفظ آخر <code>m</code> نتائج Branches في البرنامج كله (<code>1=T, 0=N</code>).
+      </p>
+      <p>
+        في تصميم <strong>GShare</strong> (الأشهر عالمياً)، بنعمل <code>XOR</code> بين الـ Lower Bits للـ <code>PC</code> وبين الـ <code>GHR</code> عشان نفهرس جدول الـ 2-Bit Counters (<strong>PHT — Pattern History Table</strong>):
+      </p>
+      <div class="formula-box">
+        <div class="formula-main">PHT_Index = PC[k+1 : 2]  XOR  GHR[k&minus;1 : 0]</div>
+        الـ <code>XOR</code> بيوزع الـ Branches المختلفة على خانات مختلفة في الـ PHT حتى لو ليهم نفس الـ Global History، فبيقلل الـ Destructive Aliasing بشكل كبير.
+      </div>
+
+      <h3>2. Tournament / Hybrid Predictor (Alpha 21264)</h3>
+      <p>
+        بعض الـ Branches بتتبع تاريخها المحلي (زي Loop counter مستقل)، وبعضها بيتبع الـ Global History (زي <code>if/else</code> مترابطة). الـ Processor <strong>Alpha 21264</strong> جاب فكرة <strong>Tournament Predictor</strong>: حط <strong>Local Predictor</strong> و <strong>Global Predictor</strong> شغالين بالتوازي، وحط بينهم <strong>2-Bit Chooser (Meta-Predictor)</strong> يختار مين فيهم أدق لكل Branch! لو واحد فيهم أصاب والتاني أخطأ، الـ Chooser بيميل ناحية اللي أصاب.
+      </p>
+
+      <!-- FIGURE 4: Tournament Predictor Block Diagram -->
+      <figure class="fig">
+        <div class="scroll">
+          <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tournament Branch Predictor combining Local Predictor, Global Predictor, and 2-bit Chooser MUX">
+            <defs>
+              <marker id="arr-t4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+
+            <!-- Inputs on Left -->
+            <rect x="18" y="34" width="84" height="36" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="60" y="57" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--accent)">Branch PC</text>
+
+            <rect x="18" y="168" width="84" height="36" rx="6" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+            <text x="60" y="191" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--warn)">GHR</text>
+
+            <!-- Local Predictor Path (Top) -->
+            <rect x="165" y="20" width="150" height="58" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="240" y="44" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">Local History Table</text>
+            <text x="240" y="62" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Per-PC pattern</text>
+
+            <rect x="355" y="20" width="145" height="58" rx="6" fill="var(--card)" stroke="var(--c1)" stroke-width="1.6" />
+            <text x="427" y="44" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1)">Local PHT</text>
+            <text x="427" y="62" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">2-bit / 3-bit</text>
+
+            <!-- Chooser / Meta-Predictor (Middle) -->
+            <rect x="260" y="98" width="240" height="52" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="380" y="120" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">Chooser / Meta-Predictor</text>
+            <text x="380" y="138" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--ink-2)">2-bit: 00/01 &rarr; Local | 10/11 &rarr; Global</text>
+
+            <!-- Global Predictor Path (Bottom) -->
+            <rect x="165" y="168" width="335" height="52" rx="6" fill="var(--card)" stroke="var(--c3)" stroke-width="1.6" />
+            <text x="332" y="190" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c3)">Global Predictor (PHT / GShare)</text>
+            <text x="332" y="208" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Indexed by GHR (or PC XOR GHR)</text>
+
+            <!-- Final MUX -->
+            <polygon points="565,70 618,92 618,162 565,184" fill="var(--card)" stroke="var(--ink)" stroke-width="1.8" />
+            <text x="591" y="131" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">MUX</text>
+
+            <!-- Final Prediction Output -->
+            <rect x="652" y="106" width="92" height="42" rx="6" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.8" />
+            <text x="698" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="var(--good)">Final</text>
+            <text x="698" y="139" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" fill="var(--good)">Pred (T/N)</text>
+
+            <!-- Wires -->
+            <path d="M 102 52 L 163 52" class="wire" marker-end="url(#arr-t4)" />
+            <path d="M 315 49 L 353 49" class="wire" marker-end="url(#arr-t4)" />
+            <path d="M 500 49 L 535 49 L 535 95 L 563 95" class="wire" marker-end="url(#arr-t4)" />
+
+            <!-- GHR to Global & Chooser -->
+            <path d="M 102 186 L 163 186" class="wire" marker-end="url(#arr-t4)" />
+            <path d="M 132 186 L 132 124 L 258 124" class="wire" marker-end="url(#arr-t4)" />
+            <circle cx="132" cy="186" r="3.5" fill="var(--ink)" />
+
+            <!-- Global to MUX -->
+            <path d="M 500 194 L 535 194 L 535 158 L 563 158" class="wire" marker-end="url(#arr-t4)" />
+
+            <!-- Chooser to MUX select -->
+            <path d="M 500 124 L 563 124" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr-t4)" />
+
+            <!-- MUX to Final -->
+            <path d="M 618 127 L 650 127" class="wire" marker-end="url(#arr-t4)" />
+          </svg>
+        </div>
+        <figcaption><span class="fig-num">Figure 4.</span> تصميم الـ <strong>Tournament Predictor</strong> (زي Alpha 21264): بيجمع بين الـ Local والـ Global Predictors وبيستخدم 2-bit Chooser عشان يختار الأفضل لكل Branch ديناميكياً.</figcaption>
+      </figure>
+
+      <div class="sol-grid">
+        <div class="sol-card good-sol">
+          <span class="tag-pill good">Solves BTB Case 7 · Function Returns</span>
+          <h4>3. Return Address Stack (RAS)</h4>
+          <p>ليه الـ BTB بيفشل في الـ <code>RET</code>؟ لأن نفس الـ Function (زي <code>printf</code>) بتتنده من 100 مكان مختلف، فـ Target الـ <code>RET</code> بيتغير في كل مرة!</p>
+          <p><strong>الحل:</strong> الـ <strong>RAS</strong> هو Hardware LIFO Stack صغير (مثلاً 16–32 entry) جوه الـ Fetch Unit:</p>
+          <ul>
+            <li>عند أي <code>CALL</code> / <code>JAL</code>: بيعمل <strong>Push</strong> لعنوان الرجوع (<code>PC + 4</code>).</li>
+            <li>عند أي <code>RET</code>: بيعمل <strong>Pop</strong> للعنوان ويستخدمه كـ Predicted Target بدقة بتعدّي <strong>99%</strong>!</li>
+          </ul>
+        </div>
+
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">State of the Art · &gt;99% Accuracy</span>
+          <h4>4. TAGE (TAgged GEometric history length)</h4>
+          <p>الـ Modern Processors (زي Intel Golden Cove و AMD Zen 4/5 و Apple M-series) بتستخدم متغيرات من <strong>TAGE</strong>.</p>
+          <p><strong>الفكرة ببساطة:</strong> بدل جدول واحد بـ History length ثابت، بنبني جدول أساسي <code>T0</code> (بسيط من غير Tags) + مجموعة جداول <code>T1..Tk</code> فيها <strong>Tags</strong> وكل جدول بيستخدم طول Global History أكبر بمتوالية هندسية (مثلاً 4, 8, 16, 32, 64, 128, 256+ branches!). الجدول صاحب <strong>أطول History</strong> يعمل <code>Tag Hit</code> هو اللي بيدي التوقع — وده بيخلي الدقة تعدي <strong>99%</strong>!</p>
+        </div>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> الـ <strong>GShare</strong> بيصطاد الـ Correlated Branches، الـ <strong>Tournament Predictor</strong> بيختار بين Local و Global، الـ <strong>RAS</strong> بيحل مشكلة الـ <code>RET</code> targets، والـ <strong>TAGE</strong> هو قمة الهندسة الحديثة بدقة تتجاوز 99%.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 7 ==================== -->
+    <section class="card" id="sec-math">
+      <h2>7 · Branch Performance Equations &amp; Interactive CPI Calculator</h2>
+      <p class="sub">إزاي نحسب تأثير الـ Branch Accuracy والـ Pipeline Depth والـ BTB على الـ Effective CPI بالأرقام؟</p>
+
+      <div class="formula-box">
+        <div class="formula-main">
+          CPI<sub>eff</sub> = CPI<sub>ideal</sub> + f<sub>branch</sub> &times; [ (1 &minus; Acc) &times; P<sub>mis</sub> + Acc &times; f<sub>taken</sub> &times; P<sub>hit</sub> ]
+        </div>
+        <ul class="var-list">
+          <li><code>CPI<sub>ideal</sub></code> (cycles/instruction): Ideal CPI without branch stalls (typically <code>1.0</code> for scalar pipeline).</li>
+          <li><code>f<sub>branch</sub></code> (dimensionless, 0–1): Dynamic fraction of instructions that are branches (typically <code>0.15–0.25</code>).</li>
+          <li><code>Acc</code> (dimensionless, 0–1): Branch prediction accuracy (e.g., <code>0.95</code> = 95%).</li>
+          <li><code>P<sub>mis</sub></code> (cycles): Misprediction flush penalty (depends on pipeline depth until branch resolution).</li>
+          <li><code>f<sub>taken</sub></code> (dimensionless, 0–1): Fraction of branches that are actually taken (typically <code>0.60–0.67</code>).</li>
+          <li><code>P<sub>hit</sub></code> (cycles): Taken-branch penalty on a correct prediction (<code>0</code> cycles with BTB; <code>1</code> cycle with BPB/BHT only).</li>
+        </ul>
+      </div>
+
+      <p>
+        <strong>المعنى الفيزيائي للمعادلة:</strong> كل Branch بيضيف على الـ CPI جزئين: جزء من الـ <strong>Mispredictions</strong> (<span class="math-inline">(1 &minus; Acc) &times; P<sub>mis</sub></span>)، وجزء حتى لما تتوقع صح لو مفيش BTB (<span class="math-inline">Acc &times; f<sub>taken</sub> &times; P<sub>hit</sub></span>). لاحظ إن لو <code>P<sub>mis</sub></code> كبير (زي Deep Pipeline بـ 15 stage)، أي نقص بسيط في الـ <code>Acc</code> من 98% لـ 90% بيدمر الـ CPI!
+      </p>
+
+      <div class="callout tip">
+        <div class="callout-title">مثال رقمي محلول: 5-Stage RISC مقابل 15-Stage Deep Pipeline عند 95% Accuracy</div>
+        افترض <span class="math-inline">CPI<sub>ideal</sub> = 1.0</span>، <span class="math-inline">f<sub>branch</sub> = 20% (0.20)</span>، <span class="math-inline">Acc = 95% (0.95)</span>، و BTB شغال (<span class="math-inline">P<sub>hit</sub> = 0</span>):
+        <ul style="margin:6px 0 0; padding-inline-start:20px;">
+          <li><strong>5-Stage Pipeline (<span class="math-inline">P<sub>mis</sub> = 2</span> cycles):</strong> <span class="math-inline">CPI<sub>eff</sub> = 1 + 0.20 &times; (0.05 &times; 2) = 1.02</span> &larr; الـ Branch Overhead <strong>2% بس</strong>!</li>
+          <li><strong>15-Stage Pipeline (<span class="math-inline">P<sub>mis</sub> = 12</span> cycles):</strong> <span class="math-inline">CPI<sub>eff</sub> = 1 + 0.20 &times; (0.05 &times; 12) = 1.12</span> &larr; الـ Branch Overhead نط لـ <strong>12%</strong> (6 أضعاف!). ولو الدقة نزلت لـ 85%، الـ CPI في الـ 15-stage بيوصل <strong>1.36</strong>!</li>
+        </ul>
+      </div>
+
+      <!-- INTERACTIVE LAB 2: CPI & PIPELINE DEPTH CALCULATOR -->
+      <div class="lab-panel" id="cpi-lab">
+        <div class="lab-header">
+          <h3>Interactive Lab · Branch CPI &amp; Pipeline Depth Calculator</h3>
+          <span class="lab-badge">PERFORMANCE MODEL</span>
+        </div>
+
+        <div class="controls-grid">
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-fbr">Branch Frequency (<code>f<sub>branch</sub></code>)</label>
+              <span class="slider-value" id="val-fbr">20%</span>
+            </div>
+            <input type="range" id="sl-fbr" min="5" max="35" step="1" value="20" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-acc">Prediction Accuracy (<code>Acc</code>)</label>
+              <span class="slider-value" id="val-acc">95.0%</span>
+            </div>
+            <input type="range" id="sl-acc" min="50" max="99.5" step="0.5" value="95" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-pmis">Mispredict Penalty (<code>P<sub>mis</sub></code>)</label>
+              <span class="slider-value" id="val-pmis">12 cycles</span>
+            </div>
+            <input type="range" id="sl-pmis" min="1" max="20" step="1" value="12" />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-label-row">
+              <label for="sl-ftak">Taken Fraction (<code>f<sub>taken</sub></code>)</label>
+              <span class="slider-value" id="val-ftak">65%</span>
+            </div>
+            <input type="range" id="sl-ftak" min="20" max="95" step="5" value="65" />
+          </div>
+        </div>
+
+        <label class="toggle-box" for="chk-btb">
+          <span><strong>BTB Enabled</strong> — الـ Target Address جاهز في <code>IF</code> (<span class="math-inline">P<sub>hit</sub> = 0</span> cycles؛ لو مقفول يبقى <span class="math-inline">P<sub>hit</sub> = 1</span> cycle)</span>
+          <input type="checkbox" id="chk-btb" checked />
+        </label>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">Effective CPI (<code>CPI<sub>eff</sub></code>)</div>
+            <div class="metric-val" id="out-cpi">1.120</div>
+            <div class="metric-sub">Ideal = 1.000</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Branch Overhead</div>
+            <div class="metric-val" id="out-ovh">+12.0%</div>
+            <div class="metric-sub" id="out-ovh-sub">0.120 cycles/inst</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Speedup vs. Always-Stall</div>
+            <div class="metric-val" id="out-spd">3.04&times;</div>
+            <div class="metric-sub" id="out-stall-cpi">Stall CPI = 3.40</div>
+          </div>
+        </div>
+
+        <div class="depth-compare">
+          <div class="depth-box">
+            <div class="depth-head">
+              <strong>5-Stage RISC (<span class="math-inline">P<sub>mis</sub> = 2</span>)</strong>
+              <span id="cmp-5-val">CPI 1.020</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill good-fill" id="cmp-5-bar" style="width: 34%;"></div></div>
+          </div>
+          <div class="depth-box">
+            <div class="depth-head">
+              <strong>15-Stage Deep Pipeline (<span class="math-inline">P<sub>mis</sub> = 12</span>)</strong>
+              <span id="cmp-15-val">CPI 1.120</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill warn-fill" id="cmp-15-bar" style="width: 45%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة:</strong> في الـ Deep Pipelines، الـ <strong>Misprediction Penalty</strong> بتكبر جداً؛ عشان كده الـ BTB (لتصفير <code>P<sub>hit</sub></code>) والوصول لـ <code>Acc &gt; 98%</code> مش رفاهية — ده شرط أساسي عشان الـ Clock Frequency العالية متضيعش في الـ Flushes.
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 8 ==================== -->
+    <section class="card" id="sec-engineering">
+      <h2>8 · Engineering Perspective (Hardware Rollback, Power &amp; Spectre) + Self-Check Quiz</h2>
+      <p class="sub">إيه اللي بيحصل فعلياً جوه الـ Silicon لما الـ Predictor يغلط، وإزاي الـ Speculation خلق واحدة من أشهر الثغرات الأمنية في التاريخ؟</p>
+
+      <div class="sol-grid">
+        <div class="sol-card accent-sol">
+          <span class="tag-pill accent">Timing &amp; SRAM Budget</span>
+          <h4>1. Single-Cycle BTB Budget &amp; Multi-Level BTB</h4>
+          <p>الـ BTB لازم يرد في <strong>1 Clock Cycle</strong> عشان يلحق يغذي الـ <code>PC</code> للـ Cycle الجاية! وعشان الـ SRAM الكبير بطيء، الـ Modern Processors بتعمل <strong>Hierarchy of BTBs</strong>: L1 BTB صغير وسريع جداً (1 cycle، مثلاً 64–128 entry) و L2 BTB ضخم (2–3 cycles، آلاف الـ entries) يصحّح الـ L1 لو غلط.</p>
+        </div>
+
+        <div class="sol-card warn-sol">
+          <span class="tag-pill warn">OoO Recovery</span>
+          <h4>2. Speculative Rollback (ROB &amp; RAT Checkpoints)</h4>
+          <p>في الـ Out-of-Order Processors، ممكن يكون فيه 100+ Instruction في الجو ورا الـ Branch! عشان نعمل Recovery سريع عند الـ Misprediction، الـ Hardware بياخد <strong>Checkpoint</strong> للـ <code>RAT</code> (Register Alias Table) عند كل Branch وبيمسح الـ <code>ROB</code> (Reorder Buffer) والـ Store Buffer بعد الـ Branch فوراً.</p>
+        </div>
+
+        <div class="sol-card bad-sol">
+          <span class="tag-pill bad">Dynamic Power Waste</span>
+          <h4>3. Wrong-Path Power Overhead</h4>
+          <p>حتى لو عملت Flush للـ Speculative Instructions قبل ما تكتب النتيجة، إنت بالفعل شغّلت الـ Fetch و Decode و ALU وقرأت من الـ Cache — يعني <strong>صرفت Dynamic Power على الفاضي</strong>! تحسين الـ Branch Accuracy بيوفّر طاقة بنفس قدر ما بيزوّد الأداء.</p>
+        </div>
+
+        <div class="sol-card bad-sol">
+          <span class="tag-pill bad">Security · Side-Channel</span>
+          <h4>4. Spectre — الوجه المظلم للـ Speculation</h4>
+          <p>في 2018 اكتُشفت ثغرة <strong>Spectre</strong>: حتى لو الـ Processor عمل Flush للـ Architectural State بعد Misprediction، الـ Speculative Execution بيكون ساب أثر في الـ <strong>Microarchitectural State</strong> (زي سطور جابها في الـ L1 Data Cache!). المهاجم بيدرّب الـ Branch Predictor يغلط عمداً ويقيس وقت الوصول للـ Cache عشان يسرق بيانات سرية من الذاكرة.</p>
+        </div>
+      </div>
+
+      <h3>Self-Check Quiz — اختبر فهمك (6 أسئلة)</h3>
+
+      <!-- Quiz 1 -->
+      <div class="quiz-box">
+        <p><strong>Q1.</strong> في Nested Loop داخلية بتلف 4 مرات (<code>T T T N</code>) وتتكرر كتير، ليه الـ <strong>1-Bit BHT</strong> بيوصل لدقة 50% بس في الـ Steady State؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ Aliasing مشكلة تانية بتحصل بين اتنين Branches مختلفين، مش جوه Loop واحدة مستقلة.')">بسبب الـ Destructive Aliasing بين الـ PCs.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'صح تماماً! بيحصل Double Misprediction: مرة عند الخروج من الـ Loop (يقلب الـ bit لـ 0) ومرة تانية أول ما يدخل الـ Loop من جديد (يتوقع N وتطلع T) &larr; غلطتين كل 4 مرات = 50%.')">بسبب الـ Double Misprediction: بيغلط عند الخروج من الـ Loop وبيغلط تاني عند أول دخول في المرة الجاية.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ BTB بيجيب الـ Target Address، لكنه مش سبب إن الـ 1-Bit Direction Predictor يغلط مرتين.')">لأنه مفيهوش BTB فبيغلط في الـ Target Address.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 2 -->
+      <div class="quiz-box">
+        <p><strong>Q2.</strong> لو جالنا Branch نمطه متذبذب تماماً <code>T N T N T N</code> وبدأنا من State <code>01</code>، إيه الفرق بين الـ <strong>2-Bit Saturating Counter</strong> والـ <strong>2-Bit Hysteresis FSM</strong>؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'ممتاز! الـ Saturating Counter يفضل يتأرجح 01 &harr; 10 (0% دقة)، بينما الـ Hysteresis FSM بينط من 01 لـ 11 عند أول T ويثبت في منطقة Taken (11 &harr; 10) فيجيب 50% دقة.')">الـ Saturating Counter بيجيب 0% (Ping-Pong بين 01 و 10)، أما الـ Hysteresis FSM بينط لـ 11 ويجيب 50%.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: في الـ Loops العادية الاتنين متساويين (75%)، لكن في الـ Alternating Trap starting from 01 بيختلفوا جذرياً!')">الاتنين بيجيبوا نفس الدقة بالظبط (50%) في كل الحالات.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: ولا واحد فيهم بيوصل لـ 100% على TNTN؛ عشان تجيب 100% على نمط دوري محتاج History/Correlating Predictor.')">الـ Saturating Counter بيجيب 100% لأنه بيتعلم النمط الدوري.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 3 -->
+      <div class="quiz-box">
+        <p><strong>Q3.</strong> إيه السبب الهندسي الرئيسي اللي خلى الـ Modern ISAs (زي RISC-V و ARMv8) تلغي الـ <strong>Branch Delay Slot</strong> تماماً؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ Delay Slot مش بيزوّد حجم الـ Cache، مشكلته الأساسية في علاقة الـ ISA بالـ Pipeline.')">لأنه بيستهلك مساحة ضخمة من الـ L1 Instruction Cache.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'صح! الـ Delay Slot بيربط الـ ISA بعمق Pipeline معين (فبيكسر الـ Binary Compatibility)، بيعقّد الـ Exceptions (محتاج EPC و nPC)، وملوش فايدة في الـ Superscalar/OoO.')">لأنه بيفضح عمق الـ Pipeline جوه الـ ISA (يكسر Binary Compatibility)، وبيعقد الـ Exceptions، وملوش فايدة في Superscalar/OoO.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ Compiler بيقدر يملى حوالي 50–60% من الـ Delay Slots، فالمشكلة مش إنه مستحيل يتملي.')">لأن الـ Compiler عمره ما بيقدر يلاقي أي Instruction يحطها فيه.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 4 -->
+      <div class="quiz-box">
+        <p><strong>Q4.</strong> لو عندك Branch Predictor (BPB/BHT) دقته <strong>100%</strong> في توقع الـ Direction لكن <strong>مفيش BTB</strong>، إيه الـ Penalty بتاعة الـ Taken Branch في 5-stage pipeline (مع Fast Branch في <code>ID</code>)؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: صفر Cycles بتتحقق بس لو عرفت الـ Target Address جوه مرحلة الـ IF (باستخدام BTB).')">0 Cycles لأن الدقة 100%.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'بالظبط! دي الـ Golden Insight: في IF لسه مش عارفين الـ Target Address، فهنستنى لحد ID ما يحسبه &larr; 1-Cycle Bubble على كل Taken Branch.')">1 Cycle — لأن الـ Target Address مش بيكون جاهز في مرحلة الـ IF.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ Fast Branch بيحسب الـ Target في ID، مش WB.')">4 Cycles لحد ما توصل لـ WB.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 5 -->
+      <div class="quiz-box">
+        <p><strong>Q5.</strong> ليه الـ <strong>BTB</strong> لوحده بيفشل كتير مع الـ Function Return Instruction (<code>RET</code>)، وإزاي بنحل المشكلة دي؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ RET دايماً Unconditional (Always Taken)، مشكلتها في الـ Target مش في الـ Direction.')">لأن الـ RET شرطها صعب التوقع، فبنحلها بـ GShare.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'صح تماماً! الـ BTB بيخزن Target واحد ثابت لكل PC، بس الـ RET بترجع لآخر Caller عملها Call. الـ Return Address Stack (RAS) بيعمل Push مع CALL و Pop مع RET فيجيب الـ Target صح بأكثر من 99%.')">لأن نفس الـ RET بترجع لعناوين Callers مختلفة كل مرة؛ وبنحلها بـ Return Address Stack (RAS).</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: الـ 2-Bit Hysteresis بيتوقع Direction مش Dynamic Return Addresses.')">بنحلها بتحويل الـ 2-Bit Saturating لـ 2-Bit Hysteresis.</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <!-- Quiz 6 -->
+      <div class="quiz-box">
+        <p><strong>Q6.</strong> في <strong>15-stage</strong> Processor (<span class="math-inline">P<sub>mis</sub> = 12</span> cycles) مع <span class="math-inline">f<sub>branch</sub> = 20%</span> و BTB شغال، لو حسّنا الـ Branch Accuracy من <strong>90%</strong> لـ <strong>98%</strong>، الـ <code>CPI<sub>eff</sub></code> هينزل من كام لكام؟</p>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, true, 'حساب دقيق! عند 90%: CPI = 1 + 0.20 × 0.10 × 12 = 1.24. عند 98%: CPI = 1 + 0.20 × 0.02 × 12 = 1.048. يعني ~18% زيادة في سرعة الـ Processor الكلية!')">من 1.240 إلى 1.048 (تحسن ضخم في الأداء ~18%!). </button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: احسبها بالمعادلة CPI = 1 + 0.20 × (1 − Acc) × 12.')">من 1.120 إلى 1.024.</button>
+        <button class="quiz-option" type="button" onclick="checkQuizOption(this, false, 'غلط: التأثير كبير جداً لأن P_mis = 12 cycles.')">من 1.020 إلى 1.004 (تحسن مهمل).</button>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="takeaway">
+        <strong>الخلاصة النهائية:</strong> تصميم الـ <strong>Branch Prediction</strong> هو توازن هندسي دقيق بين <strong>Accuracy</strong> (GShare / Tournament / TAGE)، و <strong>Target Latency</strong> (Multi-level BTB + RAS في 1 Cycle)، و <strong>Power / Recovery / Security</strong> (ROB Checkpoints وحماية ضد Spectre).
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Computer Architecture Interactive Lab &middot; Module 10: Control Hazards &amp; Branch Prediction
+    </footer>
+  </main>
+
+  <script src="../assets/common.js"></script>
+  <script>
+    (function () {
+      /* ==================== LAB 1: DYNAMIC PREDICTOR SIMULATOR ==================== */
+      const seqInput = document.getElementById("seq-input");
+      const seqLenBadge = document.getElementById("seq-len-badge");
+      const initSel = document.getElementById("init-state-sel");
+      const traceTable = document.getElementById("pred-trace-table");
+      const acc1El = document.getElementById("acc-1bit");
+      const accHystEl = document.getElementById("acc-hyst");
+      const accSatEl = document.getElementById("acc-sat");
+      const presetBtns = document.querySelectorAll("#pred-lab [data-preset]");
+
+      const bin2 = ["00", "01", "10", "11"];
+
+      function stepHysteresis(st, actual) {
+        if (st === 3) return actual === "T" ? 3 : 2; // 11
+        if (st === 2) return actual === "T" ? 3 : 0; // 10 -> N jumps to 00
+        if (st === 0) return actual === "N" ? 0 : 1; // 00
+        return actual === "N" ? 0 : 3;               // 01 -> T jumps to 11
+      }
+
+      function stepSaturating(st, actual) {
+        if (actual === "T") return Math.min(3, st + 1);
+        return Math.max(0, st - 1);
+      }
+
+      function renderPredLab() {
+        const raw = (seqInput.value || "").toUpperCase().replace(/[^TN]/g, "");
+        const seq = raw.length > 0 ? raw.slice(0, 24) : "TTTN";
+        seqLenBadge.textContent = seq.length + " branches";
+
+        const initCode = initSel.value;
+        const init2 = bin2.indexOf(initCode) >= 0 ? bin2.indexOf(initCode) : 0;
+        let s1 = init2 >= 2 ? 1 : 0;
+        let sH = init2;
+        let sS = init2;
+
+        const r1 = [], rH = [], rS = [];
+        let c1 = 0, cH = 0, cS = 0;
+
+        for (let i = 0; i < seq.length; i++) {
+          const act = seq[i];
+
+          // 1-bit BHT
+          const p1 = s1 === 1 ? "T" : "N";
+          const ok1 = p1 === act;
+          if (ok1) c1++;
+          r1.push({ st: String(s1), pred: p1, ok: ok1 });
+          s1 = act === "T" ? 1 : 0;
+
+          // 2-bit Hysteresis
+          const pH = sH >= 2 ? "T" : "N";
+          const okH = pH === act;
+          if (okH) cH++;
+          rH.push({ st: bin2[sH], pred: pH, ok: okH });
+          sH = stepHysteresis(sH, act);
+
+          // 2-bit Saturating
+          const pS = sS >= 2 ? "T" : "N";
+          const okS = pS === act;
+          if (okS) cS++;
+          rS.push({ st: bin2[sS], pred: pS, ok: okS });
+          sS = stepSaturating(sS, act);
+        }
+
+        const n = seq.length;
+        acc1El.textContent = `${c1}/${n} (${((c1 / n) * 100).toFixed(1)}%)`;
+        accHystEl.textContent = `${cH}/${n} (${((cH / n) * 100).toFixed(1)}%)`;
+        accSatEl.textContent = `${cS}/${n} (${((cS / n) * 100).toFixed(1)}%)`;
+
+        let html = "<thead><tr><th class='row-lbl'>Step</th>";
+        for (let i = 0; i < n; i++) html += `<th>#${i + 1}</th>`;
+        html += "</tr></thead><tbody>";
+
+        html += "<tr><td class='row-lbl'>Actual Outcome</td>";
+        for (let i = 0; i < n; i++) {
+          const cls = seq[i] === "T" ? "cell-act-t" : "cell-act-n";
+          html += `<td class='${cls}'>${seq[i]}</td>`;
+        }
+        html += "</tr>";
+
+        function addPredictorRows(label, arr) {
+          let out = `<tr><td class='row-lbl'>${label} (State &rarr; Pred)</td>`;
+          for (let i = 0; i < arr.length; i++) {
+            out += `<td>${arr[i].st}&rarr;${arr[i].pred}</td>`;
+          }
+          out += "</tr>";
+          out += `<tr><td class='row-lbl'>${label} Result</td>`;
+          for (let i = 0; i < arr.length; i++) {
+            out += arr[i].ok
+              ? "<td class='cell-hit'>&middot;</td>"
+              : "<td class='cell-miss'>+</td>";
+          }
+          out += "</tr>";
+          return out;
+        }
+
+        html += addPredictorRows("1-Bit BHT", r1);
+        html += addPredictorRows("2-Bit Hyst", rH);
+        html += addPredictorRows("2-Bit Sat", rS);
+        html += "</tbody>";
+        traceTable.innerHTML = html;
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          presetBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          seqInput.value = btn.getAttribute("data-preset");
+          initSel.value = btn.getAttribute("data-init") || "00";
+          renderPredLab();
+        });
+      });
+
+      seqInput.addEventListener("input", () => {
+        presetBtns.forEach((b) => b.classList.remove("active"));
+        renderPredLab();
+      });
+      initSel.addEventListener("change", renderPredLab);
+      renderPredLab();
+
+      /* ==================== LAB 2: CPI & PIPELINE DEPTH CALCULATOR ==================== */
+      const slFbr = document.getElementById("sl-fbr");
+      const slAcc = document.getElementById("sl-acc");
+      const slPmis = document.getElementById("sl-pmis");
+      const slFtak = document.getElementById("sl-ftak");
+      const chkBtb = document.getElementById("chk-btb");
+
+      const valFbr = document.getElementById("val-fbr");
+      const valAcc = document.getElementById("val-acc");
+      const valPmis = document.getElementById("val-pmis");
+      const valFtak = document.getElementById("val-ftak");
+
+      const outCpi = document.getElementById("out-cpi");
+      const outOvh = document.getElementById("out-ovh");
+      const outOvhSub = document.getElementById("out-ovh-sub");
+      const outSpd = document.getElementById("out-spd");
+      const outStallCpi = document.getElementById("out-stall-cpi");
+
+      const cmp5Val = document.getElementById("cmp-5-val");
+      const cmp5Bar = document.getElementById("cmp-5-bar");
+      const cmp15Val = document.getElementById("cmp-15-val");
+      const cmp15Bar = document.getElementById("cmp-15-bar");
+
+      function calcCPI(fbr, acc, pmis, ftak, phit) {
+        return 1.0 + fbr * ((1.0 - acc) * pmis + acc * ftak * phit);
+      }
+
+      function renderCpiLab() {
+        const fbr = parseFloat(slFbr.value) / 100.0;
+        const acc = parseFloat(slAcc.value) / 100.0;
+        const pmis = parseFloat(slPmis.value);
+        const ftak = parseFloat(slFtak.value) / 100.0;
+        const phit = chkBtb.checked ? 0.0 : 1.0;
+
+        valFbr.textContent = `${slFbr.value}%`;
+        valAcc.textContent = `${parseFloat(slAcc.value).toFixed(1)}%`;
+        valPmis.textContent = `${pmis} cycles`;
+        valFtak.textContent = `${slFtak.value}%`;
+
+        const cpiEff = calcCPI(fbr, acc, pmis, ftak, phit);
+        const overhead = cpiEff - 1.0;
+        const cpiStall = 1.0 + fbr * pmis;
+        const speedup = cpiStall / cpiEff;
+
+        outCpi.textContent = cpiEff.toFixed(3);
+        outOvh.textContent = `+${(overhead * 100).toFixed(1)}%`;
+        outOvhSub.textContent = `${overhead.toFixed(3)} cycles/inst`;
+        outSpd.textContent = `${speedup.toFixed(2)}\u00D7`;
+        outStallCpi.textContent = `Always-Stall CPI = ${cpiStall.toFixed(2)}`;
+
+        const cpi5 = calcCPI(fbr, acc, 2.0, ftak, phit);
+        const cpi15 = calcCPI(fbr, acc, 12.0, ftak, phit);
+
+        cmp5Val.textContent = `CPI ${cpi5.toFixed(3)} (+${((cpi5 - 1) * 100).toFixed(1)}%)`;
+        cmp15Val.textContent = `CPI ${cpi15.toFixed(3)} (+${((cpi15 - 1) * 100).toFixed(1)}%)`;
+
+        const maxScale = Math.max(2.0, cpi15 * 1.15);
+        cmp5Bar.style.width = `${Math.min(100, (cpi5 / maxScale) * 100).toFixed(1)}%`;
+        cmp15Bar.style.width = `${Math.min(100, (cpi15 / maxScale) * 100).toFixed(1)}%`;
+
+        cmp15Bar.className = "bar-fill " + (cpi15 > 1.35 ? "bad-fill" : cpi15 > 1.12 ? "warn-fill" : "good-fill");
+      }
+
+      [slFbr, slAcc, slPmis, slFtak, chkBtb].forEach((el) => {
+        el.addEventListener("input", renderCpiLab);
+        el.addEventListener("change", renderCpiLab);
+      });
+      renderCpiLab();
+    })();
+  </script>
+</body>
+</html>
